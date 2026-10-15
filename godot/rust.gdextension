@@ -1,0 +1,12 @@
+[configuration]
+entry_symbol = "gdext_rust_init"
+compatibility_minimum = 4.3
+reloadable = true
+
+[libraries]
+windows.debug.x86_64 = "res://bin/debug/godot_rust_template.dll"
+windows.release.x86_64 = "res://bin/release/godot_rust_template.dll"
+linux.debug.x86_64 = "res://bin/debug/libgodot_rust_template.so"
+linux.release.x86_64 = "res://bin/release/libgodot_rust_template.so"
+macos.debug = "res://bin/debug/libgodot_rust_template.dylib"
+macos.release = "res://bin/release/libgodot_rust_template.dylib"

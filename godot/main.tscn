@@ -1,0 +1,10 @@
+[gd_scene format=3 uid="uid://3d6ijd87uihs"]
+
+[ext_resource type="Texture2D" uid="uid://clo1xklwb8lac" path="res://icon.svg" id="1_icon"]
+
+[node name="Main" type="Main" unique_id=366421237]
+
+[node name="Icon" type="Sprite2D" parent="." unique_id=1091068630]
+position = Vector2(232, 130)
+rotation = 0.0022834535
+texture = ExtResource("1_icon")

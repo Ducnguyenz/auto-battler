@@ -1,0 +1,4 @@
+# Build DLL ra godot/bin/ (nằm trong res://) để rust.gdextension
+# trỏ res://bin/... — tránh lỗi "res://../../ không resolve" trên máy này.
+[build]
+target-dir = "../godot/bin"

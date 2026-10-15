@@ -1,0 +1,11 @@
+# Godot
+godot/.godot/
+godot/bin/
+godot/.mcp/
+
+# Rust
+rust/target/
+
+# OS / editor
+Thumbs.db
+.DS_Store
