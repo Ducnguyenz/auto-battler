@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="UnitStats" format=3 uid="uid://cco1oq8anvkrf"]
+
+[ext_resource type="Script" uid="uid://fafauto4nd4o" path="res://data/unit_stats.gd" id="1_tw204"]
+
+[resource]
+script = ExtResource("1_tw204")
+name = "Archers"
+rarity = 3
+gold_cost = 6
+skin_path = "uid://cc1w5mcuwpv01"
+metadata/_custom_type_script = "uid://fafauto4nd4o"

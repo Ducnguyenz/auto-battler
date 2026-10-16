@@ -1,0 +1,116 @@
+[gd_scene format=3 uid="uid://db2cvbc8g0sjk"]
+
+[ext_resource type="Script" uid="uid://corug7sp867ek" path="res://scenes/unit/skin.gd" id="1_anim"]
+[ext_resource type="Texture2D" uid="uid://btb1sexbw0oas" path="res://assets/Free_Hero_Sprite_Sheet.png" id="1_fvc8g"]
+[ext_resource type="Script" uid="uid://c64bneo04c3q" path="res://scenes/unit/unit.gd" id="1_vh40f"]
+[ext_resource type="Script" uid="uid://b1dbwe2e1dxmh" path="res://scenes/unit/outline_highlighter.gd" id="3_w7udy"]
+[ext_resource type="Script" uid="uid://bg2uofs4ee0jj" path="res://components/drag_and_drop.gd" id="4_bhlit"]
+[ext_resource type="Script" uid="uid://dutsl8dh77ms7" path="res://components/velocity_based_rotation.gd" id="5_vgvef"]
+[ext_resource type="Shader" uid="uid://bal6a5ioe75ee" path="res://shader/2d_outline.gdshader" id="6_outline"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_outline"]
+shader = ExtResource("6_outline")
+shader_parameter/color_a = Color(1, 1, 1, 1)
+shader_parameter/color_b = Color(1, 1, 1, 1)
+shader_parameter/gradient_amount = 0.0
+shader_parameter/gradient_speed = 1.0
+shader_parameter/gradient_scale = 1.0
+shader_parameter/thickness = 2
+shader_parameter/glow_strength = 0.0
+shader_parameter/glow_size = 8.0
+shader_parameter/pulse_speed = 2.0
+shader_parameter/pulse_amount = 0.0
+shader_parameter/shimmer_strength = 0.0
+shader_parameter/shimmer_speed = 0.5
+shader_parameter/shimmer_width = 0.15
+shader_parameter/sparkle_amount = 0.0
+shader_parameter/boost = 1.0
+shader_parameter/phase = 0.0
+
+[sub_resource type="CapsuleShape2D" id="CapsuleShape2D_6nt6b"]
+radius = 5.5
+height = 18.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hp_bg"]
+bg_color = Color(0.231373, 0.113725, 0.0980392, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hp_fill"]
+bg_color = Color(0, 0.733333, 0.313726, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.231373, 0.113725, 0.0980392, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_mp_bg"]
+bg_color = Color(0.231373, 0.113725, 0.0980392, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_mp_fill"]
+bg_color = Color(0, 0.654902, 0.937255, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.231373, 0.113725, 0.0980392, 1)
+
+[node name="Unit" type="Area2D" unique_id=872797382]
+scale = Vector2(2, 2)
+script = ExtResource("1_vh40f")
+
+[node name="Visuals" type="CanvasGroup" parent="." unique_id=340979847]
+scale = Vector2(0.5, 0.5)
+fit_margin = 12.0
+clear_margin = 12.0
+
+[node name="Skin" type="Sprite2D" parent="Visuals" unique_id=1442307465]
+material = SubResource("ShaderMaterial_outline")
+position = Vector2(0, -24)
+scale = Vector2(2, 2)
+texture = ExtResource("1_fvc8g")
+region_enabled = true
+region_rect = Rect2(48, 0, 16, 24)
+script = ExtResource("1_anim")
+editor_preview_play = true
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=811700639]
+position = Vector2(0, -9)
+shape = SubResource("CapsuleShape2D_6nt6b")
+
+[node name="HealthBar" type="ProgressBar" parent="." unique_id=2023789859]
+offset_left = -8.0
+offset_top = -28.0
+offset_right = 8.0
+offset_bottom = -24.0
+theme_override_styles/background = SubResource("StyleBoxFlat_hp_bg")
+theme_override_styles/fill = SubResource("StyleBoxFlat_hp_fill")
+value = 67.0
+show_percentage = false
+
+[node name="ManaBar" type="ProgressBar" parent="." unique_id=413151843]
+offset_left = -8.0
+offset_top = -25.0
+offset_right = 8.0
+offset_bottom = -22.0
+theme_override_styles/background = SubResource("StyleBoxFlat_mp_bg")
+theme_override_styles/fill = SubResource("StyleBoxFlat_mp_fill")
+value = 45.0
+show_percentage = false
+
+[node name="DragAndDrop" type="Node" parent="." unique_id=992437834 node_paths=PackedStringArray("target")]
+script = ExtResource("4_bhlit")
+target = NodePath("..")
+
+[node name="VelocityBasedRotation" type="Node" parent="." unique_id=1460964370 node_paths=PackedStringArray("target")]
+script = ExtResource("5_vgvef")
+target = NodePath("../Visuals/Skin")
+max_tilt = 360.0
+
+[node name="OutlineHighlighter" type="Node" parent="." unique_id=1993623325 node_paths=PackedStringArray("target")]
+script = ExtResource("3_w7udy")
+target = NodePath("../Visuals")
+shader = ExtResource("6_outline")
+show_on_ready = null
+highlight_use_rarity = null
+
+[connection signal="mouse_entered" from="." to="." method="_on_mouse_entered"]
+[connection signal="mouse_exited" from="." to="." method="_on_mouse_exited"]

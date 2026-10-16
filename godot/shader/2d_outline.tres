@@ -1,0 +1,6 @@
+[gd_resource type="ShaderMaterial" format=3 uid="uid://drjnd1fcuyyn"]
+
+[ext_resource type="Shader" uid="uid://b2udmh5jb7tqk" path="res://scenes/unit/2d_outline.gdshader" id="1_pqw63"]
+
+[resource]
+shader = ExtResource("1_pqw63")
