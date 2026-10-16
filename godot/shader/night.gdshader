@@ -11,6 +11,13 @@ render_mode blend_mix;
 
 uniform sampler2D screen_texture : hint_screen_texture, filter_nearest;
 
+// Toa do world (px) cua pixel dang ve — on dinh khi camera di chuyen.
+varying vec2 world_pos;
+
+void vertex() {
+	world_pos = (MODEL_MATRIX * vec4(VERTEX, 0.0, 1.0)).xy;
+}
+
 group_uniforms general;
 uniform float pixel_size : hint_range(1.0, 12.0, 1.0) = 3.0;
 // Gió: điều khiển hướng mây trôi, tro/đốm lửa bay
@@ -228,8 +235,8 @@ void fragment() {
 	float t = TIME;
 	vec2 res = 1.0 / SCREEN_PIXEL_SIZE;
 	vec2 aspect = vec2(res.x / res.y, 1.0);
-	vec2 p = floor(FRAGCOORD.xy / pixel_size);
-	vec3 src = texture(screen_texture, SCREEN_UV).rgb;
+	vec2 p = floor(world_pos / pixel_size);   // toa do WORLD low-res: hat dinh vao arena
+	vec3 src = texture(screen_texture, SCREEN_UV).rgb;   // doc anh nen: luon dung SCREEN_UV
 
 	// hướng ánh trăng: từ trăng tới giữa màn hình
 	vec2 sd = normalize((vec2(0.5) - moon_pos) * aspect);
@@ -244,7 +251,7 @@ void fragment() {
 	float lit = 1.0 - shade * 0.85;
 
 	// --- ánh sáng đêm = ambient + ánh trăng (sáng hơn ở phía trăng)
-	vec2 dm = (SCREEN_UV - moon_pos) * aspect;
+	vec2 dm = (UV - moon_pos) * aspect;
 	float dist = length(dm);
 	float dirfall = exp(-dist * 0.9);
 	vec3 amb = night_tint.rgb * ambient;
@@ -273,7 +280,7 @@ void fragment() {
 
 	// --- quầng sáng + tia sáng của trăng
 	if (moon_rays > 0.001 || moon_glow > 0.001) {
-		vec2 ml = moon_light(SCREEN_UV, t, aspect, sd);
+		vec2 ml = moon_light(UV, t, aspect, sd);
 		float shimmer = 0.88 + 0.12 * sin(t * 0.6);
 		float ray = quantize(ml.x, 4.0, p, true);
 		vec3 add = moon_color.rgb * (ray * moon_rays * shimmer * 0.3 + ml.y * moon_glow * 0.25) * lit * pulse;
@@ -337,7 +344,7 @@ void fragment() {
 	}
 
 	// --- vignette
-	float v = smoothstep(0.35, 0.95, length(SCREEN_UV - 0.5) * 1.2);
+	float v = smoothstep(0.35, 0.95, length(UV - 0.5) * 1.2);
 	col *= 1.0 - v * vignette * 0.6 * night_amount;
 
 	COLOR = vec4(col, 1.0);
