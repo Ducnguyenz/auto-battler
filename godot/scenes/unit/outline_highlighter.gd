@@ -161,10 +161,6 @@ func flash(peak := 2.5, duration := 0.35) -> void:
 		.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
 
 func _ensure_material() -> void:
-	# TODO(tam tat): material tren CanvasGroup khong lay duoc mask sprite
-	# (TEXTURE ben trong group da opaque) nen ve ra hop mau thay vi vien.
-	# Can doi cach: hoac Sprite2g phu phong to sau Skin, hoac sua lai shader.
-	return
 	if target == null or shader == null:
 		push_warning("OutlineHighlighter: thieu target (CanvasGroup) hoac shader.")
 		return
