@@ -43,7 +43,7 @@ tile_set = ExtResource("1_1qjuf")
 
 [node name="ai" type="TileMapLayer" parent="Visuals/GameArena" unique_id=247511316]
 position = Vector2(-256, -96)
-tile_map_data = PackedByteArray("AAAKAA0AFAAEAAkAAAAKAA4AFAAEAAoAAAAHABQAFAACAAwAAAAUAAwAFAACAAcAABAUAA0AFAACAAgAABAUAAkAFAAAAAYAABAUAAgAFAAAAAUAABAZAAwAFAAGABMAAAA=")
+tile_map_data = PackedByteArray("AAAKAA0AFAAEAAkAAAAKAA4AFAAEAAoAAAAUAAwAFAACAAcAABAUAA0AFAACAAgAABAUAAkAFAAAAAYAABAUAAgAFAAAAAUAABA=")
 tile_set = ExtResource("1_1qjuf")
 
 [node name="Decor" type="TileMapLayer" parent="Visuals/GameArena" unique_id=1822822205]
@@ -56,12 +56,9 @@ stats = ExtResource("4_u52cf")
 
 [node name="Skin" parent="Unit/Visuals" parent_id_path=PackedInt32Array(872797382, 340979847) index="0" unique_id=1442307465]
 texture = ExtResource("5_ii07k")
-region_rect = Rect2(32, 0, 16, 24)
 
 [node name="OutlineHighlighter" parent="Unit" index="6" unique_id=1993623325]
 rarity = 1
-show_on_ready = false
-highlight_use_rarity = true
 
 [node name="Unit2" parent="." unique_id=1791908604 instance=ExtResource("4_aj7ud")]
 position = Vector2(318, 609)
@@ -69,13 +66,11 @@ stats = ExtResource("6_6w4xk")
 
 [node name="Skin" parent="Unit2/Visuals" parent_id_path=PackedInt32Array(1791908604, 340979847) index="0" unique_id=1442307465]
 texture = ExtResource("7_2ml6w")
-region_rect = Rect2(0, 192, 16, 24)
+region_rect = Rect2(80, 192, 16, 24)
 autoplay = "ninja_run"
 
 [node name="OutlineHighlighter" parent="Unit2" index="6" unique_id=1993623325]
 rarity = 3
-show_on_ready = false
-highlight_use_rarity = true
 
 [node name="WeatherOverlay" type="ColorRect" parent="." unique_id=1222881100]
 offset_right = 512.0

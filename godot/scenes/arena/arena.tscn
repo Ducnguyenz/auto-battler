@@ -7,8 +7,10 @@
 [ext_resource type="Resource" uid="uid://4lpya60d0vr7" path="res://data/knight.tres" id="5_knight"]
 [ext_resource type="Resource" uid="uid://cco1oq8anvkrf" path="res://data/archers.tres" id="6_archers"]
 [ext_resource type="Texture2D" uid="uid://djipriyx3jed" path="res://scenes/arena/baked/arena_baked.png" id="9_ground"]
+[ext_resource type="Script" path="res://scenes/arena/baked_map_watch.gd" id="10_watch"]
 
 [node name="ArenaLite" type="Node2D" unique_id=1251466202]
+script = ExtResource("10_watch")
 
 [node name="Visuals" type="Node2D" parent="." unique_id=1865644680]
 
