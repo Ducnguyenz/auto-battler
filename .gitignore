@@ -9,3 +9,4 @@ rust/target/
 # OS / editor
 Thumbs.db
 .DS_Store
+godot/scenes/arena/baked/arena_baked.stamp

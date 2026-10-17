@@ -28,6 +28,9 @@ func _init() -> void:
 		PackedStringArray(KEEP_GRID), PackedStringArray(SKIP_LAYERS))
 	print(msg)
 	if msg.begins_with("OK"):
+		# Ghi dấu vết để baked_map_watch biết map đã được bake
+		var watch := load("res://scenes/arena/baked_map_watch.gd")
+		watch.write_stamp(watch.EDIT_SCENE, watch.STAMP_FILE)
 		print("=== BAKE XONG ===")
 		quit(0)
 	else:
