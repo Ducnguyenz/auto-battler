@@ -11,7 +11,7 @@ extends SceneTree
 ##
 ## arena.tscn vẫn là nơi EDIT map. Sửa map xong thì chạy lại tool.
 
-const SCENE := "res://scenes/arena/arena.tscn"
+const SCENE := "res://scenes/arena/arena_edit.tscn"
 const TILESET := "res://scenes/arena/tileset.tres"
 const PNG := "res://scenes/arena/baked/arena_baked.png"
 const RUNTIME_SCENE := "res://scenes/arena/arena_runtime.tscn"

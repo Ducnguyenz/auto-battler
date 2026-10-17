@@ -9,7 +9,7 @@ extends EditorScript
 ##
 ## arena.tscn vẫn là nơi vẽ map như cũ. File gốc không bị sửa.
 
-const SCENE := "res://scenes/arena/arena.tscn"                    # scene để EDIT
+const SCENE := "res://scenes/arena/arena_edit.tscn"                    # scene để EDIT
 const TILESET := "res://scenes/arena/tileset.tres"
 const PNG := "res://scenes/arena/baked/arena_baked.png"
 const RUNTIME_SCENE := "res://scenes/arena/arena_runtime.tscn"    # scene để CHẠY
