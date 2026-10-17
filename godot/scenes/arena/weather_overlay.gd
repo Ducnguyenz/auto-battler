@@ -5,9 +5,9 @@ extends ColorRect
 ##   $WeatherOverlay.set_weather("blood_moon", 3.0)
 ##   $WeatherOverlay.set_weather("clear")  # ẩn hẳn node
 
-const RAIN_SHADER: Shader = preload("res://shader/rain.gdshader")
-const SUNNY_SHADER: Shader = preload("res://shader/sunny.gdshader")
-const NIGHT_SHADER: Shader = preload("res://shader/night.gdshader")
+const RAIN_SHADER: Shader = preload("res://shader/rain_baked.gdshader")
+const SUNNY_SHADER: Shader = preload("res://shader/sunny_baked.gdshader")
+const NIGHT_SHADER: Shader = preload("res://shader/night_baked.gdshader")
 
 const RAIN_NAMES := ["drizzle", "light_rain", "heavy_rain", "storm"]
 const SUNNY_NAMES := ["sunny", "partly_cloudy", "golden_hour", "morning", "cloudy"]
