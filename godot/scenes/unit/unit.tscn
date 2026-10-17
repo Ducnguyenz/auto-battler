@@ -3,7 +3,7 @@
 [ext_resource type="Script" uid="uid://corug7sp867ek" path="res://scenes/unit/skin.gd" id="1_anim"]
 [ext_resource type="Texture2D" uid="uid://btb1sexbw0oas" path="res://assets/Free_Hero_Sprite_Sheet.png" id="1_fvc8g"]
 [ext_resource type="Script" uid="uid://c64bneo04c3q" path="res://scenes/unit/unit.gd" id="1_vh40f"]
-[ext_resource type="Script" uid="uid://b1dbwe2e1dxmh" path="res://scenes/unit/outline_highlighter.gd" id="3_w7udy"]
+[ext_resource type="Script" uid="uid://b1dbwe2e1dxmh" path="res://components/outline_highlighter.gd" id="3_w7udy"]
 [ext_resource type="Script" uid="uid://bg2uofs4ee0jj" path="res://components/drag_and_drop.gd" id="4_bhlit"]
 [ext_resource type="Script" uid="uid://dutsl8dh77ms7" path="res://components/velocity_based_rotation.gd" id="5_vgvef"]
 [ext_resource type="Shader" uid="uid://2s6x0n4ae4af" path="res://shader/2d_outline.gdshader" id="6_outline"]
@@ -48,7 +48,7 @@ position = Vector2(0, -24)
 scale = Vector2(2, 2)
 texture = ExtResource("1_fvc8g")
 region_enabled = true
-region_rect = Rect2(16, 0, 16, 24)
+region_rect = Rect2(32, 0, 16, 24)
 script = ExtResource("1_anim")
 editor_preview_play = true
 

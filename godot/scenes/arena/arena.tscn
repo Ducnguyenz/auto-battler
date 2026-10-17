@@ -8,6 +8,8 @@
 [ext_resource type="Resource" uid="uid://cco1oq8anvkrf" path="res://data/archers.tres" id="6_archers"]
 [ext_resource type="Texture2D" uid="uid://djipriyx3jed" path="res://scenes/arena/baked/arena_baked.png" id="9_ground"]
 [ext_resource type="Script" path="res://scenes/arena/baked_map_watch.gd" id="10_watch"]
+[ext_resource type="Script" path="res://scenes/arena/bench.gd" id="11_bench"]
+[ext_resource type="Script" path="res://components/unit_grid.gd" id="12_grid"]
 
 [node name="ArenaLite" type="Node2D" unique_id=1251466202]
 script = ExtResource("10_watch")
@@ -44,3 +46,14 @@ overlay = NodePath("../WeatherOverlay")
 [node name="ArenaCamera" type="Camera2D" parent="." unique_id=501239619]
 position = Vector2(540, 360)
 script = ExtResource("1_camera")
+
+
+
+[node name="Bench" type="Node2D" parent="."]
+position = Vector2(224, 576)
+script = ExtResource("11_bench")
+
+
+[node name="UnitGrid" type="Node2D" parent="Bench"]
+script = ExtResource("12_grid")
+size = Vector2i(18, 2)

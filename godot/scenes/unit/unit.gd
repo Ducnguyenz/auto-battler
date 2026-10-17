@@ -70,13 +70,24 @@ func reset_after_dragging(starting_position: Vector2) -> void:
 	global_position = starting_position
 	clear_highlight()
 
+## Bench (nếu scene có) — nơi quân xếp theo ô.
+func _get_bench() -> Node:
+	return get_tree().get_first_node_in_group("bench")
+
 func _on_drag_started() -> void:
 	highlight()
 	velocity_based_rotation.enabled = true
+	var bench := _get_bench()
+	if bench:
+		bench.free_slot_for(self)
 
 func _on_drag_canceled(starting_position: Vector2) -> void:
 	reset_after_dragging(starting_position)
 
-func _on_dropped(_starting_position: Vector2) -> void:
+func _on_dropped(starting_position: Vector2) -> void:
 	velocity_based_rotation.enabled = false
 	clear_highlight()
+	# Thả vào BENCH -> snap về ô trống gần nhất; ngoài bench -> để tự do.
+	var bench := _get_bench()
+	if bench:
+		global_position = bench.place_request(self, global_position, starting_position)
