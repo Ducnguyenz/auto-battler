@@ -211,15 +211,15 @@ func _update_debug() -> void:
 		sh.code = "shader_type canvas_item;\nvoid fragment() { COLOR = vec4(texture(TEXTURE, UV).rgb, 1.0); }"
 		var mm := ShaderMaterial.new()
 		mm.shader = sh
-		var tr := TextureRect.new()
-		tr.texture = _vp.get_texture()
-		tr.material = mm
-		tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		tr.position = Vector2(8, 8)
+		var tex_rect := TextureRect.new()
+		tex_rect.texture = _vp.get_texture()
+		tex_rect.material = mm
+		tex_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		tex_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tex_rect.position = Vector2(8, 8)
 		_dbg_layer = CanvasLayer.new()
 		_dbg_layer.layer = 100
-		_dbg_layer.add_child(tr)
+		_dbg_layer.add_child(tex_rect)
 		add_child(_dbg_layer)
 	elif not debug_preview and _dbg_layer != null:
 		_dbg_layer.queue_free()

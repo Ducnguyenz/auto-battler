@@ -27,13 +27,13 @@ position = Vector2(318, 609)
 stats = ExtResource("6_archers")
 
 [node name="WeatherOverlay" type="ColorRect" parent="." unique_id=346003840]
-offset_right = 512.0
-offset_bottom = 576.0
+offset_right = 513.20734
+offset_bottom = 574.9999
 scale = Vector2(2.120001, 1.2800003)
 mouse_filter = 2
 color = Color(1, 1, 1, 0)
 script = ExtResource("3_weather")
-weather = "night"
+weather = "partly_cloudy"
 
 [node name="WeatherBake" type="Node" parent="." unique_id=82539645 node_paths=PackedStringArray("overlay")]
 script = ExtResource("2_bake")
