@@ -21,13 +21,13 @@ type Res<T> = Result<T, String>;
 
 // ------------------------------------------------------------------ dữ liệu
 
-struct Atlas {
-    texture: String,                  // đường dẫn res:// của ảnh
-    size: (i32, i32),                 // texture_region_size
-    margins: (i32, i32),
-    sep: (i32, i32),                  // separation
-    tiles: BTreeSet<(i32, i32, i32)>, // (ax, ay, alt) các tile có khai báo
-    props: BTreeMap<(i32, i32, i32), Vec<(String, String)>>, // thuộc tính (terrain...)
+pub(crate) struct Atlas {
+    pub(crate) texture: String,                  // đường dẫn res:// của ảnh
+    pub(crate) size: (i32, i32),      // texture_region_size
+    pub(crate) margins: (i32, i32),
+    pub(crate) sep: (i32, i32),                  // separation
+    pub(crate) tiles: BTreeSet<(i32, i32, i32)>, // (ax, ay, alt) các tile có khai báo
+    pub(crate) props: BTreeMap<(i32, i32, i32), Vec<(String, String)>>, // thuộc tính (terrain...)
 }
 
 impl Atlas {
@@ -43,10 +43,10 @@ impl Atlas {
     }
 }
 
-struct TileSetData {
-    atlases: BTreeMap<i32, Atlas>, // theo source id
-    main_lines: Vec<String>,       // dòng trong [resource], trừ sources/*
-    tile_size: (i32, i32),
+pub(crate) struct TileSetData {
+    pub(crate) atlases: BTreeMap<i32, Atlas>, // theo source id
+    pub(crate) main_lines: Vec<String>, // dòng trong [resource], trừ sources/*
+    pub(crate) tile_size: (i32, i32),
 }
 
 enum Sec {
@@ -57,13 +57,13 @@ enum Sec {
 
 /// Một ô trong tile_map_data (12 byte, little-endian).
 #[derive(Clone, Copy)]
-struct Cell {
-    x: i16,
-    y: i16,
-    src: u16,
-    ax: u16,
-    ay: u16,
-    alt: u16, // chứa cờ lật/xoay (vd 4096 = flip_h), giữ nguyên khi dịch
+pub(crate) struct Cell {
+    pub(crate) x: i16,
+    pub(crate) y: i16,
+    pub(crate) src: u16,
+    pub(crate) ax: u16,
+    pub(crate) ay: u16,
+    pub(crate) alt: u16, // chứa cờ lật/xoay (vd 4096 = flip_h), giữ nguyên khi dịch
 }
 
 // ------------------------------------------------------------------ tiện ích văn bản
@@ -120,7 +120,7 @@ pub fn res_to_fs(root: &Path, res: &str) -> PathBuf {
 
 // ------------------------------------------------------------------ đọc tileset.tres
 
-fn parse_tileset(path: &Path) -> Res<TileSetData> {
+pub(crate) fn parse_tileset(path: &Path) -> Res<TileSetData> {
     let text = fs::read_to_string(path).map_err(|e| format!("không đọc được {}: {e}", path.display()))?;
     let mut ext: HashMap<String, String> = HashMap::new();
     let mut subs: HashMap<String, Atlas> = HashMap::new();
@@ -215,7 +215,7 @@ fn tilemap_blobs(text: &str) -> Vec<(usize, usize)> {
     out
 }
 
-fn decode_cells(b64: &str) -> Res<Vec<Cell>> {
+pub(crate) fn decode_cells(b64: &str) -> Res<Vec<Cell>> {
     let raw = STANDARD.decode(b64).map_err(|e| format!("base64 sai: {e}"))?;
     if raw.len() < 2 {
         return Err("tile_map_data rỗng".into());

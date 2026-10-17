@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://h146ypq0wh3y"
-path="res://.godot/imported/tileset_packed.png-f38200255ae8bc6e039e05a15022eda5.ctex"
+uid="uid://djipriyx3jed"
+path="res://.godot/imported/arena_baked.png-d315f88f448d370b41a8ecc88426c939.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://scenes/arena/packed/tileset_packed.png"
-dest_files=["res://.godot/imported/tileset_packed.png-f38200255ae8bc6e039e05a15022eda5.ctex"]
+source_file="res://scenes/arena/baked/arena_baked.png"
+dest_files=["res://.godot/imported/arena_baked.png-d315f88f448d370b41a8ecc88426c939.ctex"]
 
 [params]
 

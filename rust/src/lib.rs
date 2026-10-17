@@ -6,6 +6,8 @@
 //                       (cắt ô dùng, bỏ phần ảnh không dùng) để giảm VRAM.
 
 mod tileset_pack;
+mod arena_bake;
+mod arena_baker;
 
 use godot::classes::Sprite2D;
 use godot::prelude::*;
@@ -65,7 +67,7 @@ fn scene_list(scenes: &PackedStringArray) -> Vec<String> {
 /// File gốc KHÔNG bị sửa: tool ghi `tileset_packed.png`, `tileset_packed.tres`
 /// và `<scene>_packed.tscn` (trỏ tileset mới, tile_map_data đã dịch).
 #[derive(GodotClass)]
-#[class(base=RefCounted)]
+#[class(base=RefCounted, tool)]
 pub struct TilesetPacker {
     base: Base<RefCounted>,
 }
