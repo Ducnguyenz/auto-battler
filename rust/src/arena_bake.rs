@@ -106,6 +106,7 @@ pub fn bake(
     let mut layers: Vec<Layer> = Vec::new();
     let mut warnings: Vec<String> = Vec::new();
     let mut seen_instance = false;
+    let mut hidden_baked = 0usize;
 
     for (i, n) in nodes.iter().enumerate() {
         if n.is_instance {
@@ -117,9 +118,13 @@ pub fn bake(
         let Some((bs, be)) = n.blob else { continue };
         let ch = chain(&nodes, &by_path, i);
         let skipped = opts.skip_layers.iter().any(|s| s == &n.path || s == &n.name);
-        let hidden = !n.enabled || ch.iter().any(|&k| !nodes[k].visible);
-        if skipped || hidden {
+        if skipped || !n.enabled {
             continue;
+        }
+        // Layer đang ẩn (visible=false) vẫn bake: ẩn thường chỉ để tiện chỉnh map
+        // trong editor. Muốn loại hẳn khỏi ảnh thì dùng `skip_layers`.
+        if ch.iter().any(|&k| !nodes[k].visible) {
+            hidden_baked += 1;
         }
         for &k in &ch {
             if nodes[k].z != 0 {
@@ -153,6 +158,11 @@ pub fn bake(
         }
         let (gx, gy) = global_pos(&nodes, &by_path, i);
         layers.push(Layer { idx: i, gx, gy, cells: decode_cells(&text[bs..be])? });
+    }
+    if hidden_baked > 0 {
+        warnings.push(format!(
+            "{hidden_baked} layer đang ẩn (visible=false) nhưng vẫn được bake; dùng skip_layers nếu muốn bỏ"
+        ));
     }
     if layers.is_empty() {
         return Err("Không có TileMapLayer nào để bake".into());
