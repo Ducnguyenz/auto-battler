@@ -1,0 +1,64 @@
+[gd_scene load_steps=10 format=3]
+
+[ext_resource type="Script" path="res://scenes/arena/arena_camera.gd" id="1_camera"]
+[ext_resource type="Script" path="res://scenes/arena/weather_bake.gd" id="2_bake"]
+[ext_resource type="Script" path="res://scenes/arena/weather_overlay.gd" id="3_weather"]
+[ext_resource type="PackedScene" path="res://scenes/unit/unit.tscn" id="4_unit"]
+[ext_resource type="Resource" path="res://data/knight.tres" id="5_knight"]
+[ext_resource type="Resource" path="res://data/archers.tres" id="6_archers"]
+[ext_resource type="Texture2D" path="res://assets/knight/knight.png" id="7_knight_tex"]
+[ext_resource type="Texture2D" path="res://assets/archers/archers.png" id="8_archers_tex"]
+[ext_resource type="Texture2D" path="res://scenes/arena/baked/arena_baked.png" id="9_ground"]
+
+[node name="ArenaLite" type="Node2D"]
+
+[node name="Visuals" type="Node2D" parent="."]
+
+[node name="BakedGround" type="Sprite2D" parent="Visuals"]
+texture_filter = 2
+position = Vector2(0, -128)
+centered = false
+texture = ExtResource("9_ground")
+
+[node name="Unit" parent="." instance=ExtResource("4_unit")]
+position = Vector2(256, 607)
+stats = ExtResource("5_knight")
+
+[node name="Skin" parent="Unit/Visuals" parent_id_path=PackedInt32Array(872797382, 340979847) index="0"]
+texture = ExtResource("7_knight_tex")
+region_rect = Rect2(16, 0, 16, 24)
+
+[node name="OutlineHighlighter" parent="Unit" index="6"]
+rarity = 1
+show_on_ready = false
+highlight_use_rarity = true
+
+[node name="Unit2" parent="." instance=ExtResource("4_unit")]
+position = Vector2(318, 609)
+stats = ExtResource("6_archers")
+
+[node name="Skin" parent="Unit2/Visuals" parent_id_path=PackedInt32Array(1791908604, 340979847) index="0"]
+texture = ExtResource("8_archers_tex")
+region_rect = Rect2(48, 192, 16, 24)
+autoplay = "ninja_run"
+
+[node name="OutlineHighlighter" parent="Unit2" index="6"]
+rarity = 3
+show_on_ready = false
+highlight_use_rarity = true
+
+[node name="WeatherOverlay" type="ColorRect" parent="."]
+offset_right = 512.0
+offset_bottom = 576.0
+scale = Vector2(2.120001, 1.2800003)
+mouse_filter = 2
+color = Color(1, 1, 1, 0)
+script = ExtResource("3_weather")
+
+[node name="WeatherBake" type="Node" parent="." node_paths=PackedStringArray("overlay")]
+script = ExtResource("2_bake")
+overlay = NodePath("../WeatherOverlay")
+
+[node name="ArenaCamera" type="Camera2D" parent="."]
+position = Vector2(540, 360)
+script = ExtResource("1_camera")
