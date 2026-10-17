@@ -20,23 +20,23 @@ position = Vector2(0, -128)
 centered = false
 texture = ExtResource("bake_tex")
 
-[node name="Background" parent="Visuals" index="0"]
+[node name="Background" parent="Visuals"]
 tile_set = SubResource("empty_ts")
 
-[node name="Props" parent="Visuals" index="1"]
+[node name="Props" parent="Visuals"]
 tile_set = SubResource("empty_ts")
 
-[node name="Object" parent="Visuals" index="2"]
+[node name="Object" parent="Visuals"]
 tile_set = SubResource("empty_ts")
 
-[node name="Bench" parent="Visuals" index="3"]
+[node name="Bench" parent="Visuals"]
 tile_set = SubResource("empty_ts")
 
-[node name="GameArena" parent="Visuals" index="4"]
+[node name="GameArena" parent="Visuals"]
 tile_set = SubResource("empty_ts")
 
-[node name="ai" parent="Visuals/GameArena" index="0"]
+[node name="ai" parent="Visuals/GameArena"]
 tile_set = SubResource("empty_ts")
 
-[node name="Decor" parent="Visuals/GameArena" index="1"]
+[node name="Decor" parent="Visuals/GameArena"]
 tile_set = SubResource("empty_ts")

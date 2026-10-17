@@ -229,12 +229,13 @@ void fragment() {
 	// --- bloom nhẹ cho vật sáng (vàng, lửa...)
 	if (bloom > 0.001) {
 		vec3 b = vec3(0.0);
-		for (int i = 0; i < 8; i++) {
-			float a = float(i) * 0.7853982;
+		// 4 tap thay vi 8: giam mot nua chi phi, hieu ung nhat gan.
+		for (int i = 0; i < 4; i++) {
+			float a = float(i) * 1.5707963 + 0.7853982;
 			vec2 o = vec2(cos(a), sin(a)) * SCREEN_PIXEL_SIZE * pixel_size * 3.0;
 			b += max(texture(screen_texture, SCREEN_UV + o).rgb - vec3(0.62), vec3(0.0));
 		}
-		col += b / 8.0 * bloom * sun_color.rgb * 1.5 * (1.0 - shade);
+		col += b / 4.0 * bloom * sun_color.rgb * 1.5 * (1.0 - shade);
 	}
 
 	// --- quầng sáng + tia nắng (tính theo UV local của ColorRect = vùng arena)

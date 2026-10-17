@@ -602,9 +602,10 @@ fn build_runtime_scene(
             continue;
         }
         let parent = n.parent.clone().unwrap_or_else(|| ".".to_string());
+        // KHONG ghi index: voi inherited scene, index lam Godot bo/mat node goc.
         s.push_str(&format!(
-            "\n[node name=\"{}\" parent=\"{}\" index=\"{}\"]\n",
-            n.name, parent, n.index
+            "\n[node name=\"{}\" parent=\"{}\"]\n",
+            n.name, parent
         ));
         s.push_str("tile_set = SubResource(\"empty_ts\")\n");
     }
