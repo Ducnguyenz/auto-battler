@@ -255,6 +255,70 @@ fn encode_cells(cells: &[Cell]) -> String {
     STANDARD.encode(buf)
 }
 
+/// Một khối [node ...] trong scene: tên, parent, thứ tự trong parent,
+/// vị trí các blob tile_map_data, và id ext_resource của tile_set.
+struct SceneNode {
+    name: String,
+    parent: String,
+    index: i32,
+    blobs: Vec<(usize, usize)>,
+    tile_set_ext: Option<String>,
+}
+
+/// Bóc các khối node của scene để sinh inherited scene.
+fn parse_nodes(text: &str) -> Vec<SceneNode> {
+    let mut nodes: Vec<SceneNode> = Vec::new();
+    let mut counts: HashMap<String, i32> = HashMap::new();
+    let mut cur: Option<usize> = None;
+    let mut off = 0usize;
+    const TMD: &str = "tile_map_data = PackedByteArray(\"";
+    const TS: &str = "tile_set = ExtResource(\"";
+    for line in text.split_inclusive('\n') {
+        let start = off;
+        off += line.len();
+        if line.starts_with("[node ") {
+            let name = attr(line, "name").unwrap_or_default();
+            let parent = attr(line, "parent").unwrap_or_default();
+            let idx = *counts.get(&parent).unwrap_or(&0);
+            counts.insert(parent.clone(), idx + 1);
+            nodes.push(SceneNode { name, parent, index: idx, blobs: Vec::new(), tile_set_ext: None });
+            cur = Some(nodes.len() - 1);
+        } else if line.starts_with(TMD) {
+            if let Some(i) = cur {
+                let b = start + TMD.len();
+                if let Some(e) = text[b..].find('"') {
+                    nodes[i].blobs.push((b, b + e));
+                }
+            }
+        } else if let Some(rest) = line.strip_prefix(TS) {
+            if let Some(i) = cur {
+                if let Some(e) = rest.find('"') {
+                    nodes[i].tile_set_ext = Some(rest[..e].to_string());
+                }
+            }
+        }
+    }
+    nodes
+}
+
+/// id ext_resource của TileSet có `path` bằng đường dẫn tileset nguồn.
+fn tileset_ext_id(text: &str, tileset_res: &str) -> Option<String> {
+    for line in text.lines() {
+        if line.starts_with("[ext_resource type=\"TileSet\"")
+            && attr(line, "path").as_deref() == Some(tileset_res)
+        {
+            return attr(line, "id");
+        }
+    }
+    None
+}
+
+/// uid trong header .tscn (giữ lại để tham chiếu không đổi).
+fn existing_uid(path: &Path) -> Option<String> {
+    let text = fs::read_to_string(path).ok()?;
+    attr(text.lines().next()?, "uid")
+}
+
 // ------------------------------------------------------------------ API
 
 /// Kết quả một lần pack (để trả về cho GDScript).
@@ -448,13 +512,59 @@ pub fn pack(project: &Path, tileset: &str, scenes: &[String], out: &str, cols: u
     t.push_str("sources/0 = SubResource(\"TileSetAtlasSource_packed\")\n");
     fs::write(res_to_fs(project, &tres_res), t).map_err(|e| format!("không ghi được .tres: {e}"))?;
 
-    // 5) scene mới: dịch lại tile_map_data, trỏ tile_set sang TileSet mới
+    // 5) scene KẾ THỪA: chỉ override tile_map_data + tile_set, mọi thứ khác
+    //    (weather, unit, camera, vị trí...) lấy theo scene gốc -> sửa scene gốc
+    //    là bản packed tự cập nhật, không bị "đóng băng" giá trị cũ.
     let mut written: Vec<String> = Vec::new();
     for (sp, text) in &p.scenes {
-        let mut patched = String::with_capacity(text.len());
-        let mut last = 0usize;
-        for (s, e) in tilemap_blobs(text) {
-            let cells = decode_cells(&text[s..e])?;
+        let nodes = parse_nodes(text);
+        let ts_ext_id = tileset_ext_id(text, tileset);
+        let src_fs = res_to_fs(project, sp);
+        let stem = src_fs.file_stem().and_then(|s| s.to_str()).unwrap_or("scene");
+        let ext = src_fs.extension().and_then(|s| s.to_str()).unwrap_or("tscn");
+        let out_fs = src_fs.with_file_name(format!("{stem}_packed.{ext}"));
+
+        let base_uid = existing_uid(&src_fs);
+        let out_uid = existing_uid(&out_fs);
+
+        let mut sc = String::new();
+        match &out_uid {
+            Some(u) => sc.push_str(&format!("[gd_scene load_steps=3 format=4 uid=\"{u}\"]\n\n")),
+            None => sc.push_str("[gd_scene load_steps=3 format=4]\n\n"),
+        }
+        match &base_uid {
+            Some(u) => sc.push_str(&format!(
+                "[ext_resource type=\"PackedScene\" uid=\"{u}\" path=\"{sp}\" id=\"1_base\"]\n")),
+            None => sc.push_str(&format!(
+                "[ext_resource type=\"PackedScene\" path=\"{sp}\" id=\"1_base\"]\n")),
+        }
+        sc.push_str(&format!("[ext_resource type=\"TileSet\" path=\"{tres_res}\" id=\"2_packed\"]\n"));
+
+        let root_name = nodes
+            .iter()
+            .find(|n| n.parent.is_empty())
+            .map(|n| n.name.clone())
+            .unwrap_or_else(|| "Arena".to_string());
+        sc.push_str(&format!("\n[node name=\"{root_name}\" instance=ExtResource(\"1_base\")]\n"));
+
+        for n in &nodes {
+            if n.blobs.is_empty() || n.parent.is_empty() {
+                continue;
+            }
+            // chỉ override node đang thật sự dùng tileset nguồn
+            if let Some(want) = &ts_ext_id {
+                if n.tile_set_ext.as_deref() != Some(want.as_str()) {
+                    continue;
+                }
+            }
+            if n.blobs.len() != 1 {
+                return Err(format!(
+                    "node '{}' có {} khối tile_map_data, tool chỉ hỗ trợ 1",
+                    n.name, n.blobs.len()
+                ));
+            }
+            let (bs, be) = n.blobs[0];
+            let cells = decode_cells(&text[bs..be])?;
             let remapped: Vec<Cell> = cells
                 .iter()
                 .map(|c| {
@@ -462,32 +572,15 @@ pub fn pack(project: &Path, tileset: &str, scenes: &[String], out: &str, cols: u
                     Cell { x: c.x, y: c.y, src: 0, ax: nx, ay: ny, alt: c.alt }
                 })
                 .collect();
-            patched.push_str(&text[last..s]);
-            patched.push_str(&encode_cells(&remapped));
-            last = e;
+            sc.push_str(&format!(
+                "\n[node name=\"{}\" parent=\"{}\" index=\"{}\"]\n",
+                n.name, n.parent, n.index
+            ));
+            sc.push_str(&format!("tile_map_data = PackedByteArray(\"{}\")\n", encode_cells(&remapped)));
+            sc.push_str("tile_set = ExtResource(\"2_packed\")\n");
         }
-        patched.push_str(&text[last..]);
 
-        let lines: Vec<String> = patched
-            .split('\n')
-            .map(|line| {
-                if line.starts_with("[ext_resource type=\"TileSet\"")
-                    && attr(line, "path").as_deref() == Some(tileset)
-                {
-                    let id = attr(line, "id").unwrap_or_default();
-                    format!("[ext_resource type=\"TileSet\" path=\"{tres_res}\" id=\"{id}\"]")
-                } else {
-                    line.to_string()
-                }
-            })
-            .collect();
-
-        let src_fs = res_to_fs(project, sp);
-        let stem = src_fs.file_stem().and_then(|s| s.to_str()).unwrap_or("scene");
-        let ext = src_fs.extension().and_then(|s| s.to_str()).unwrap_or("tscn");
-        let out_fs = src_fs.with_file_name(format!("{stem}_packed.{ext}"));
-        fs::write(&out_fs, lines.join("\n"))
-            .map_err(|e| format!("không ghi được {}: {e}", out_fs.display()))?;
+        fs::write(&out_fs, sc).map_err(|e| format!("không ghi được {}: {e}", out_fs.display()))?;
         let out_res_path = sp
             .rsplit_once('/')
             .map(|(dir, _)| format!("{dir}/{stem}_packed.{ext}"))

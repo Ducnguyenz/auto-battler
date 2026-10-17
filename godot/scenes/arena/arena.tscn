@@ -69,7 +69,7 @@ stats = ExtResource("6_6w4xk")
 
 [node name="Skin" parent="Visuals/GameArena/Decor/Unit2/Visuals" parent_id_path=PackedInt32Array(1791908604, 340979847) index="0" unique_id=1442307465]
 texture = ExtResource("7_2ml6w")
-region_rect = Rect2(64, 192, 16, 24)
+region_rect = Rect2(32, 192, 16, 24)
 autoplay = "ninja_run"
 
 [node name="OutlineHighlighter" parent="Visuals/GameArena/Decor/Unit2" index="6" unique_id=1993623325]
@@ -84,7 +84,6 @@ scale = Vector2(2.120001, 1.2800003)
 mouse_filter = 2
 color = Color(1, 1, 1, 0)
 script = ExtResource("3_weather")
-weather = "night"
 
 [node name="WeatherBake" type="SubViewportContainer" parent="." unique_id=2006382146 node_paths=PackedStringArray("overlay")]
 script = ExtResource("3_bake")
