@@ -378,8 +378,6 @@ struct Node {
     modulated: bool,
     blob: Option<(usize, usize)>,
     tile_set_ext: Option<String>,
-    /// Thu tu trong parent (dung cho inherited scene override).
-    index: i32,
 }
 
 /// Lấy ` key="value"` (có khoảng trắng phía trước để `id=` không khớp nhầm `uid=`).
@@ -416,7 +414,6 @@ fn parse_scene(text: &str) -> Res<Vec<Node>> {
     let mut nodes: Vec<Node> = Vec::new();
     let mut cur: Option<usize> = None;
     let mut off = 0usize;
-    let mut counts: HashMap<String, i32> = HashMap::new();
 
     for raw in text.split_inclusive('\n') {
         let start = off;
@@ -431,15 +428,11 @@ fn parse_scene(text: &str) -> Res<Vec<Node>> {
                 Some(".") => name.clone(),
                 Some(p) => format!("{p}/{name}"),
             };
-            let pkey = parent.clone().unwrap_or_default();
-            let idx = *counts.get(&pkey).unwrap_or(&0);
-            counts.insert(pkey, idx + 1);
             nodes.push(Node {
                 name,
                 ty: attr_of(l, "type").unwrap_or_default(),
                 parent,
                 path,
-                index: idx,
                 is_instance: l.contains(" instance="),
                 pos: (0, 0),
                 visible: true,

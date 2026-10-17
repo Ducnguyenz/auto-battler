@@ -6,26 +6,7 @@
 [ext_resource type="Script" uid="uid://b1dbwe2e1dxmh" path="res://scenes/unit/outline_highlighter.gd" id="3_w7udy"]
 [ext_resource type="Script" uid="uid://bg2uofs4ee0jj" path="res://components/drag_and_drop.gd" id="4_bhlit"]
 [ext_resource type="Script" uid="uid://dutsl8dh77ms7" path="res://components/velocity_based_rotation.gd" id="5_vgvef"]
-[ext_resource type="Shader" uid="uid://bal6a5ioe75ee" path="res://shader/2d_outline.gdshader" id="6_outline"]
-
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_outline"]
-shader = ExtResource("6_outline")
-shader_parameter/color_a = Color(1, 1, 1, 1)
-shader_parameter/color_b = Color(1, 1, 1, 1)
-shader_parameter/gradient_amount = 0.0
-shader_parameter/gradient_speed = 1.0
-shader_parameter/gradient_scale = 1.0
-shader_parameter/thickness = 2
-shader_parameter/glow_strength = 0.0
-shader_parameter/glow_size = 8.0
-shader_parameter/pulse_speed = 2.0
-shader_parameter/pulse_amount = 0.0
-shader_parameter/shimmer_strength = 0.0
-shader_parameter/shimmer_speed = 0.5
-shader_parameter/shimmer_width = 0.15
-shader_parameter/sparkle_amount = 0.0
-shader_parameter/boost = 1.0
-shader_parameter/phase = 0.0
+[ext_resource type="Shader" path="res://shader/rarity_outline.gdshader" id="6_outline"]
 
 [sub_resource type="CapsuleShape2D" id="CapsuleShape2D_6nt6b"]
 radius = 5.5
@@ -63,7 +44,6 @@ fit_margin = 12.0
 clear_margin = 12.0
 
 [node name="Skin" type="Sprite2D" parent="Visuals" unique_id=1442307465]
-material = SubResource("ShaderMaterial_outline")
 position = Vector2(0, -24)
 scale = Vector2(2, 2)
 texture = ExtResource("1_fvc8g")
@@ -109,8 +89,6 @@ max_tilt = 360.0
 script = ExtResource("3_w7udy")
 target = NodePath("../Visuals")
 shader = ExtResource("6_outline")
-show_on_ready = null
-highlight_use_rarity = null
 
 [connection signal="mouse_entered" from="." to="." method="_on_mouse_entered"]
 [connection signal="mouse_exited" from="." to="." method="_on_mouse_exited"]
