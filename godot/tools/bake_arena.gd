@@ -14,7 +14,7 @@ extends SceneTree
 const SCENE := "res://scenes/arena/arena_edit.tscn"
 const TILESET := "res://scenes/arena/tileset.tres"
 const PNG := "res://scenes/arena/baked/arena_baked.png"
-const RUNTIME_SCENE := "res://scenes/arena/arena_runtime.tscn"
+const RUNTIME_SCENE := ""   # Scene chạy là arena.tscn, không cần scene phụ
 const SHADER := "res://shader/arena_ground.gdshader"
 
 # Layer còn cần API grid (local_to_map / map_to_local / get_cell_*): giữ dạng TileMapLayer rỗng.

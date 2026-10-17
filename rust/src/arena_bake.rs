@@ -278,21 +278,27 @@ pub fn bake(
     }
 
     let _ = &opts.keep_grid; // giu tham so cho tuong thich API; moi layer deu giu tile_map_data
-    let runtime = build_runtime_scene(
-        &text,
-        &nodes,
-        scene_res,
-        &ts_ext_id,
-        png_res,
-        shader_res,
-        ts.tile_size,
-        (min_x, min_y),
-        &by_path,
-        layers[0].idx,
-    );
-    let runtime_fs = res_to_fs(project, runtime_scene_res);
-    fs::write(&runtime_fs, runtime)
-        .map_err(|e| format!("không ghi được {}: {e}", runtime_fs.display()))?;
+    // Scene runtime là TUỲ CHỌN: truyền chuỗi rỗng nếu chỉ cần ảnh bake
+    // (hiện tại scene chính là arena.tscn, không cần file scene phụ).
+    let mut written_runtime = String::new();
+    if !runtime_scene_res.trim().is_empty() {
+        let runtime = build_runtime_scene(
+            &text,
+            &nodes,
+            scene_res,
+            &ts_ext_id,
+            png_res,
+            shader_res,
+            ts.tile_size,
+            (min_x, min_y),
+            &by_path,
+            layers[0].idx,
+        );
+        let runtime_fs = res_to_fs(project, runtime_scene_res);
+        fs::write(&runtime_fs, runtime)
+            .map_err(|e| format!("không ghi được {}: {e}", runtime_fs.display()))?;
+        written_runtime = runtime_scene_res.to_string();
+    }
 
     Ok(BakeReport {
         layers: layers.iter().map(|l| nodes[l.idx].path.clone()).collect(),
@@ -301,7 +307,7 @@ pub fn bake(
         height: h,
         origin: (min_x, min_y),
         png_res: png_res.to_string(),
-        runtime_scene_res: runtime_scene_res.to_string(),
+        runtime_scene_res: written_runtime,
         vram_mib: (w as u64 * h as u64 * 4) as f64 / 1_048_576.0,
         warnings,
     })
