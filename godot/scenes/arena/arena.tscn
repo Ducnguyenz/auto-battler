@@ -40,7 +40,7 @@ scale = Vector2(2.120001, 1.2800003)
 mouse_filter = 2
 color = Color(1, 1, 1, 0)
 script = ExtResource("3_weather")
-weather = "night"
+weather = "clear"
 
 [node name="ArenaTileHighlight" type="Node2D" parent="." unique_id=1700000001 node_paths=PackedStringArray("play_area")]
 script = ExtResource("12_highlight")
