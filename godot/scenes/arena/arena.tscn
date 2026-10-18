@@ -11,6 +11,8 @@
 [ext_resource type="Script" uid="uid://dhv1h1d2sy6dl" path="res://scenes/arena/baked_map_watch.gd" id="10_watch"]
 [ext_resource type="Script" uid="uid://bh8fgpecrvnyf" path="res://components/play_area.gd" id="11_playarea"]
 [ext_resource type="Script" uid="uid://bolk3kxva1wg2" path="res://components/tile_highlighter.gd" id="12_highlight"]
+[ext_resource type="Script" uid="uid://cmgibd8vp1so6" path="res://components/unit_mover.gd" id="13_mover"]
+[ext_resource type="Script" uid="uid://x2q0ktf0bdt4" path="res://components/area_border.gd" id="14_border"]
 
 [node name="ArenaLite" type="Node2D" unique_id=1251466202]
 script = ExtResource("10_watch")
@@ -42,13 +44,33 @@ weather = "night"
 
 [node name="ArenaTileHighlight" type="Node2D" parent="." unique_id=1700000001 node_paths=PackedStringArray("play_area")]
 script = ExtResource("12_highlight")
+enabled = false
 play_area = NodePath("../ArenaPlayArea")
 line_width = 2.0
 
 [node name="BenchTileHighlight" type="Node2D" parent="." unique_id=1700000002 node_paths=PackedStringArray("play_area")]
 script = ExtResource("12_highlight")
+enabled = false
 play_area = NodePath("../BenchPlayArea")
 line_width = 2.0
+
+[node name="ArenaAreaBorder" type="Node2D" parent="." unique_id=1700000004 node_paths=PackedStringArray("play_area")]
+script = ExtResource("14_border")
+play_area = NodePath("../ArenaPlayArea")
+line_color = Color(0.101960786, 0.101960786, 0.101960786, 1)
+style = 0
+line_width = 3.0
+pixel_size = 2.0
+fade_time = 0.36
+
+[node name="BenchAreaBorder" type="Node2D" parent="." unique_id=1700000005 node_paths=PackedStringArray("play_area")]
+script = ExtResource("14_border")
+play_area = NodePath("../BenchPlayArea")
+line_color = Color(0.101960786, 0.101960786, 0.101960786, 1)
+style = 0
+line_width = 3.0
+pixel_size = 2.0
+fade_time = 0.36
 
 [node name="WeatherBake" type="Node" parent="." unique_id=82539645 node_paths=PackedStringArray("overlay")]
 script = ExtResource("2_bake")
@@ -58,9 +80,11 @@ overlay = NodePath("../WeatherOverlay")
 position = Vector2(540, 360)
 script = ExtResource("1_camera")
 
-[node name="ArenaPlayArea" type="Node2D" parent="." unique_id=2084817263 node_paths=PackedStringArray("grid")]
+[node name="ArenaPlayArea" type="Node2D" parent="." unique_id=2084817263 node_paths=PackedStringArray("grid", "tile_highlighter", "area_border")]
 script = ExtResource("11_playarea")
 grid = NodePath("../ArenaUnitGrid")
+tile_highlighter = NodePath("../ArenaTileHighlight")
+area_border = NodePath("../ArenaAreaBorder")
 
 [node name="ArenaUnitGrid" type="Node2D" parent="." unique_id=1313978561]
 position = Vector2(256, 96)
@@ -72,8 +96,14 @@ position = Vector2(224, 576)
 script = ExtResource("9_6w4xk")
 size = Vector2i(9, 1)
 
-[node name="BenchPlayArea" type="Node2D" parent="." unique_id=2084817264 node_paths=PackedStringArray("grid")]
+[node name="BenchPlayArea" type="Node2D" parent="." unique_id=2084817264 node_paths=PackedStringArray("grid", "tile_highlighter", "area_border")]
 script = ExtResource("11_playarea")
 tile_size = Vector2i(64, 64)
 grid = NodePath("../BenchUnitGrid")
+tile_highlighter = NodePath("../BenchTileHighlight")
+area_border = NodePath("../BenchAreaBorder")
 priority = 1
+
+[node name="UnitMover" type="Node" parent="." unique_id=1700000003 node_paths=PackedStringArray("play_areas")]
+script = ExtResource("13_mover")
+play_areas = [NodePath("../ArenaPlayArea"), NodePath("../BenchPlayArea")]

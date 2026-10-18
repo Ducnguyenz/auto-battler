@@ -34,7 +34,7 @@ border_width_right = 1
 border_width_bottom = 1
 border_color = Color(0.231373, 0.113725, 0.0980392, 1)
 
-[node name="Unit" type="Area2D" unique_id=872797382]
+[node name="Unit" type="Area2D" groups=["units"] unique_id=872797382]
 scale = Vector2(2, 2)
 script = ExtResource("1_vh40f")
 

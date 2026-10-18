@@ -34,6 +34,10 @@ func remove_unit(unit: Node) -> void:
 func is_tile_occupied(tile: Vector2i) -> bool:
 	return units.get(tile, null) != null
 
+## Unit dang nam o o nay (null neu trong).
+func get_unit_at(tile: Vector2i) -> Unit:
+	return units.get(tile, null) as Unit
+
 ## Luoi da day chua?
 func is_grid_full() -> bool:
 	return units.keys().all(is_tile_occupied)

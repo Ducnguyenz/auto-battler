@@ -13,10 +13,18 @@ extends Area2D
 @onready var velocity_based_rotation: VelocityBasedRotation = $VelocityBasedRotation
 @onready var outline_highlighter: OutlineHighlighter = $OutlineHighlighter
 
+## Tween dang truot (xem glide_to).
+var _glide_tween: Tween
+var _gliding := false
+var _glide_from := Vector2.ZERO
+var _glide_to_pos := Vector2.ZERO
+var _glide_arc := 0.0
+
 func _ready() -> void:
 	if not Engine.is_editor_hint():
 		drag_and_drop.drag_started.connect(_on_drag_started)
 		drag_and_drop.drag_canceled.connect(_on_drag_canceled)
+		# `dropped`: chi don dep hinh anh; VI TRI do UnitMover lo (components/unit_mover.gd).
 		drag_and_drop.dropped.connect(_on_dropped)
 		
 ## Bat vien highlight (hover/chon/keo) — uy thac sang OutlineHighlighter.
@@ -63,44 +71,63 @@ func _on_mouse_exited() -> void:
 	outline_highlighter.clear_highlight()
 	z_index = 0
 
-## Noi duy nhat tra unit ve cho cu sau khi keo (huy hoac de len unit khac).
-## DragAndDrop chi bao signal, khong tu doi vi tri de tranh set 2 lan.
-func reset_after_dragging(starting_position: Vector2) -> void:
+## Truot toi `target` trong `duration` giay, nhac len `arc` px giua duong (0 = bay thang).
+## Bat VelocityBasedRotation trong luc bay -> nhan vat nghieng theo huong di (giong
+## luc keo), het bay thi de nghieng tu ve 0 roi moi tat (tat ngay se giat goc).
+## duration <= 0 -> nhay tuc thi nhu cu.
+func glide_to(target: Vector2, duration: float, arc: float) -> void:
+	if _glide_tween and _glide_tween.is_valid():
+		_glide_tween.kill()
+
+	if duration <= 0.0:
+		_gliding = false
+		global_position = target
+		velocity_based_rotation.enabled = false
+		return
+
+	_glide_from = global_position
+	_glide_to_pos = target
+	_glide_arc = arc
+	_gliding = true
+	velocity_based_rotation.enabled = true
+	_glide_tween = create_tween()
+	_glide_tween.tween_method(_apply_glide, 0.0, 1.0, duration)
+	_glide_tween.finished.connect(_on_glide_finished)
+
+
+func _apply_glide(t: float) -> void:
+	var pos := _glide_from.lerp(_glide_to_pos, t)
+	# Cung parabol: cao nhat o giua duong -> cam giac nhac len roi roi xuong.
+	pos.y -= _glide_arc * 4.0 * t * (1.0 - t)
+	global_position = pos
+
+
+func _on_glide_finished() -> void:
+	_gliding = false
+	_settle_tilt()
+
+
+## Cho nghien tu ve 0 roi moi tat (tat ngay se giat goc ve 0).
+func _settle_tilt() -> void:
+	var wait := maxf(velocity_based_rotation.smooth_time * 2.0, 0.1)
+	await get_tree().create_timer(wait).timeout
+	if not _gliding and not drag_and_drop.dragging:
+		velocity_based_rotation.enabled = false
+
+
+## Don dep hinh anh sau khi keo (huy hoac tha). KHONG doi vi tri —
+## vi tri do UnitMover quyet dinh (co the truot cho muot).
+func _clear_drag_visuals() -> void:
 	velocity_based_rotation.enabled = false
-	global_position = starting_position
 	clear_highlight()
-
-## Tat ca vung luoi trong scene (arena, bench...) — moi vung la 1 PlayArea.
-func _get_play_areas() -> Array:
-	return get_tree().get_nodes_in_group("play_area")
-
-## Vung chua diem tha. Khi nhieu vung chong nhau -> uu tien `priority` cao hon.
-func _pick_play_area(pos: Vector2) -> Node:
-	var best: Node = null
-	for a in _get_play_areas():
-		if not a.get_area_rect().has_point(pos):
-			continue
-		if best == null or a.priority > best.priority:
-			best = a
-	return best
 
 func _on_drag_started() -> void:
 	highlight()
 	velocity_based_rotation.enabled = true
-	# Nha cho o moi vung (unit co the doi tu arena sang bench).
-	for a in _get_play_areas():
-		a.free_slot_for(self)
 
-func _on_drag_canceled(starting_position: Vector2) -> void:
-	reset_after_dragging(starting_position)
+func _on_drag_canceled(_starting_position: Vector2) -> void:
+	_clear_drag_visuals()
 
-func _on_dropped(starting_position: Vector2) -> void:
-	velocity_based_rotation.enabled = false
-	clear_highlight()
-	# Tha vao vung luoi nao -> snap vao o cua vung do; ngoai het -> de tu do.
-	var area := _pick_play_area(global_position)
-	if area:
-		global_position = area.place_request(self, global_position, starting_position)
-	else:
-		for a in _get_play_areas():
-			a.free_slot_for(self)
+## Tha xong: chi don dep hinh anh; UnitMover lo vi tri (snap / doi cho / truot).
+func _on_dropped(_starting_position: Vector2) -> void:
+	_clear_drag_visuals()

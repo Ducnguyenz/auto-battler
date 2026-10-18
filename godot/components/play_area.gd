@@ -21,6 +21,13 @@ extends Node2D
 ## Luoi de theo doi occupancy. Neu null van tinh toan duoc (snap thuan).
 @export var grid: UnitGrid
 
+## Vien sang cua vung nay. UnitMover bat khi bat dau keo va tat khi tha/huy
+## — xem components/unit_mover.gd. De trong cung duoc (khong co vien).
+@export var tile_highlighter: TileHighlighter
+
+## Vien bao quanh CA khu (de biet vung nao tha duoc). Cung do UnitMover bat/tat.
+@export var area_border: AreaBorder
+
 ## Khi 2 vung chong nhau, vung co `priority` cao hon duoc uu tien nhan tha.
 @export var priority := 0
 
@@ -85,6 +92,13 @@ func get_area_rect() -> Rect2:
 ## O nay da co unit chua.
 func is_tile_occupied(tile: Vector2i) -> bool:
 	return grid != null and grid.is_tile_occupied(tile)
+
+
+## Unit dang o 1 o cua vung nay (null neu trong). Dung de DOI CHO.
+func get_unit_at(tile: Vector2i) -> Unit:
+	if grid:
+		return grid.get_unit_at(tile)
+	return null
 
 
 ## Dang ky bat dau keo: bo unit khoi luoi de tim o moi.
