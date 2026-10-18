@@ -6,6 +6,19 @@ godot/.mcp/
 # Rust
 rust/target/
 
+# Syncthing
+.stfolder/
+.stignore
+~syncthing~*
+*.tmp
+
+# Local caches
+.godotlocal/
+
+# Screenshots (junk)
+*_screenshot.png
+godot_golden_hour.png
+
 # OS / editor
 Thumbs.db
 .DS_Store

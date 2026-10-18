@@ -70,16 +70,26 @@ func reset_after_dragging(starting_position: Vector2) -> void:
 	global_position = starting_position
 	clear_highlight()
 
-## Bench (nếu scene có) — nơi quân xếp theo ô.
-func _get_bench() -> Node:
-	return get_tree().get_first_node_in_group("bench")
+## Tat ca vung luoi trong scene (arena, bench...) — moi vung la 1 PlayArea.
+func _get_play_areas() -> Array:
+	return get_tree().get_nodes_in_group("play_area")
+
+## Vung chua diem tha. Khi nhieu vung chong nhau -> uu tien `priority` cao hon.
+func _pick_play_area(pos: Vector2) -> Node:
+	var best: Node = null
+	for a in _get_play_areas():
+		if not a.get_area_rect().has_point(pos):
+			continue
+		if best == null or a.priority > best.priority:
+			best = a
+	return best
 
 func _on_drag_started() -> void:
 	highlight()
 	velocity_based_rotation.enabled = true
-	var bench := _get_bench()
-	if bench:
-		bench.free_slot_for(self)
+	# Nha cho o moi vung (unit co the doi tu arena sang bench).
+	for a in _get_play_areas():
+		a.free_slot_for(self)
 
 func _on_drag_canceled(starting_position: Vector2) -> void:
 	reset_after_dragging(starting_position)
@@ -87,7 +97,10 @@ func _on_drag_canceled(starting_position: Vector2) -> void:
 func _on_dropped(starting_position: Vector2) -> void:
 	velocity_based_rotation.enabled = false
 	clear_highlight()
-	# Thả vào BENCH -> snap về ô trống gần nhất; ngoài bench -> để tự do.
-	var bench := _get_bench()
-	if bench:
-		global_position = bench.place_request(self, global_position, starting_position)
+	# Tha vao vung luoi nao -> snap vao o cua vung do; ngoai het -> de tu do.
+	var area := _pick_play_area(global_position)
+	if area:
+		global_position = area.place_request(self, global_position, starting_position)
+	else:
+		for a in _get_play_areas():
+			a.free_slot_for(self)

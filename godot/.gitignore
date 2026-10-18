@@ -1,1 +1,8 @@
+# Cache / tooling Godot
 .mcp/
+.godot/
+bin/
+
+# Syncthing temp files
+~syncthing~*
+*.tmp
