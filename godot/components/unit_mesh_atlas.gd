@@ -94,7 +94,8 @@ func add_band(tex: Texture2D, row: int, key: String) -> int:
 	_used += 1
 	var img := _sheet_image(tex)
 	if img != null:
-		var max_row := maxi(img.get_height() / frame.y - 1, 0)
+		# So hang nguyen trong sheet (chia lay nguyen la dung y do).
+		var max_row := maxi(int(floor(float(img.get_height()) / float(frame.y))) - 1, 0)
 		var sy := clampi(row, 0, max_row) * frame.y
 		_img.blit_rect(img, Rect2i(0, sy, mini(cols * frame.x, img.get_width()), frame.y),
 			Vector2i(0, band * frame.y))
