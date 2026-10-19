@@ -20,6 +20,11 @@ const FRAME_H := 24
 const COLS := 11
 const ROWS := 118
 
+## fps mặc định. UnitField (vẽ unit bằng mesh) dùng hằng số này thay cho
+## `default_fps` (không có node thì không có Inspector để chỉnh) -> mesh và skin
+## của cùng loại bao giờ cũng chạy cùng 1 tốc độ.
+const DEFAULT_FPS := 10.0
+
 ## Tên animation: [row (bắt đầu từ 0), số frame]. "# #n" = số thứ tự trong file txt.
 const ANIMS := {
 	"idle": [0, 4],  # #1
@@ -159,7 +164,7 @@ const NON_LOOP_PREFIX := [
 	"weapon_attack", "weapon_cast", "weapon_bow_tall_fire", "weapon_bow_short_fire",
 ]
 
-@export var default_fps := 10.0
+@export var default_fps := DEFAULT_FPS
 ## Animation chọn sẵn (dropdown trong Inspector). "none" = không tự chạy khi vào game.
 ## Trong editor sprite luôn hiện frame đầu của animation được chọn.
 @export_enum(
@@ -245,7 +250,7 @@ func _preview(anim_name: String) -> void:
 	playing = false
 	if ANIMS.has(n) and n != "none":
 		current_anim = n
-		loop = _default_loop(n)
+		loop = default_loop(n)
 		fps = default_fps
 		clock = UnitAnimClock.new()
 		clock.setup(n, ANIMS[n][0], ANIMS[n][1], loop, fps)
@@ -281,7 +286,9 @@ func get_frame_count(anim_name: String) -> int:
 	return ANIMS[n][1] if ANIMS.has(n) else 0
 
 
-func _default_loop(anim_name: String) -> bool:
+## Animation có lặp mặc định hay không (theo tiền tố tên). `static` để UnitField
+## (vẽ unit bằng mesh, không có node skin) dùng cùng 1 luật.
+static func default_loop(anim_name: String) -> bool:
 	for p in NON_LOOP_PREFIX:
 		if anim_name.begins_with(p):
 			return false
@@ -302,7 +309,7 @@ func play(anim_name: String, loop_override = null, speed_fps: float = -1.0, rest
 	var c := _clock_for(n)
 	if c == null:
 		return
-	var want_loop := _default_loop(n) if loop_override == null else bool(loop_override)
+	var want_loop := default_loop(n) if loop_override == null else bool(loop_override)
 	var want_fps := default_fps if speed_fps <= 0.0 else speed_fps
 	if c.anim != n:
 		# Đồng hồ mới (chưa ai chạy animation này) -> cấu hình + chạy từ frame 0

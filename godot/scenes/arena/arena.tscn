@@ -3,7 +3,6 @@
 [ext_resource type="Script" uid="uid://bslnqiqxlbw31" path="res://scenes/arena/arena_camera.gd" id="1_camera"]
 [ext_resource type="Script" uid="uid://l5000h14tu7p" path="res://scenes/arena/weather_bake.gd" id="2_bake"]
 [ext_resource type="Script" uid="uid://dck5e6cayjfso" path="res://scenes/arena/weather_overlay.gd" id="3_weather"]
-[ext_resource type="PackedScene" uid="uid://db2cvbc8g0sjk" path="res://scenes/unit/unit.tscn" id="4_unit"]
 [ext_resource type="Resource" uid="uid://4lpya60d0vr7" path="res://data/units/knight.tres" id="5_knight"]
 [ext_resource type="Resource" uid="uid://cco1oq8anvkrf" path="res://data/units/archers.tres" id="6_archers"]
 [ext_resource type="Script" uid="uid://cu1ihkuo8cjh7" path="res://components/unit_grid.gd" id="9_6w4xk"]
@@ -15,17 +14,20 @@
 [ext_resource type="Script" uid="uid://x2q0ktf0bdt4" path="res://components/area_border.gd" id="14_border"]
 [ext_resource type="Script" uid="uid://t16bh58c05p2" path="res://components/unit_spawner.gd" id="15_spawner"]
 [ext_resource type="Script" uid="uid://b2k5t514gd1u7" path="res://components/unit_pool.gd" id="17_pool"]
-[ext_resource type="Script" uid="uid://c4re2a3ord7lf" path="res://components/unit_pool_entry.gd" id="18_pool_entry"]
+[ext_resource type="Script" uid="uid://c1rvdweuk0qo7" path="res://components/unit_field.gd" id="20_field"]
+[ext_resource type="Script" uid="uid://bp38wxvvc3lfd" path="res://components/unit_placement.gd" id="21_placement"]
 
-[sub_resource type="Resource" id="UnitPoolEntry_knight"]
-script = ExtResource("18_pool_entry")
+[sub_resource type="Resource" id="Placement_knight"]
+script = ExtResource("21_placement")
 stats = ExtResource("5_knight")
-count = 4
+area = 1
+tile = Vector2i(0, 0)
 
-[sub_resource type="Resource" id="UnitPoolEntry_archers"]
-script = ExtResource("18_pool_entry")
+[sub_resource type="Resource" id="Placement_archers"]
+script = ExtResource("21_placement")
 stats = ExtResource("6_archers")
-count = 4
+area = 1
+tile = Vector2i(1, 0)
 
 [node name="ArenaLite" type="Node2D" unique_id=1251466202]
 script = ExtResource("10_watch")
@@ -39,94 +41,97 @@ position = Vector2(0, -128)
 texture = ExtResource("9_ground")
 centered = false
 
-[node name="Unit" parent="." unique_id=267426571 instance=ExtResource("4_unit")]
-z_index = -393
-position = Vector2(256, 607)
-stats = ExtResource("5_knight")
+[node name="Weather" type="Node2D" parent="." unique_id=1700000010]
 
-[node name="Unit2" parent="." unique_id=487232682 instance=ExtResource("4_unit")]
-z_index = -391
-position = Vector2(318, 609)
-stats = ExtResource("6_archers")
-
-[node name="WeatherOverlay" type="ColorRect" parent="." unique_id=346003840]
+[node name="WeatherOverlay" type="ColorRect" parent="Weather" unique_id=346003840]
 offset_right = 513.20734
 offset_bottom = 574.9999
 scale = Vector2(2.120001, 1.2800003)
 mouse_filter = 2
 color = Color(1, 1, 1, 0)
 script = ExtResource("3_weather")
+weather = "night"
 
-[node name="ArenaTileHighlight" type="Node2D" parent="." unique_id=1700000001 node_paths=PackedStringArray("play_area")]
-script = ExtResource("12_highlight")
-enabled = false
-play_area = NodePath("../ArenaPlayArea")
-line_width = 2.0
-
-[node name="BenchTileHighlight" type="Node2D" parent="." unique_id=1700000002 node_paths=PackedStringArray("play_area")]
-script = ExtResource("12_highlight")
-enabled = false
-play_area = NodePath("../BenchPlayArea")
-line_width = 2.0
-
-[node name="ArenaAreaBorder" type="Node2D" parent="." unique_id=1700000004 node_paths=PackedStringArray("play_area")]
-script = ExtResource("14_border")
-play_area = NodePath("../ArenaPlayArea")
-line_color = Color(0.44038647, 0.79954743, 0.55750567, 1)
-pixel_size = 2.0
-fade_time = 0.36
-
-[node name="BenchAreaBorder" type="Node2D" parent="." unique_id=1700000005 node_paths=PackedStringArray("play_area")]
-script = ExtResource("14_border")
-play_area = NodePath("../BenchPlayArea")
-line_color = Color(0.44038647, 0.79954743, 0.55750567, 1)
-pixel_size = 2.0
-fade_time = 0.36
-
-[node name="WeatherBake" type="Node" parent="." unique_id=82539645 node_paths=PackedStringArray("overlay")]
+[node name="WeatherBake" type="Node" parent="Weather" unique_id=82539645 node_paths=PackedStringArray("overlay")]
 script = ExtResource("2_bake")
 overlay = NodePath("../WeatherOverlay")
 
-[node name="ArenaCamera" type="Camera2D" parent="." unique_id=501239619]
-position = Vector2(540, 360)
-script = ExtResource("1_camera")
+[node name="Fields" type="Node2D" parent="." unique_id=1700000011]
 
-[node name="ArenaPlayArea" type="Node2D" parent="." unique_id=2084817263 node_paths=PackedStringArray("grid", "tile_highlighter", "area_border")]
+[node name="ArenaPlayArea" type="Node2D" parent="Fields" unique_id=2084817263 node_paths=PackedStringArray("grid", "tile_highlighter", "area_border")]
 script = ExtResource("11_playarea")
 grid = NodePath("../ArenaUnitGrid")
-tile_highlighter = NodePath("../ArenaTileHighlight")
-area_border = NodePath("../ArenaAreaBorder")
+tile_highlighter = NodePath("../../Highlights/ArenaTileHighlight")
+area_border = NodePath("../../Highlights/ArenaAreaBorder")
 
-[node name="ArenaUnitGrid" type="Node2D" parent="." unique_id=1313978561]
+[node name="ArenaUnitGrid" type="Node2D" parent="Fields" unique_id=1313978561]
 position = Vector2(256, 96)
 script = ExtResource("9_6w4xk")
 size = Vector2i(8, 14)
 
-[node name="BenchUnitGrid" type="Node2D" parent="." unique_id=1600684603]
+[node name="BenchUnitGrid" type="Node2D" parent="Fields" unique_id=1600684603]
 position = Vector2(224, 576)
 script = ExtResource("9_6w4xk")
 size = Vector2i(9, 1)
 
-[node name="BenchPlayArea" type="Node2D" parent="." unique_id=2084817264 node_paths=PackedStringArray("grid", "tile_highlighter", "area_border")]
+[node name="BenchPlayArea" type="Node2D" parent="Fields" unique_id=2084817264 node_paths=PackedStringArray("grid", "tile_highlighter", "area_border")]
 script = ExtResource("11_playarea")
 tile_size = Vector2i(64, 64)
 grid = NodePath("../BenchUnitGrid")
-tile_highlighter = NodePath("../BenchTileHighlight")
-area_border = NodePath("../BenchAreaBorder")
+tile_highlighter = NodePath("../../Highlights/BenchTileHighlight")
+area_border = NodePath("../../Highlights/BenchAreaBorder")
 priority = 1
 
-[node name="UnitMover" type="Node" parent="." unique_id=1700000003 node_paths=PackedStringArray("play_areas")]
+[node name="Highlights" type="Node2D" parent="." unique_id=1700000012]
+
+[node name="ArenaTileHighlight" type="Node2D" parent="Highlights" unique_id=1700000001 node_paths=PackedStringArray("play_area")]
+script = ExtResource("12_highlight")
+enabled = false
+play_area = NodePath("../../Fields/ArenaPlayArea")
+line_width = 2.0
+
+[node name="BenchTileHighlight" type="Node2D" parent="Highlights" unique_id=1700000002 node_paths=PackedStringArray("play_area")]
+script = ExtResource("12_highlight")
+enabled = false
+play_area = NodePath("../../Fields/BenchPlayArea")
+line_width = 2.0
+
+[node name="ArenaAreaBorder" type="Node2D" parent="Highlights" unique_id=1700000004 node_paths=PackedStringArray("play_area")]
+script = ExtResource("14_border")
+play_area = NodePath("../../Fields/ArenaPlayArea")
+line_color = Color(0.44038647, 0.79954743, 0.55750567, 1)
+pixel_size = 2.0
+fade_time = 0.36
+
+[node name="BenchAreaBorder" type="Node2D" parent="Highlights" unique_id=1700000005 node_paths=PackedStringArray("play_area")]
+script = ExtResource("14_border")
+play_area = NodePath("../../Fields/BenchPlayArea")
+line_color = Color(0.44038647, 0.79954743, 0.55750567, 1)
+pixel_size = 2.0
+fade_time = 0.36
+
+[node name="Units" type="Node2D" parent="." unique_id=1700000013]
+
+[node name="UnitField" type="Node2D" parent="Units" unique_id=1700000009 node_paths=PackedStringArray("play_areas", "mover")]
+z_index = -400
+script = ExtResource("20_field")
+play_areas = [NodePath("../../Fields/ArenaPlayArea"), NodePath("../../Fields/BenchPlayArea")]
+mover = NodePath("../UnitMover")
+
+[node name="UnitMover" type="Node" parent="Units" unique_id=1700000003 node_paths=PackedStringArray("play_areas")]
 script = ExtResource("13_mover")
-play_areas = [NodePath("../ArenaPlayArea"), NodePath("../BenchPlayArea")]
+play_areas = [NodePath("../../Fields/ArenaPlayArea"), NodePath("../../Fields/BenchPlayArea")]
 
-[node name="UnitPool" type="Node2D" parent="." unique_id=1700000008]
+[node name="UnitPool" type="Node2D" parent="Units" unique_id=1700000008]
 script = ExtResource("17_pool")
-prewarm = Array[ExtResource("18_pool_entry")]([SubResource("UnitPoolEntry_knight"), SubResource("UnitPoolEntry_archers")])
 
-[node name="UnitSpawner" type="Node" parent="." unique_id=1700000006 node_paths=PackedStringArray("bench", "game_area", "unit_parent", "unit_mover", "pool")]
+[node name="UnitSpawner" type="Node2D" parent="Units" unique_id=1700000006 node_paths=PackedStringArray("bench", "game_area", "pool")]
 script = ExtResource("15_spawner")
-bench = NodePath("../BenchPlayArea")
-game_area = NodePath("../ArenaPlayArea")
-unit_parent = NodePath("..")
-unit_mover = NodePath("../UnitMover")
+bench = NodePath("../../Fields/BenchPlayArea")
+game_area = NodePath("../../Fields/ArenaPlayArea")
+initial_placements = Array[ExtResource("21_placement")]([SubResource("Placement_knight"), SubResource("Placement_archers")])
 pool = NodePath("../UnitPool")
+
+[node name="ArenaCamera" type="Camera2D" parent="." unique_id=501239619]
+position = Vector2(540, 360)
+script = ExtResource("1_camera")

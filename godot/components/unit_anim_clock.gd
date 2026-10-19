@@ -47,7 +47,7 @@ func register(skin: Sprite2D) -> void:
 	skin.call("show_cell", row, frame)
 
 
-func unregister(skin: Sprite2D) -> void:
+func unregister(skin: Object) -> void:
 	_skins.erase(skin)
 
 

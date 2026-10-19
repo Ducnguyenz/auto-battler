@@ -94,28 +94,29 @@ func is_tile_occupied(tile: Vector2i) -> bool:
 	return grid != null and grid.is_tile_occupied(tile)
 
 
-## Unit dang o 1 o cua vung nay (null neu trong). Dung de DOI CHO.
-func get_unit_at(tile: Vector2i) -> Unit:
+## Unit (record) dang o 1 o cua vung nay (null neu trong). Dung de DOI CHO.
+func get_unit_at(tile: Vector2i) -> UnitRec:
 	if grid:
 		return grid.get_unit_at(tile)
 	return null
 
 
-## Dang ky bat dau keo: bo unit khoi luoi de tim o moi.
-func free_slot_for(unit: Node) -> void:
-	if grid:
-		grid.remove_unit(unit)
+## Dang ky bat dau keo / thu hoi: bo record khoi luoi de tim o moi.
+func free_slot_for(rec: UnitRec) -> void:
+	_detach(rec)
 
 
-## Yeu cua dat unit. Tra ve vi tri unit PHAI dung.
+## Yeu cua dat 1 record. Tra ve vi tri record PHAI dung.
 ##   - tha TRONG luoi    -> snap vao o (uu tien o trong gan nay)
 ##   - tha NGOAI luoi    -> giu nguyen vi tri thay (tu do)
 ##   - luoi day          -> tro ve `fallback` (vi tri cu khi keo)
-func place_request(unit: Node, drop_pos: Vector2, fallback: Vector2) -> Vector2:
+func place_request(rec: UnitRec, drop_pos: Vector2, fallback: Vector2) -> Vector2:
+	if rec == null:
+		return drop_pos
+
 	# 1) tha ngoai luoi: bo dang ky (neu co), dung tu do
 	if not is_tile_in_bounds(get_tile_from_global(drop_pos)):
-		if grid:
-			grid.remove_unit(unit)
+		_detach(rec)
 		return drop_pos
 
 	if grid == null:
@@ -126,12 +127,24 @@ func place_request(unit: Node, drop_pos: Vector2, fallback: Vector2) -> Vector2:
 	if grid.is_tile_occupied(tile):
 		tile = _nearest_empty_tile(drop_pos)
 		if tile == NO_TILE:
-			grid.remove_unit(unit)
+			_detach(rec)
 			return fallback
 
-	grid.remove_unit(unit)      # don o cu truoc (an toan ca khi goi lai lien tuc)
-	grid.add_unit(tile, unit)
+	grid.remove_unit(rec)      # don o cu truoc (an toan ca khi goi lai lien tuc)
+	grid.add_unit(tile, rec)
+	rec.area = self
 	return get_global_from_tile(tile)
+
+
+## Bo record khoi luoi cua vung nay (khong dung toa do).
+func _detach(rec: UnitRec) -> void:
+	if rec == null:
+		return
+	if grid:
+		grid.remove_unit(rec)
+	if rec.area == self:
+		rec.area = null
+	rec.tile = Vector2i(-1, -1)
 
 
 ## O trong gan nhat voi 1 diem (khong tinh o hien tai cua unit).

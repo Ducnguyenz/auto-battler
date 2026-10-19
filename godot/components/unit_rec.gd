@@ -1,0 +1,132 @@
+class_name UnitRec
+extends RefCounted
+## 1 unit tren ban = DU LIEU, khong phai node.
+##
+## Vi sao: giai doan nay unit chi can "co mat + hien dung animation + keo tha duoc",
+## chua can 1 thuc the that (Area2D + Collision + 2 ProgressBar + ShaderMaterial +
+## _process rieng cho tung con). Moi thu hien thi do components/unit_field.gd ve
+## bang MultiMeshInstance2D; con vi tri / o / trang thai nam o day.
+##
+## Node that (scenes/unit/unit.tscn) de danh cho giai doan TRAN DAU (unit co
+## HP/mana/trang thai chien dau that) — xem `unit` o duoi.
+##
+## Vong doi 1 record:
+##   UnitSpawner.spawn_unit(stats)  -> tao record + xep vao o trong (PlayArea)
+##   UnitGrid.units                 -> giu record theo o (nguon su that ve O)
+##   UnitField                      -> ve record bang mesh, bat hover/keo
+##   UnitMover                      -> doi cho / snap / tra ve cho cu (doi `pos`)
+##   UnitSpawner.despawn(rec)       -> bo khoi luoi (khong con duoc ve)
+
+## So thu tu (tang dan) — de doc log / dung lam id khi can.
+var id := 0
+var stats: UnitStats
+
+## Vung dang giu record (null = dang bi keo ra khoi moi vung).
+var area: PlayArea
+## O trong luoi cua `area` (INVALID neu khong thuoc vung nao).
+var tile := Vector2i(-1, -1)
+
+## Vi tri HIEN TAI (toa do the gioi). Day la "vi tri su that" — mesh ve theo day,
+## nen truot/snap/doi cho chi can doi `pos` (xem slide_to / UnitField._process).
+var pos := Vector2.ZERO
+
+## Lat nguoc hinh (flip_h cua skin cu).
+var flip := false
+## Ten animation dang chay (khoa vao dong ho chung UnitAnim theo (sheet, anim)).
+var anim := "idle"
+## Dang duoc chuot tro (chi de ve vien).
+var hovering := false
+## Lech thoi gian cho hieu ung vien (nhu `phase` ngau nhien cua OutlineHighlighter).
+var phase := 0.0
+
+## Thanh HP/mana (don vi giong ProgressBar cu: 0..100).
+var hp := 67.0
+var hp_max := 100.0
+var mp := 45.0
+var mp_max := 100.0
+
+## Thuc the that (unit.tscn). Giai doan hien tai LUON null — de danh cho tran dau.
+var unit: Unit
+
+## Chi so instance trong luoi mesh cua UnitField (field cap nhat moi lan ve lai).
+## Dung de chi ghi lai 1 instance khi hover / khi frame animation doi.
+var slot := -1
+
+## --- Truot (snap / doi cho / tra ve cho cu) ---
+var _slide_from := Vector2.ZERO
+var _slide_to := Vector2.ZERO
+var _slide_t := 0.0
+var _slide_dur := 0.0
+var _slide_arc := 0.0
+## true = dang truot -> UnitField phai tick moi frame.
+var sliding := false
+
+var _sheet_key := ""
+
+
+func _init(p_stats: UnitStats = null) -> void:
+	stats = p_stats
+	if p_stats != null:
+		_grab_sheet_key()
+
+
+func _grab_sheet_key() -> void:
+	var path := stats.skin_path if stats != null else ""
+	if path == "":
+		return
+	# Load 1 lan roi nho lai: texture da nam trong cache cua ResourceLoader, nhung
+	# goi lai moi lan ve lai (121 con * moi lan) thi ton vo ich.
+	var tex := load(path) as Texture2D
+	if tex != null and tex.resource_path != "":
+		_sheet_key = tex.resource_path
+	else:
+		_sheet_key = path
+
+
+## Khoa "bo skin": 1 sheet = 1 nhom animation (giong UnitSkin._sheet_key).
+func sheet_key() -> String:
+	if _sheet_key == "":
+		_grab_sheet_key()
+	return _sheet_key
+
+
+func hp_ratio() -> float:
+	return clampf(hp / maxf(hp_max, 0.001), 0.0, 1.0)
+
+
+func mp_ratio() -> float:
+	return clampf(mp / maxf(mp_max, 0.001), 0.0, 1.0)
+
+
+func is_valid() -> bool:
+	return stats != null
+
+
+## Truot toi `target` trong `duration` giay, nhac len `arc` px giua duong
+## (giong Unit.glide_to). duration <= 0 = dat ngay.
+func slide_to(target: Vector2, duration: float, arc: float) -> void:
+	if duration <= 0.0:
+		sliding = false
+		pos = target
+		return
+	_slide_from = pos
+	_slide_to = target
+	_slide_arc = arc
+	_slide_dur = maxf(duration, 0.0001)
+	_slide_t = 0.0
+	sliding = true
+
+
+## UnitField goi moi frame cho cac record dang truot. Tra ve true neu `pos` doi.
+func tick_slide(delta: float) -> bool:
+	if not sliding:
+		return false
+	_slide_t += delta
+	var t := clampf(_slide_t / _slide_dur, 0.0, 1.0)
+	var p := _slide_from.lerp(_slide_to, t)
+	# Cung parabol: cao nhat o giua duong -> cam giac nhac len roi roi xuong.
+	p.y -= _slide_arc * 4.0 * t * (1.0 - t)
+	pos = p
+	if t >= 1.0:
+		sliding = false
+	return true

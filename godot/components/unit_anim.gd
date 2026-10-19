@@ -38,11 +38,12 @@ func find_clock(sheet_key: String, anim: String) -> UnitAnimClock:
 	return _clocks.get(_clock_key(sheet_key, anim))
 
 
-## Go 1 skin khoi dong ho. Dong ho khong con ai dung thi bo luon.
-func release(clock: UnitAnimClock, skin: Sprite2D) -> void:
+## Go 1 nguoi dung khoi dong ho (skin, hoac UnitField khi khong con instance nao).
+## Dong ho khong con ai dung thi bo luon.
+func release(clock: UnitAnimClock, user: Object) -> void:
 	if clock == null:
 		return
-	clock.unregister(skin)
+	clock.unregister(user)
 	if not clock.is_empty():
 		return
 	for key in _clocks.keys():

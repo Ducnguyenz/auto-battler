@@ -1,43 +1,56 @@
+@tool
 class_name UnitSpawner
-extends Node
+extends Node2D
 ## Sinh unit tu 1 UnitStats: uu tien xep vao bench, het cho thi xep vao arena.
-## Dung cho shop / load tran / nut debug.
+## Dung cho shop / load tran / nut debug / XEP LEVEL BANG TAY.
 ##
-## Khac ban bai giang (season1_episode_06) — vi du an nay KHONG dung TileMapLayer:
+## Sinh ra la 1 UnitRec (DU LIEU), khong phai node: components/unit_field.gd ve
+## bang MultiMesh, components/unit_mover.gd lo keo/tha. Xem components/unit_rec.gd.
+## (Node that scenes/unit/unit.tscn + UnitPool de danh cho giai doan TRAN DAU —
+## luc do ghi node vao `rec.unit` thi field tu nhuong phan ve cho node.)
+##
+## [XEP LEVEL BANG TAY]
+## Ban bai giang (season1_episode_06) dat unit bang cach keo PREFAB Unit vao scene
+## roi chon `stats` trong Inspector (Unit la Area2D @tool). Du an nay khong co node
+## Unit, nen tuong duong la: dien `initial_placements` — moi dong = 1 unit, chon
+## duoc loai / vung / O / lat hinh / anim. Xem components/unit_placement.gd.
+## Muon nhanh chi can "co san may con" thi dung `initial_units` (tu dong lay o
+## trong dau tien cua bench, het thi sang arena).
+##
+## Node nay la @tool: trong EDITOR no ve khung luoi + dau tung con se duoc xep
+## (xem _draw) nen nhin la biet minh vua xep gi, khong phai chay game moi thay.
+## Ham nay KHONG chay khi o trong editor (xem _ready).
+##
+## Khac ban bai giang:
 ##   1. PlayArea extends Node2D + toan hoc tile, khong phai TileMapLayer.
 ##      Luoi theo doi o nam o `PlayArea.grid` (UnitGrid), KHONG phai `.unit_grid`.
-##   2. Ban bai giang reparent unit vao chinh UnitGrid. Du an nay KHONG reparent:
-##      unit o cung cho voi cac unit dat san trong scene (xem chu thich dau
-##      components/unit_mover.gd) -> them vao `unit_parent`.
-##   3. get_global_from_tile() cua du an da tra ve TAM o, nen KHONG tru
-##      Arena.HALF_CELL_SIZE nua. Tru nua o se lech dung nua o (bench 64px
-##      thi lech gap doi arena, va lech ca khi doi tile_size).
-##   4. Dat unit qua PlayArea.place_request() — cung 1 cua ma UnitMover dung —
+##   2. get_global_from_tile() cua du an tra ve TAM o, nen KHONG tru
+##      Arena.HALF_CELL_SIZE nua (tru nua o se lech dung nua o).
+##   3. Dat unit qua PlayArea.place_request() — cung 1 cua ma UnitMover dung —
 ##      nen luoi va vi tri luon khop nhau, khong tu ghi luoi tay.
 ##
 ## Cach dung trong scene:
-##   - Gan `bench` / `game_area` (PlayArea), `unit_mover` (UnitMover).
-##   - Gan `pool` (UnitPool): unit mua ra duoc TAI SU DUNG node cu, khong
-##     instantiate/queue_free moi lan. Ban/gop unit -> despawn_unit(unit).
-##   - `unit_parent` de trong = cha cua node nay (thuong la goc arena).
-##     Chi dung khi KHONG gan pool.
+##   - Gan `bench` / `game_area` (PlayArea).
+##   - Dien `initial_placements` (dat tay) va/hoac `initial_units` (xep nhanh).
 ##   - Goi: $UnitSpawner.spawn_unit(knight_stats)
 
-signal unit_spawned(unit: Unit)
+signal unit_spawned(rec: UnitRec)
 
-const UNIT_SCENE := preload("res://scenes/unit/unit.tscn")
-
+@export_group("Vung")
 ## Xep vao day truoc (bench).
 @export var bench: PlayArea
 ## Bench het cho thi xep vao day (arena).
 @export var game_area: PlayArea
-## Noi chua unit sinh ra. De trong = cha cua node nay. Chi dung khi khong co pool.
-@export var unit_parent: Node
-## Can co de unit sinh ra keo/tha duoc nhu unit dat san. De trong = unit dung yen.
-@export var unit_mover: UnitMover
-## Pool unit: co pool thi unit lay ra tu pool (dung lai node cu + share tai nguyen
-## theo loai). Xem components/unit_pool.gd.
-@export var pool: UnitPool
+
+@export_group("Xep unit co san")
+## Bang xep TAY: moi dong 1 unit, chon duoc vung + O cu the (xem unit_placement.gd).
+## Day la cach chinh de thiet ke man.
+@export var initial_placements: Array[UnitPlacement] = []
+## Xep NHANH: lan luot vao o trong dau tien (bench truoc, het cho thi arena).
+## Thu tu trong mang = thu tu lay o trong. Dung khi chi can test.
+@export var initial_units: Array[UnitStats] = []
+## Animation luc moi sinh ("" = "idle"). Dong xep tay co the ghi de rieng.
+@export var initial_anim := "idle"
 
 @export_group("Spawn Motion")
 ## Thoi gian unit roi xuong o (giay). 0 = hien ngay (giong bai giang).
@@ -45,87 +58,307 @@ const UNIT_SCENE := preload("res://scenes/unit/unit.tscn")
 ## Do cao bat dau roi xuong (pixel), chi co tac dung khi spawn_duration > 0.
 @export_range(0.0, 64.0, 1.0, "suffix:px") var spawn_drop_height := 12.0
 
+@export_group("Tran dau (chua dung)")
+## Noi chua THUC THE that khi tran dau bat dau. De trong = cha cua node nay.
+@export var unit_parent: Node
+## Pool thuc the that (xem components/unit_pool.gd). Hien tai chua dung.
+@export var pool: UnitPool
+
+@export_group("Xem truoc trong editor")
+## Ve khung luoi + dau cua tung unit se duoc xep (chi de NHIN, khong anh huong game).
+@export var preview_in_editor := true
+## Ve them duong ke tung o trong khung luoi.
+@export var preview_tile_grid := true
+
+## Vien khung cua 1 vung luoi (khop mau vien ArenaAreaBorder).
+const PREVIEW_AREA_COLOR := Color(0.44038647, 0.79954743, 0.55750567, 0.45)
+## Duong ke tung o trong khung luoi.
+const PREVIEW_TILE_COLOR := Color(0.44038647, 0.79954743, 0.55750567, 0.16)
+## Vung bam chuot cua 1 unit (giong UnitField.PICK_SIZE / PICK_OFFSET).
+const PREVIEW_MARK_SIZE := Vector2(22, 36)
+const PREVIEW_MARK_OFFSET := Vector2(0, -18)
+## Mau cho unit "xep nhanh" (initial_units) — nhat hon de phan biet voi xep tay.
+const PREVIEW_AUTO_ALPHA := 0.45
+
+var _next_id := 1
+## Ep ve xem truoc CA KHI khong o trong editor — chi de test rieng phan ve
+## (xem _draw). Luc chay game binh thuong luon false.
+var force_preview := false : set = _set_force_preview
+## Occupancy GIA LAP cho preview trong editor: PlayArea -> { tile: true }.
+## (Luoi that khong chay trong editor vi UnitGrid/PlayArea khong phai @tool.)
+var _sim_occ := {}
+
 
 func _ready() -> void:
+	if Engine.is_editor_hint():
+		return  # trong editor: chi ve xem truoc, KHONG sinh unit
 	if unit_parent == null:
 		unit_parent = get_parent()
+	for pl: UnitPlacement in initial_placements:
+		spawn_placement(pl)
+	for stats: UnitStats in initial_units:
+		spawn_unit(stats)
+	set_process(force_preview)
 
 
-## Sinh 1 unit tu `stats`. Tra ve unit vua sinh, hoac null neu het cho / du lieu sai.
-func spawn_unit(stats: UnitStats) -> Unit:
+## Bat `force_preview` tu test = bat luon _process de ve lai (xem _draw).
+func _set_force_preview(value: bool) -> void:
+	force_preview = value
+	if not is_inside_tree():
+		return
+	if value:
+		set_process(true)
+	queue_redraw()
+
+
+# ---------------------------------------------------------------------------
+# Xep unit
+# ---------------------------------------------------------------------------
+## Sinh 1 unit theo 1 dong trong `initial_placements`.
+## Tra ve record vua sinh, hoac null neu dong thieu du lieu / khong con cho.
+func spawn_placement(pl: UnitPlacement) -> UnitRec:
+	if pl == null or pl.stats == null:
+		push_warning("UnitSpawner: 1 dong `initial_placements` thieu `stats` -> bo qua.")
+		return null
+	var pick := _resolve_placement(pl.area, pl.tile, Callable(self, "_grid_occupied"))
+	if pick.is_empty():
+		push_warning("UnitSpawner: khong xep duoc %s (het cho / O ngoai luoi)." % pl.stats.resource_name)
+		return null
+	return _place(pl.stats, pick[0], pick[1], pl.anim, pl.flip)
+
+
+## Sinh 1 unit tu `stats` (auto: bench truoc, het cho thi arena).
+## Tra ve record vua sinh, hoac null neu het cho / du lieu sai.
+func spawn_unit(stats: UnitStats, anim := "") -> UnitRec:
 	if stats == null:
 		push_warning("UnitSpawner: UnitStats = null, khong sinh duoc unit.")
 		return null
-
-	var area := _get_first_available_area()
-	if area == null:
+	var pick := _resolve_placement(UnitPlacement.Area.AUTO, Vector2i(-1, -1), Callable(self, "_grid_occupied"))
+	if pick.is_empty():
 		# TODO: thay bang popup bao nguoi choi het cho.
 		push_warning("UnitSpawner: het cho (bench lan arena deu day) -> khong sinh unit.")
 		return null
+	return _place(stats, pick[0], pick[1], anim, false)
 
-	var tile := area.grid.get_first_empty_tile()
-	if tile.x < 0 or tile.y < 0:
-		push_warning("UnitSpawner: %s khong con o trong -> khong sinh unit." % area.name)
-		return null
+
+## Thu hoi 1 record (ban, gop, bi giet...): bo khoi luoi -> khong con duoc ve.
+## Co thuc the that (giai doan tran dau) thi tra node ve pool / xoa han.
+func despawn(rec: UnitRec) -> void:
+	if rec == null:
+		return
+	for area: PlayArea in _all_areas():
+		area.free_slot_for(rec)
+	if rec.unit != null:
+		if pool:
+			pool.release(rec.unit)
+		else:
+			rec.unit.queue_free()
+		rec.unit = null
+
+
+# ---------------------------------------------------------------------------
+# Chon o
+# ---------------------------------------------------------------------------
+## Chon [PlayArea, Vector2i] cho 1 unit. Rong = khong xep duoc.
+## `occupied` la ham (area, tile) -> bool: runtime hoi luoi that, preview hoi bang
+## gia lap (xem _simulate) — nho vay 2 duong luon giong nhau, sua 1 cho la du.
+func _resolve_placement(area_mode: int, tile: Vector2i, occupied: Callable) -> Array:
+	for area: PlayArea in _areas_for_mode(area_mode):
+		if not _has_grid(area):
+			continue
+		var t := tile
+		if t.x < 0 or t.y < 0:
+			# Khong chi dinh O -> lay O trong dau tien cua vung.
+			t = _first_empty_tile(area, occupied)
+			if t.x < 0:
+				continue
+		elif not _is_tile_free(area, t, occupied):
+			# Co chi dinh O nhung O do khong dung duoc -> thu vung ke tiep (AUTO).
+			continue
+		return [area, t]
+	return []
+
+
+## Vung theo lua chon cua 1 dong xep tay (AUTO = bench truoc, het cho thi arena).
+func _areas_for_mode(mode: int) -> Array[PlayArea]:
+	var wanted: Array[PlayArea] = []
+	match mode:
+		UnitPlacement.Area.BENCH:
+			wanted = [bench]
+		UnitPlacement.Area.ARENA:
+			wanted = [game_area]
+		_:
+			wanted = [bench, game_area]
+	var out: Array[PlayArea] = []
+	for area: PlayArea in wanted:
+		if area != null and not out.has(area):
+			out.append(area)
+	return out
+
+
+func _has_grid(area: PlayArea) -> bool:
+	if area == null or area.grid == null:
+		push_warning("UnitSpawner: co PlayArea chua gan grid -> bo qua.")
+		return false
+	if area.grid.size.x <= 0 or area.grid.size.y <= 0:
+		push_warning("UnitSpawner: %s co grid size = 0 -> bo qua." % area.name)
+		return false
+	return true
+
+
+## `tile` co nam trong luoi va dang trong khong.
+func _is_tile_free(area: PlayArea, tile: Vector2i, occupied: Callable) -> bool:
+	if tile.x < 0 or tile.x >= area.grid.size.x or tile.y < 0 or tile.y >= area.grid.size.y:
+		return false
+	return not bool(occupied.call(area, tile))
+
+
+## O trong dau tien cua vung. Duyet CUNG THU TU voi UnitGrid._ready ((0,0), (0,1)...
+## roi (1,0)) nen ket qua giong get_first_empty_tile() cua luoi that.
+func _first_empty_tile(area: PlayArea, occupied: Callable) -> Vector2i:
+	var size := area.grid.size
+	for i in size.x:
+		for j in size.y:
+			var t := Vector2i(i, j)
+			if not bool(occupied.call(area, t)):
+				return t
+	return Vector2i(-1, -1)
+
+
+## Tao record + giao cho PlayArea dat vao O. `anim` rong = theo `initial_anim`.
+func _place(stats: UnitStats, area: PlayArea, tile: Vector2i, anim: String, flip: bool) -> UnitRec:
+	var rec := UnitRec.new(stats)
+	rec.id = _next_id
+	_next_id += 1
+	rec.anim = anim if anim != "" else initial_anim
+	rec.flip = flip
+	# Lech pha ngau nhien cho hieu ung vien (giong OutlineHighlighter.randomize_phase).
+	rec.phase = randf() * 10.0
 
 	var target := area.get_global_from_tile(tile)
-	var new_unit: Unit
-	if pool:
-		# Lay tu pool: node cu duoc dung lai, stats/skin/vien duoc gan lai san.
-		new_unit = pool.acquire(stats)
-	else:
-		# Khong co pool: van chay, nhung moi lan sinh la 1 lan instantiate.
-		new_unit = UNIT_SCENE.instantiate() as Unit
-		unit_parent.add_child(new_unit)
-		# Stats phai set SAU khi vao tree: set_stats() await `ready` nen unit ngoai
-		# tree se treo, khong bao loi (stats khong duoc ap dung).
-		new_unit.stats = stats
-	if new_unit == null:
-		push_warning("UnitSpawner: khong lay duoc unit (xem canh bao cua UnitPool).")
-		return null
-
-	# Vi tri: de PlayArea quyet dinh (ghi luoi + tra ve dung tam o).
-	var placed := area.place_request(new_unit, target, target)
+	# Vi tri: de PlayArea quyet dinh (ghi luoi + tra ve dung tam O).
+	var placed := area.place_request(rec, target, target)
 
 	if spawn_duration > 0.0:
-		# Roi tu tren xuong: bat dau o tren cao roi truot xuong tam o.
-		new_unit.global_position = placed - Vector2(0.0, spawn_drop_height)
-		new_unit.glide_to(placed, spawn_duration, 0.0)
+		# Roi tu tren xuong: bat dau o tren cao roi truot xuong tam O.
+		rec.pos = placed - Vector2(0.0, spawn_drop_height)
+		rec.slide_to(placed, spawn_duration, 0.0)
 	else:
-		# glide_to(duration 0) = dat ngay, va unit tu cap nhat lop ve theo hang.
-		new_unit.glide_to(placed, 0.0, 0.0)
+		rec.pos = placed
 
-	if unit_mover:
-		unit_mover.setup_unit(new_unit)
-
-	unit_spawned.emit(new_unit)
-	return new_unit
+	unit_spawned.emit(rec)
+	return rec
 
 
-## Thu hoi 1 unit (ban, gop, bi giet...): tra o luoi lai + tra unit ve pool
-## (co pool) hoac xoa han (khong co pool). Khong dung queue_free khi co pool.
-func despawn_unit(unit: Unit) -> void:
-	if unit == null:
+# ---------------------------------------------------------------------------
+# Truy van luoi (runtime)
+# ---------------------------------------------------------------------------
+func _grid_occupied(area: PlayArea, tile: Vector2i) -> bool:
+	return area.grid != null and area.grid.is_tile_occupied(tile)
+
+
+## Cac vung record co the dang nam (dung khi thu hoi).
+func _all_areas() -> Array[PlayArea]:
+	return _areas_for_mode(UnitPlacement.Area.AUTO)
+
+
+# ---------------------------------------------------------------------------
+# Xem truoc trong editor
+# ---------------------------------------------------------------------------
+func _process(_delta: float) -> void:
+	if not Engine.is_editor_hint() and not force_preview:
 		return
-	if unit_mover:
-		unit_mover.forget_unit(unit)
-	if pool:
-		pool.release(unit)
-	else:
-		unit.queue_free()
+	if preview_in_editor or force_preview:
+		queue_redraw()  # de sua xong 1 dong la thay ngay (khong doi chay game)
 
 
-## Vung con o trong dau tien: bench truoc, roi den arena. null = het cho.
-func _get_first_available_area() -> PlayArea:
-	for area: PlayArea in [bench, game_area]:
-		if area != null and _has_free_slot(area):
-			return area
-	return null
+func _draw() -> void:
+	if not (Engine.is_editor_hint() or force_preview) or not preview_in_editor:
+		return
+	for area: PlayArea in _all_areas():
+		if area == null or area.grid == null:
+			continue
+		_draw_area(area)
+	for e: Dictionary in _simulate():
+		_draw_marker(e["area"], e["tile"], e["stats"], e["explicit"])
 
 
-func _has_free_slot(area: PlayArea) -> bool:
-	var grid := area.grid
-	if grid == null or grid.size.x <= 0 or grid.size.y <= 0:
-		push_warning("UnitSpawner: %s chua gan grid (hoac grid size = 0)." % area.name)
-		return false
-	return not grid.is_grid_full()
+## Khung luoi cua 1 vung (+ duong ke tung O).
+func _draw_area(area: PlayArea) -> void:
+	var rect := _area_rect(area)
+	draw_rect(Rect2(to_local(rect.position), rect.size), PREVIEW_AREA_COLOR, false, 1.0)
+	if not preview_tile_grid:
+		return
+	for i in area.grid.size.x + 1:
+		var x := rect.position.x + float(i * area.tile_size.x)
+		draw_line(to_local(Vector2(x, rect.position.y)), to_local(Vector2(x, rect.end.y)), PREVIEW_TILE_COLOR, 1.0)
+	for j in area.grid.size.y + 1:
+		var y := rect.position.y + float(j * area.tile_size.y)
+		draw_line(to_local(Vector2(rect.position.x, y)), to_local(Vector2(rect.end.x, y)), PREVIEW_TILE_COLOR, 1.0)
+
+
+## Dau 1 unit: khung = VUNG BAM CHUOT cua unit do, mau theo rarity.
+func _draw_marker(area: PlayArea, tile: Vector2i, stats: UnitStats, explicit: bool) -> void:
+	var center := to_local(_tile_center(area, tile))
+	var color := _preview_color(stats)
+	if not explicit:
+		color.a *= PREVIEW_AUTO_ALPHA
+	draw_rect(Rect2(center + PREVIEW_MARK_OFFSET - PREVIEW_MARK_SIZE * 0.5, PREVIEW_MARK_SIZE), color, false, 1.5)
+	draw_circle(center, 2.5, color)
+
+
+## Gia lap viec xep unit -> danh sach [{area, tile, stats, explicit}] theo DUNG thu
+## tu `_ready` se xep (xep tay truoc, roi den xep nhanh). Dung cho _draw.
+func _simulate() -> Array:
+	_sim_occ = {}
+	var rows: Array = []
+	for pl: UnitPlacement in initial_placements:
+		if pl != null and pl.stats != null:
+			rows.append([pl.stats, pl.area, pl.tile, true])
+	for stats: UnitStats in initial_units:
+		if stats != null:
+			rows.append([stats, UnitPlacement.Area.AUTO, Vector2i(-1, -1), false])
+
+	var out: Array = []
+	for row: Array in rows:
+		var pick := _resolve_placement(row[1], row[2], Callable(self, "_sim_occupied"))
+		if pick.is_empty():
+			continue
+		var area: PlayArea = pick[0]
+		var tile: Vector2i = pick[1]
+		_sim_mark(area, tile)
+		out.append({"area": area, "tile": tile, "stats": row[0], "explicit": row[3]})
+	return out
+
+
+func _sim_occupied(area: PlayArea, tile: Vector2i) -> bool:
+	var used: Dictionary = _sim_occ.get(area, {})
+	return used.has(tile)
+
+
+func _sim_mark(area: PlayArea, tile: Vector2i) -> void:
+	var used: Dictionary = _sim_occ.get(area, {})
+	used[tile] = true
+	_sim_occ[area] = used
+
+
+## Vung chu nhat cua luoi theo toa do THE GIOI (giong PlayArea.get_area_rect, nhung
+## khong goi PlayArea vi script do khong chay trong editor).
+func _area_rect(area: PlayArea) -> Rect2:
+	return Rect2(area.grid.global_position, Vector2(area.grid.size) * Vector2(area.tile_size))
+
+
+## Tam 1 O theo toa do THE GIOI (giong PlayArea.get_global_from_tile).
+func _tile_center(area: PlayArea, tile: Vector2i) -> Vector2:
+	return area.grid.global_position + Vector2(tile) * Vector2(area.tile_size) + Vector2(area.tile_size) * 0.5
+
+
+## Mau dau unit theo rarity (lay tu bang PRESETS cua OutlineHighlighter cho khop
+## mau vien luc hover).
+func _preview_color(stats: UnitStats) -> Color:
+	if stats == null:
+		return Color.WHITE
+	var preset: Variant = OutlineHighlighter.PRESETS.get(stats.rarity)
+	if preset is Dictionary:
+		return (preset as Dictionary).get("color_a", Color.WHITE)
+	return Color.WHITE
