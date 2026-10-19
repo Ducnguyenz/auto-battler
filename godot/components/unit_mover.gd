@@ -21,12 +21,23 @@ extends Node
 ##   -1 = khong vao vung nao   ->  KHONG dat duoc, coi nhu huy keo
 ##    0 = play_areas[0] (arena)
 ##    1 = play_areas[1] (bench) ...
+##
+## LUAT THEM (ep7): tha vao `sell_place` -> BAN unit (xem components/sell_place.gd).
+## Vung ban KHONG nam trong `play_areas` (no khong phai vung dat) nen khong lam xao
+## tron y nghia chi so vung o tren.
 
 ## Cac vung luoi do mover quan ly (arena, bench...).
 @export var play_areas: Array[PlayArea] = []
 
 ## Chi so "khong thuoc vung nao" (chuot khong o arena lan bench).
 const NO_AREA := -1
+
+@export_group("Ban unit (ep7)")
+## Vung ban: THA unit trong vung nay = BAN (thu hoi + cong vang), khong dat xuong luoi.
+## Phai kiem tra TRUOC nhanh NO_AREA ben duoi: vung ban nam NGOAI arena/bench nen
+## theo luat cu se bi coi la "tha ra ngoai" -> tra unit ve cho cu.
+## Bo trong = khong ban bang keo tha (van ban nhanh duoc neu vung ban tu nhan phim).
+@export var sell_place: SellPlace
 
 @export_group("Snap Motion")
 ## Thoi gian truot khi snap / doi cho / tra ve cho cu (giay). 0 = nhay tuc thi.
@@ -37,13 +48,15 @@ const NO_AREA := -1
 
 
 ## Bat/tat vien (o + ca khu) cua MOI vung. UnitMover goi cai nay — vien chi hien
-## khi dang keo 1 unit, giong bai giang ep5.
+## khi dang keo 1 unit, giong bai giang ep5. Vung ban (ep7) cung bat/tat theo.
 func _set_highlighters(enabled: bool) -> void:
 	for area: PlayArea in play_areas:
 		if area.tile_highlighter:
 			area.tile_highlighter.enabled = enabled
 		if area.area_border:
 			area.area_border.enabled = enabled
+	if sell_place != null:
+		sell_place.set_highlighters(enabled)
 
 
 func _ready() -> void:
@@ -64,10 +77,15 @@ func cancel_drag(rec: UnitRec, starting_position: Vector2) -> void:
 	reset_record_to_starting_position(starting_position, rec)
 
 
-## Tha: tat vien, doi cho neu o dich da co unit, roi dat.
+## Tha: tat vien, ban neu tha vao vung ban, doi cho neu o dich da co unit, roi dat.
 func drop_record(rec: UnitRec, starting_position: Vector2) -> void:
 	_set_highlighters(false)
 	if rec == null:
+		return
+
+	# VUNG BAN (ep7): tha trong vung ban -> ban luon, khong dat xuong luoi.
+	if sell_place != null and sell_place.contains_record(rec):
+		sell_place.sell(rec)
 		return
 
 	var drop_index := get_play_area_index_for_position(rec.pos)

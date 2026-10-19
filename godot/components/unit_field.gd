@@ -608,7 +608,27 @@ func _end_drag(canceled: bool) -> void:
 func debug_text() -> String:
 	return "UnitField: %d unit, %d band, hover=%s, drag=%s, atlas=%d band" % [
 		_recs.size(), _bands.size(),
-		_hover.id if _hover != null else "-",
-		_drag.id if _drag != null else "-",
+		str(_hover.id) if _hover != null else "-",
+		str(_drag.id) if _drag != null else "-",
 		_atlas.band_count(),
 	]
+
+
+# ---------------------------------------------------------------------------
+# Truy van trang thai (cho cac node khac doc: vung ban ep7, test)
+# ---------------------------------------------------------------------------
+## Record dang bi keo (null = khong keo). Vung ban doc `rec.pos` de biet co tha
+## vao vung khong (xem components/sell_place.gd).
+func drag_record() -> UnitRec:
+	return _drag
+
+
+## Record dang duoc chuot tro (null = khong). LUON null khi dang keo: luc keo field
+## da bo hover (xem _update_hover), nen phim ban nhanh khong ban nham con dang keo.
+func hover_record() -> UnitRec:
+	return _hover
+
+
+## Dang keo 1 unit khong.
+func is_dragging() -> bool:
+	return _drag != null

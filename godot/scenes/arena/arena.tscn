@@ -14,8 +14,11 @@
 [ext_resource type="Script" uid="uid://x2q0ktf0bdt4" path="res://components/area_border.gd" id="14_border"]
 [ext_resource type="Script" uid="uid://t16bh58c05p2" path="res://components/unit_spawner.gd" id="15_spawner"]
 [ext_resource type="Script" uid="uid://b2k5t514gd1u7" path="res://components/unit_pool.gd" id="17_pool"]
+[ext_resource type="Texture2D" uid="uid://b38a313oxpfc3" path="res://assets/rpg_8x8/rpg_8x8/individual_8x8/coin.png" id="17_rhjlh"]
 [ext_resource type="Script" uid="uid://c1rvdweuk0qo7" path="res://components/unit_field.gd" id="20_field"]
 [ext_resource type="Script" uid="uid://bp38wxvvc3lfd" path="res://components/unit_placement.gd" id="21_placement"]
+[ext_resource type="Script" uid="uid://b6tmqh8w3mmm5" path="res://components/sell_place.gd" id="22_sellplace"]
+[ext_resource type="Resource" uid="uid://d3fgvlf8dm6if" path="res://data/player/player_stats.tres" id="23_playerstats"]
 
 [sub_resource type="Resource" id="Placement_knight"]
 script = ExtResource("21_placement")
@@ -50,7 +53,7 @@ scale = Vector2(2.120001, 1.2800003)
 mouse_filter = 2
 color = Color(1, 1, 1, 0)
 script = ExtResource("3_weather")
-weather = "night"
+weather = "clear"
 
 [node name="WeatherBake" type="Node" parent="Weather" unique_id=82539645 node_paths=PackedStringArray("overlay")]
 script = ExtResource("2_bake")
@@ -82,6 +85,19 @@ tile_highlighter = NodePath("../../Highlights/BenchTileHighlight")
 area_border = NodePath("../../Highlights/BenchAreaBorder")
 priority = 1
 
+[node name="SellUnitGrid" type="Node2D" parent="Fields" unique_id=1700000014]
+position = Vector2(800, 480)
+script = ExtResource("9_6w4xk")
+size = Vector2i(1, 1)
+
+[node name="SellPlayArea" type="Node2D" parent="Fields" unique_id=1700000015 node_paths=PackedStringArray("grid", "tile_highlighter", "area_border")]
+script = ExtResource("11_playarea")
+tile_size = Vector2i(96, 96)
+grid = NodePath("../SellUnitGrid")
+tile_highlighter = NodePath("../../Highlights/SellTileHighlight")
+area_border = NodePath("../../Highlights/SellAreaBorder")
+priority = 2
+
 [node name="Highlights" type="Node2D" parent="." unique_id=1700000012]
 
 [node name="ArenaTileHighlight" type="Node2D" parent="Highlights" unique_id=1700000001 node_paths=PackedStringArray("play_area")]
@@ -110,6 +126,21 @@ line_color = Color(0.44038647, 0.79954743, 0.55750567, 1)
 pixel_size = 2.0
 fade_time = 0.36
 
+[node name="SellTileHighlight" type="Node2D" parent="Highlights" unique_id=1700000016 node_paths=PackedStringArray("play_area")]
+script = ExtResource("12_highlight")
+enabled = false
+play_area = NodePath("../../Fields/SellPlayArea")
+fill_color = Color(0.878431, 0.294118, 0.294118, 0.16)
+line_color = Color(0.878431, 0.294118, 0.294118, 1)
+line_width = 2.0
+
+[node name="SellAreaBorder" type="Node2D" parent="Highlights" unique_id=1700000017 node_paths=PackedStringArray("play_area")]
+script = ExtResource("14_border")
+play_area = NodePath("../../Fields/SellPlayArea")
+line_color = Color(0.878431, 0.294118, 0.294118, 1)
+pixel_size = 2.0
+fade_time = 0.36
+
 [node name="Units" type="Node2D" parent="." unique_id=1700000013]
 
 [node name="UnitField" type="Node2D" parent="Units" unique_id=1700000009 node_paths=PackedStringArray("play_areas", "mover")]
@@ -118,9 +149,10 @@ script = ExtResource("20_field")
 play_areas = [NodePath("../../Fields/ArenaPlayArea"), NodePath("../../Fields/BenchPlayArea")]
 mover = NodePath("../UnitMover")
 
-[node name="UnitMover" type="Node" parent="Units" unique_id=1700000003 node_paths=PackedStringArray("play_areas")]
+[node name="UnitMover" type="Node" parent="Units" unique_id=1700000003 node_paths=PackedStringArray("play_areas", "sell_place")]
 script = ExtResource("13_mover")
 play_areas = [NodePath("../../Fields/ArenaPlayArea"), NodePath("../../Fields/BenchPlayArea")]
+sell_place = NodePath("../../SellPlace")
 
 [node name="UnitPool" type="Node2D" parent="Units" unique_id=1700000008]
 script = ExtResource("17_pool")
@@ -135,3 +167,37 @@ pool = NodePath("../UnitPool")
 [node name="ArenaCamera" type="Camera2D" parent="." unique_id=501239619]
 position = Vector2(540, 360)
 script = ExtResource("1_camera")
+
+[node name="SellPlace" type="Node2D" parent="." unique_id=1483634051 node_paths=PackedStringArray("area", "field", "spawner", "bench_area", "value_box", "value_label")]
+position = Vector2(800, 480)
+script = ExtResource("22_sellplace")
+area = NodePath("../Fields/SellPlayArea")
+field = NodePath("../Units/UnitField")
+spawner = NodePath("../Units/UnitSpawner")
+bench_area = NodePath("../Fields/BenchPlayArea")
+player_stats = ExtResource("23_playerstats")
+value_box = NodePath("HBoxContainer")
+value_label = NodePath("HBoxContainer/Label")
+
+[node name="HBoxContainer" type="HBoxContainer" parent="SellPlace" unique_id=69325493]
+visible = false
+offset_left = 96.0
+offset_top = 32.0
+offset_right = 160.0
+offset_bottom = 55.0
+
+[node name="Label" type="Label" parent="SellPlace/HBoxContainer" unique_id=832646798]
+layout_mode = 2
+text = "999"
+
+[node name="TextureRect" type="TextureRect" parent="SellPlace/HBoxContainer" unique_id=969402465]
+layout_mode = 2
+texture = ExtResource("17_rhjlh")
+expand_mode = 2
+stretch_mode = 5
+
+[node name="Label" type="Label" parent="SellPlace" unique_id=851736675]
+offset_left = 96.0
+offset_right = 136.0
+offset_bottom = 23.0
+text = "Sell"
