@@ -5,10 +5,10 @@
 [ext_resource type="Script" uid="uid://l5000h14tu7p" path="res://scenes/arena/weather_bake.gd" id="3_bake"]
 [ext_resource type="Script" uid="uid://dck5e6cayjfso" path="res://scenes/arena/weather_overlay.gd" id="3_weather"]
 [ext_resource type="PackedScene" uid="uid://db2cvbc8g0sjk" path="res://scenes/unit/unit.tscn" id="4_aj7ud"]
-[ext_resource type="Resource" uid="uid://4lpya60d0vr7" path="res://data/knight.tres" id="4_u52cf"]
+[ext_resource type="Resource" uid="uid://4lpya60d0vr7" path="res://data/units/knight.tres" id="4_u52cf"]
 [ext_resource type="Script" uid="uid://bslnqiqxlbw31" path="res://scenes/arena/arena_camera.gd" id="5_camera"]
 [ext_resource type="Texture2D" uid="uid://0ei5hbjcit6f" path="res://assets/knight/knight.png" id="5_ii07k"]
-[ext_resource type="Resource" uid="uid://cco1oq8anvkrf" path="res://data/archers.tres" id="6_6w4xk"]
+[ext_resource type="Resource" uid="uid://cco1oq8anvkrf" path="res://data/units/archers.tres" id="6_6w4xk"]
 [ext_resource type="Texture2D" uid="uid://cc1w5mcuwpv01" path="res://assets/archers/archers.png" id="7_2ml6w"]
 
 [node name="Arena" type="Node2D" unique_id=412909941]

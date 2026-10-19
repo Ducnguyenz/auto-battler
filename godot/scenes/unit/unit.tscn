@@ -6,7 +6,7 @@
 [ext_resource type="Script" uid="uid://b1dbwe2e1dxmh" path="res://components/outline_highlighter.gd" id="3_w7udy"]
 [ext_resource type="Script" uid="uid://bg2uofs4ee0jj" path="res://components/drag_and_drop.gd" id="4_bhlit"]
 [ext_resource type="Script" uid="uid://dutsl8dh77ms7" path="res://components/velocity_based_rotation.gd" id="5_vgvef"]
-[ext_resource type="Shader" uid="uid://2s6x0n4ae4af" path="res://shader/2d_outline.gdshader" id="6_outline"]
+[ext_resource type="Shader" uid="uid://b7qk3xr8m2vd" path="res://shader/sprite_outline.gdshader" id="6_outline"]
 
 [sub_resource type="CapsuleShape2D" id="CapsuleShape2D_6nt6b"]
 radius = 5.5
@@ -38,10 +38,8 @@ border_color = Color(0.231373, 0.113725, 0.0980392, 1)
 scale = Vector2(2, 2)
 script = ExtResource("1_vh40f")
 
-[node name="Visuals" type="CanvasGroup" parent="." unique_id=340979847]
+[node name="Visuals" type="Node2D" parent="." unique_id=340979847]
 scale = Vector2(0.5, 0.5)
-fit_margin = 12.0
-clear_margin = 12.0
 
 [node name="Skin" type="Sprite2D" parent="Visuals" unique_id=1442307465]
 position = Vector2(0, -24)
@@ -51,6 +49,15 @@ region_enabled = true
 region_rect = Rect2(32, 0, 16, 24)
 script = ExtResource("1_anim")
 editor_preview_play = true
+
+[node name="Outline" type="Sprite2D" parent="Visuals" unique_id=1508347216]
+visible = false
+show_behind_parent = true
+position = Vector2(0, -24)
+scale = Vector2(2, 2)
+texture = ExtResource("1_fvc8g")
+region_enabled = true
+region_rect = Rect2(31, -1, 18, 26)
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=811700639]
 position = Vector2(0, -9)
@@ -85,9 +92,10 @@ script = ExtResource("5_vgvef")
 target = NodePath("../Visuals/Skin")
 max_tilt = 360.0
 
-[node name="OutlineHighlighter" type="Node" parent="." unique_id=1993623325 node_paths=PackedStringArray("target")]
+[node name="OutlineHighlighter" type="Node" parent="." unique_id=1993623325 node_paths=PackedStringArray("skin", "outline")]
 script = ExtResource("3_w7udy")
-target = NodePath("../Visuals")
+skin = NodePath("../Visuals/Skin")
+outline = NodePath("../Visuals/Outline")
 shader = ExtResource("6_outline")
 
 [connection signal="mouse_entered" from="." to="." method="_on_mouse_entered"]

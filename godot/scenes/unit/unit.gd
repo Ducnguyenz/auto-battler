@@ -4,7 +4,7 @@ extends Area2D
 
 @export var stats: UnitStats : set = set_stats
 
-@onready var skin: Sprite2D = $Visuals/Skin
+@onready var skin: UnitSkin = $Visuals/Skin
 @onready var health_bar: ProgressBar = $HealthBar
 @onready var mana_bar: ProgressBar = $ManaBar
 @onready var rarity_outline: Node = $OutlineHighlighter
@@ -19,13 +19,57 @@ var _gliding := false
 var _glide_from := Vector2.ZERO
 var _glide_to_pos := Vector2.ZERO
 var _glide_arc := 0.0
+## Dang hover / dang keo -> ve noi len tren cung (xem refresh_draw_order).
+var _z_lifted := false
+
+## Xep lop ve (2.5D) theo HANG: unit o hang DUOI (y lon hon) phai ve DE LEN unit
+## hang tren. Khong co cai nay thi unit dat sau de len unit hang duoi, va thanh
+## HP/mana cua unit hang duoi tran len de len sprite cua unit hang tren.
+##
+## Cac khoang z_index dang dung trong arena (Node2D lan Control deu tinh z_index):
+##   -2000      : san arena (BakedGround trong arena.tscn)
+##   -1000..-1  : unit, tinh theo y (Z_SORT_BASE + y)
+##    0         : vien o (TileHighlighter) / vien khu (AreaBorder) / weather overlay
+##    99        : unit dang hover hoac dang keo -> luon noi len tren
+const Z_SORT_BASE := -1000
+const Z_LIFT := 99
 
 func _ready() -> void:
+	refresh_draw_order()
 	if not Engine.is_editor_hint():
 		drag_and_drop.drag_started.connect(_on_drag_started)
 		drag_and_drop.drag_canceled.connect(_on_drag_canceled)
 		# `dropped`: chi don dep hinh anh; VI TRI do UnitMover lo (components/unit_mover.gd).
 		drag_and_drop.dropped.connect(_on_dropped)
+
+## Cap nhat lop ve theo vi tri hien tai. Goi moi khi unit doi cho
+## (glide_to tu goi; UnitSpawner dat unit qua glide_to nen cung duoc cap nhat).
+func refresh_draw_order() -> void:
+	if _z_lifted:
+		z_index = Z_LIFT
+		return
+	z_index = clampi(Z_SORT_BASE + roundi(global_position.y), Z_SORT_BASE, -1)
+
+
+## Dua unit ve trang thai "sach" de tra ve pool roi lay ra dung lai
+## (xem components/unit_pool.gd). KHONG doi stats/skin — pool lo phan do.
+func reset_state() -> void:
+	if _glide_tween and _glide_tween.is_valid():
+		_glide_tween.kill()
+	_glide_tween = null
+	_gliding = false
+	_glide_arc = 0.0
+	drag_and_drop.reset_state()
+	velocity_based_rotation.enabled = false   # setter tu tra goc nghieng ve 0
+	clear_highlight()
+	_set_z_lifted(false)
+
+
+## Bat/tat "noi len tren cung" (hover / dang keo). Tat = tra ve lop theo hang.
+func _set_z_lifted(value: bool) -> void:
+	_z_lifted = value
+	refresh_draw_order()
+
 		
 ## Bat vien highlight (hover/chon/keo) — uy thac sang OutlineHighlighter.
 func highlight() -> void:
@@ -51,6 +95,8 @@ func set_stats(value: UnitStats) -> void:
 	# SpriteAnimator (gắn ở Skin) tự cắt frame theo hàng, không cần tọa độ atlas.
 	if value.skin_path != "" and ResourceLoader.exists(value.skin_path):
 		skin.texture = load(value.skin_path)
+		# Đổi sheet -> phải theo lại đồng hồ animation của sheet đó (xem skin.gd).
+		skin.rebind()
 
 	# Viền tự theo rarity trong stats (không cần chọn tay).
 	if is_node_ready() and rarity_outline != null and rarity_outline.has_method("apply_stats"):
@@ -60,16 +106,16 @@ func set_stats(value: UnitStats) -> void:
 func _on_mouse_entered() -> void:
 	if drag_and_drop.dragging:
 		return
-	# Hover: sang theo mau rarity (boost manh). Chua co vien thi tu dung rarity.
+	# Hover: sang theo mau rarity (boost manh) + noi len tren cac unit khac.
 	outline_highlighter.highlight()
-	z_index = 1
+	_set_z_lifted(true)
 
 func _on_mouse_exited() -> void:
 	if drag_and_drop.dragging:
 		return
-	# Chuot ra: tat han vien.
+	# Chuot ra: tat han vien, tra lop ve theo hang.
 	outline_highlighter.clear_highlight()
-	z_index = 0
+	_set_z_lifted(false)
 
 ## Truot toi `target` trong `duration` giay, nhac len `arc` px giua duong (0 = bay thang).
 ## Bat VelocityBasedRotation trong luc bay -> nhan vat nghieng theo huong di (giong
@@ -83,6 +129,7 @@ func glide_to(target: Vector2, duration: float, arc: float) -> void:
 		_gliding = false
 		global_position = target
 		velocity_based_rotation.enabled = false
+		refresh_draw_order()
 		return
 
 	_glide_from = global_position
@@ -100,6 +147,7 @@ func _apply_glide(t: float) -> void:
 	# Cung parabol: cao nhat o giua duong -> cam giac nhac len roi roi xuong.
 	pos.y -= _glide_arc * 4.0 * t * (1.0 - t)
 	global_position = pos
+	refresh_draw_order()
 
 
 func _on_glide_finished() -> void:
@@ -120,9 +168,11 @@ func _settle_tilt() -> void:
 func _clear_drag_visuals() -> void:
 	velocity_based_rotation.enabled = false
 	clear_highlight()
+	_set_z_lifted(false)
 
 func _on_drag_started() -> void:
 	highlight()
+	_set_z_lifted(true)
 	velocity_based_rotation.enabled = true
 
 func _on_drag_canceled(_starting_position: Vector2) -> void:

@@ -19,6 +19,9 @@ rust/target/
 *_screenshot.png
 godot_golden_hour.png
 
+# Thu muc lam viec tam (test / bench / scene debug) - khong commit
+godot/temp/
+
 # OS / editor
 Thumbs.db
 .DS_Store

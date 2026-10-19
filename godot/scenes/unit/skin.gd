@@ -1,4 +1,5 @@
 @tool
+class_name UnitSkin
 extends Sprite2D
 ## SpriteAnimator.gd  (Godot 4.x)
 ## Gắn vào node Sprite2D, kéo ảnh knight.png vào Texture.
@@ -197,12 +198,18 @@ var autoplay: String = "idle":
 		if Engine.is_editor_hint() and is_inside_tree():
 			_editor_restart()
 
+## Trang thai hien thi cua RIENG skin nay (khong phai "dong ho" animation).
+## Dong ho nam o `clock` — dung chung cho moi skin cung loai + cung anim.
 var current_anim := ""
+## true = skin dang theo dong ho (nhan frame moi).
 var playing := false
 var loop := true
 var fps := 10.0
-var _t := 0.0
-var _idx := 0
+## Dong ho animation dang theo: khi chay game la dong ho DUNG CHUNG (UnitAnim),
+## trong editor (hoac khi thieu autoload) la dong ho rieng cua skin nay.
+var clock: UnitAnimClock
+## true = dang dung dong ho rieng -> skin phai tu tick trong _process.
+var _own_clock := false
 
 
 func _ready() -> void:
@@ -214,6 +221,12 @@ func _ready() -> void:
 		return
 	if autoplay != "none" and autoplay != "" and has_anim(autoplay):
 		play(autoplay)
+	if not _own_clock:
+		set_process(false)  # chay game: UnitAnim tick thay, khong moi unit 1 _process
+
+
+func _exit_tree() -> void:
+	_unfollow()
 
 
 ## Cắt đúng ô (cột, hàng) của sheet bằng region_rect
@@ -224,21 +237,27 @@ func _set_cell(row: int, col: int) -> void:
 
 ## Hiện frame đầu của animation trong editor (mô phỏng đúng loop thật:
 ## one-shot như die/attack thì chạy 1 lần rồi dừng, loop thì chạy mãi)
+## Trong editor không có autoload UnitAnim -> dùng đồng hồ riêng của skin.
 func _preview(anim_name: String) -> void:
 	var n := _resolve(anim_name)
+	_unfollow()
+	_own_clock = true
 	playing = false
-	_idx = 0
-	_t = 0.0
 	if ANIMS.has(n) and n != "none":
 		current_anim = n
 		loop = _default_loop(n)
 		fps = default_fps
-		_set_cell(ANIMS[n][0], 0)
+		clock = UnitAnimClock.new()
+		clock.setup(n, ANIMS[n][0], ANIMS[n][1], loop, fps)
+		clock.playing = editor_preview_play
+		clock.register(self)  # áp frame 0
 		if editor_preview_play:
 			playing = true
 	else:
 		current_anim = ""
+		clock = null
 		_set_cell(0, 0)  # "none": vẫn cắt 1 ô (idle) thay vì hiện cả sheet
+	set_process(clock != null and clock.playing)
 
 ## Chạy lại preview trong editor (gọi khi bật tick hoặc đổi animation)
 func _editor_restart() -> void:
@@ -270,56 +289,120 @@ func _default_loop(anim_name: String) -> bool:
 
 
 ## loop_override: null = mặc định theo tên, true/false = ép lặp / không lặp
+## speed_fps: <= 0 = dùng default_fps
+##
+## LƯU Ý: animation dùng CHUNG cho cả loại (cùng sheet + cùng animation), nên
+## `loop`, `speed_fps`, `restart` ở đây áp cho MỌI unit cùng loại đang theo đồng
+## hồ đó. Unit đang ở animation khác thì không bị ảnh hưởng.
 func play(anim_name: String, loop_override = null, speed_fps: float = -1.0, restart := false) -> void:
 	var n := _resolve(anim_name)
 	if not ANIMS.has(n):
 		push_warning("SpriteAnimator: không có animation '%s'" % anim_name)
 		return
-	if n == current_anim and playing and not restart:
-		return  # đang chạy rồi thì không reset
+	var c := _clock_for(n)
+	if c == null:
+		return
+	var want_loop := _default_loop(n) if loop_override == null else bool(loop_override)
+	var want_fps := default_fps if speed_fps <= 0.0 else speed_fps
+	if c.anim != n:
+		# Đồng hồ mới (chưa ai chạy animation này) -> cấu hình + chạy từ frame 0
+		c.setup(n, ANIMS[n][0], ANIMS[n][1], want_loop, want_fps)
+		c.restart()
+	else:
+		c.loop = want_loop
+		c.fps = maxf(want_fps, 1.0)
+		if restart or not c.playing:
+			c.restart()
 	current_anim = n
-	loop = _default_loop(n) if loop_override == null else bool(loop_override)
-	fps = default_fps if speed_fps <= 0.0 else speed_fps
-	_idx = 0
-	_t = 0.0
+	loop = c.loop
+	fps = c.fps
 	playing = true
-	_show(0)
+	_follow(c)
 
 
+## Dừng animation: skin đứng yên ở frame đang hiện (các unit khác vẫn chạy).
 func stop() -> void:
 	playing = false
+	if clock != null:
+		clock.unregister(self)
+
+
+## Đổi sheet (vd khi gán stats mới) -> theo lại đồng hồ của sheet đó.
+func rebind() -> void:
+	if current_anim == "":
+		return
+	var anim := current_anim
+	var was_playing := playing
+	play(anim, loop, fps)
+	if not was_playing:
+		stop()
 
 
 func set_flip(left: bool) -> void:
 	flip_h = left
 
 
-func _show(i: int) -> void:
-	_set_cell(ANIMS[current_anim][0], i)
+## Đồng hồ chung gọi vào đây khi frame đổi: hiện ô (cột `col`, hàng `cell_row`).
+func show_cell(cell_row: int, col: int) -> void:
+	_set_cell(cell_row, col)
 
 
+## Đồng hồ chung báo animation không lặp đã chạy xong.
+func on_anim_finished(anim_name: String) -> void:
+	playing = false
+	animation_finished.emit(anim_name)
+
+
+## Chỉ dùng khi skin phải tự tick (trong editor, hoặc khi thiếu autoload UnitAnim).
 func _process(delta: float) -> void:
-	if current_anim == "" or not playing:
+	if _own_clock and clock != null:
+		clock.tick(delta)
+
+
+## Lấy đồng hồ cho animation `anim_name`: dùng chung (UnitAnim) nếu có, không thì
+## tự tạo đồng hồ riêng cho skin này.
+func _clock_for(anim_name: String) -> UnitAnimClock:
+	if not _own_clock:
+		var manager := _unit_anim()
+		if manager != null:
+			return manager.clock_for(_sheet_key(), anim_name)
+		# Thiếu autoload -> tự chạy (vẫn dùng đúng logic đồng hồ)
+		_own_clock = true
+		set_process(true)
+	if clock == null or clock.anim != anim_name:
+		clock = UnitAnimClock.new()
+	return clock
+
+
+func _follow(c: UnitAnimClock) -> void:
+	if clock != c:
+		_unfollow()
+		clock = c
+	c.register(self)  # register() tự bỏ qua nếu đã theo; áp luôn frame hiện tại
+
+
+func _unfollow() -> void:
+	if clock == null:
 		return
-	
-	var count: int = ANIMS[current_anim][1]
-	if count <= 1:
-		if not loop:
-			playing = false
-			animation_finished.emit(current_anim)
-		return
-	_t += delta
-	var step := 1.0 / fps
-	while _t >= step:
-		_t -= step
-		_idx += 1
-		if _idx >= count:
-			if loop:
-				_idx = 0
-			else:
-				_idx = count - 1
-				playing = false
-				_show(_idx)
-				animation_finished.emit(current_anim)
-				return
-	_show(_idx)
+	if _own_clock:
+		clock.unregister(self)
+	else:
+		var manager := _unit_anim()
+		if manager != null:
+			manager.release(clock, self)
+		else:
+			clock.unregister(self)
+	clock = null
+
+
+## Khoá nhận dạng "bộ skin": 1 sheet + bảng ANIMS = 1 nhóm animation.
+func _sheet_key() -> String:
+	if texture != null and texture.resource_path != "":
+		return texture.resource_path
+	return "instance:%d" % get_instance_id()
+
+
+## Autoload UnitAnim (lấy bằng node để không phụ thuộc lúc compile; thiếu thì skin
+## tự tick như trong editor).
+func _unit_anim() -> Node:
+	return get_node_or_null(^"/root/UnitAnim")

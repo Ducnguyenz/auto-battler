@@ -63,14 +63,14 @@ func _update_size() -> void:
 	if _visual == null or play_area == null:
 		return
 	var rect := play_area.get_area_rect()
-	var scale := maxf(pixel_size, 1.0)
+	var px_scale := maxf(pixel_size, 1.0)
 	var cells := Vector2(
-		maxf(floorf(rect.size.x / scale), 2.0),
-		maxf(floorf(rect.size.y / scale), 2.0))
+		maxf(floorf(rect.size.x / px_scale), 2.0),
+		maxf(floorf(rect.size.y / px_scale), 2.0))
 	_visual.position = to_local(rect.position)
-	_visual.size = cells * scale
+	_visual.size = cells * px_scale
 	# cell_size = CHINH kich thuoc node -> shader ve 1 vien quanh ca khu.
-	_material.set_shader_parameter("cell_size", cells * scale)
+	_material.set_shader_parameter("cell_size", cells * px_scale)
 
 
 func _push_all_parameters() -> void:
@@ -122,9 +122,9 @@ func _set_enabled(value: bool) -> void:
 	_fade_tween.tween_method(_apply_fade, _fade, target, fade_time)
 
 
-func _push(name: String, value) -> void:
+func _push(param_name: String, value) -> void:
 	if _material:
-		_material.set_shader_parameter(name, value)
+		_material.set_shader_parameter(param_name, value)
 
 
 # --- Setters: cho phep tune live qua Remote Inspector ---

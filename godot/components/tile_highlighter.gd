@@ -103,15 +103,15 @@ func _update_visual() -> void:
 		return
 
 	var cell: Vector2 = Vector2(play_area.tile_size)
-	var scale: float = maxf(pixel_size, 1.0)
+	var px_scale: float = maxf(pixel_size, 1.0)
 	# Number of art pixels per axis, matching the shader's own formula.
-	var cells: Vector2 = Vector2(maxf(floorf(cell.x / scale), 2.0), maxf(floorf(cell.y / scale), 2.0))
+	var cells: Vector2 = Vector2(maxf(floorf(cell.x / px_scale), 2.0), maxf(floorf(cell.y / px_scale), 2.0))
 	var pad_px: float = floorf(pad)
 	# The node must be `pad` art pixels larger than the cell on every side.
-	var margin: Vector2 = Vector2.ONE * (pad_px * scale)
+	var margin: Vector2 = Vector2.ONE * (pad_px * px_scale)
 
 	_visual.position = to_local(play_area.get_global_from_tile(_hovered_tile) - cell * 0.5 - margin)
-	_visual.size = (cells + Vector2(pad_px * 2.0, pad_px * 2.0)) * scale
+	_visual.size = (cells + Vector2(pad_px * 2.0, pad_px * 2.0)) * px_scale
 	_material.set_shader_parameter("cell_size", cell)   # the CELL size, not the node size
 	_visual.visible = true
 
@@ -139,9 +139,9 @@ func _push_all_parameters() -> void:
 
 
 # --- Setters: allow live tuning through the Remote Inspector ---
-func _set_shader_parameter(name: String, value) -> void:
+func _set_shader_parameter(param_name: String, value) -> void:
 	if _material:
-		_material.set_shader_parameter(name, value)
+		_material.set_shader_parameter(param_name, value)
 
 func _set_fill_color(value: Color) -> void: fill_color = value; _set_shader_parameter("fill_color", value)
 func _set_line_color(value: Color) -> void: line_color = value; _set_shader_parameter("line_color", value)

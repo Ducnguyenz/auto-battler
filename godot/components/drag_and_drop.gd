@@ -62,6 +62,16 @@ func _drop() -> void:
 	dropped.emit(starting_position)
 
 
+## Dua ve trang thai "khong keo", KHONG phat signal. Dung khi unit bi thu hoi
+## ve pool (xem components/unit_pool.gd) de lan lay ra sau sach se.
+func reset_state() -> void:
+	dragging = false
+	offset = Vector2.ZERO
+	starting_position = Vector2.ZERO
+	if target:
+		target.remove_from_group("dragging")
+
+
 func _on_target_input_event(_viewport: Node, event: InputEvent) -> void:
 	if not enabled:
 		return

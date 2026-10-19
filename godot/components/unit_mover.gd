@@ -51,11 +51,35 @@ func _ready() -> void:
 		setup_unit(node as Unit)
 
 
-## Noi signal keo/tha cua 1 unit vao mover. Goi cho unit sinh ra luc runtime.
+## Noi signal keo/tha cua 1 unit vao mover. Goi cho unit sinh ra luc runtime
+## (ke ca unit lay tu pool) — goi lai nhieu lan cung khong noi trung.
 func setup_unit(unit: Unit) -> void:
-	unit.drag_and_drop.drag_started.connect(_on_unit_drag_started.bind(unit))
-	unit.drag_and_drop.drag_canceled.connect(_on_unit_drag_canceled.bind(unit))
-	unit.drag_and_drop.dropped.connect(_on_unit_dropped.bind(unit))
+	if unit == null or unit.drag_and_drop == null:
+		return
+	var d := unit.drag_and_drop
+	if not d.drag_started.is_connected(_on_unit_drag_started.bind(unit)):
+		d.drag_started.connect(_on_unit_drag_started.bind(unit))
+	if not d.drag_canceled.is_connected(_on_unit_drag_canceled.bind(unit)):
+		d.drag_canceled.connect(_on_unit_drag_canceled.bind(unit))
+	if not d.dropped.is_connected(_on_unit_dropped.bind(unit)):
+		d.dropped.connect(_on_unit_dropped.bind(unit))
+
+
+## Ngung quan ly 1 unit (khi unit bi thu hoi ve pool — xem UnitSpawner.despawn_unit):
+## tra o luoi lai + ngat signal, de unit nam trong pool khong con dinh gi toi arena.
+func forget_unit(unit: Unit) -> void:
+	if unit == null:
+		return
+	_clear_from_all_areas(unit)
+	if unit.drag_and_drop == null:
+		return
+	var d := unit.drag_and_drop
+	if d.drag_started.is_connected(_on_unit_drag_started.bind(unit)):
+		d.drag_started.disconnect(_on_unit_drag_started.bind(unit))
+	if d.drag_canceled.is_connected(_on_unit_drag_canceled.bind(unit)):
+		d.drag_canceled.disconnect(_on_unit_drag_canceled.bind(unit))
+	if d.dropped.is_connected(_on_unit_dropped.bind(unit)):
+		d.dropped.disconnect(_on_unit_dropped.bind(unit))
 
 
 ## Dang ky cac unit dat san trong scene vao luoi cua vung chua no.
