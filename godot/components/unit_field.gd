@@ -18,9 +18,9 @@ extends Node2D
 ##
 ## Cac lop ve (4 MultiMeshInstance2D, tao trong _ready):
 ##   Units      : moi unit 1 instance (quad = frame + `outline_pad`, khong vien)
-##   Bars       : moi unit 2 instance (thanh hp + thanh mana, cung 1 quad)
+##   Bars       : moi unit 1 quad (hp + stamina + mana), cap 2 slot/unit
 ##   DragUnit   : DUNG 1 instance — con dang keo, z_index 99 (noi len tren cung)
-##   DragBars   : DUNG 1 instance — thanh hp/mana cua con dang keo
+##   DragBars   : DUNG 1 instance — thanh hp/stamina/mana cua con dang keo
 ## Con dang keo bi bo khoi lop Units (khong con trong luoi) va ve o lop Drag*,
 ## dung y "tat o mesh cho do roi hien theo con tro" — xem _try_begin_drag.
 ##
@@ -36,10 +36,10 @@ const BAR_SHADER := preload("res://shader/unit_bar.gdshader")
 const SCALE := Vector2(2, 2)
 ## Tam sprite so voi goc unit (Skin.position (0,-24) nam trong Visuals scale 0.5).
 const SPRITE_OFFSET := Vector2(0, -24)
-## Tam quad thanh hp/mana so voi goc unit (khop HealthBar/ManaBar trong unit.tscn).
-const BAR_OFFSET := Vector2(0, -50)
-## Kich thuoc quad thanh hp/mana, PIXEL SHEET (phai khop `quad_px` cua unit_bar).
-const BAR_QUAD := Vector2(16, 6)
+## Tam quad thanh hp/mana/stamina so voi goc unit (khop HealthBar/ManaBar trong unit.tscn).
+const BAR_OFFSET := Vector2(0, -51)
+## Kich thuoc quad thanh hp/mana/stamina, PIXEL SHEET (phai khop `quad_px` cua unit_bar).
+const BAR_QUAD := Vector2(16, 7)
 ## z_index cua lop dang keo (noi len tren cung, giong _set_z_lifted cua ban cu).
 const DRAG_Z := 99
 ## Vung nhan chuot = AABB cua CapsuleShape2D cu (radius 5.5, height 18, o (0,-9),
@@ -68,12 +68,14 @@ const HOVER_BOOST := 1.8
 @export_range(0, 12) var outline_pad := 6
 
 @export_group("Thanh hp/mana")
-## Mau nen + vien cua thanh hp/mana (lay tu StyleBoxFlat cua ProgressBar cu).
+## Mau nen + vien cua thanh hp/mana/stamina (lay tu StyleBoxFlat cua ProgressBar cu).
 @export var bar_bg_color := Color(0.231373, 0.113725, 0.0980392) : set = _set_bar_colors
 ## Mau phan da day cua thanh hp.
 @export var hp_fill_color := Color(0.0, 0.733333, 0.313726) : set = _set_bar_colors
 ## Mau phan da day cua thanh mana.
 @export var mp_fill_color := Color(0.0, 0.654902, 0.937255) : set = _set_bar_colors
+## Mau thanh stamina 1 px nam giua hp va mana.
+@export var stamina_fill_color := Color(1.0, 0.839216, 0.258824) : set = _set_bar_colors
 
 @export_group("Nghieng khi keo")
 ## Goc nghieng toi da khi keo nhanh (do) — giong VelocityBasedRotation cua unit.tscn.
@@ -109,7 +111,7 @@ var _bars_mm: MultiMesh
 var _drag_mm: MultiMesh
 var _drag_mat: ShaderMaterial
 var _drag_bars_mm: MultiMesh
-## Cac material thanh hp/mana da tao (lop thuong + lop keo) — de doi mau ngay khi
+## Cac material thanh hp/mana/stamina da tao (lop thuong + lop keo) — de doi mau ngay khi
 ## chinh trong Inspector (xem _set_bar_colors).
 var _bar_mats: Array[ShaderMaterial] = []
 
@@ -227,13 +229,14 @@ func _make_bar_material() -> ShaderMaterial:
 	return mat
 
 
-## Mau thanh hp/mana (chinh duoc ngay trong Inspector luc game dang chay).
+## Mau thanh hp/mana/stamina (chinh duoc ngay trong Inspector luc game dang chay).
 func _apply_bar_colors(mat: ShaderMaterial) -> void:
 	if mat == null:
 		return
 	mat.set_shader_parameter("bar_bg", bar_bg_color)
 	mat.set_shader_parameter("hp_fill", hp_fill_color)
 	mat.set_shader_parameter("mp_fill", mp_fill_color)
+	mat.set_shader_parameter("stamina_fill", stamina_fill_color)
 
 
 func _set_bar_colors(_value: Color) -> void:
@@ -437,7 +440,8 @@ func _write_unit(i: int, r: UnitRec, band: int, col: int) -> void:
 
 func _write_bars(mm: MultiMesh, i: int, r: UnitRec) -> void:
 	mm.set_instance_transform_2d(i, Transform2D(0.0, SCALE, 0.0, r.pos + BAR_OFFSET))
-	mm.set_instance_custom_data(i, Color(r.hp_ratio(), r.mp_ratio(), 0.0, 0.0))
+	mm.set_instance_custom_data(i, Color(r.hp_ratio(), r.mp_ratio(),
+		r.stamina_ratio(), 0.0))
 
 
 ## Ve lai 1 instance (dung khi frame animation doi hoac khi bat/tat vien hover).

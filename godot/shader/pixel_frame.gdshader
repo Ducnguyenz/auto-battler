@@ -25,6 +25,8 @@ uniform vec4 fill_hi_color : source_color = vec4(1.0, 1.0, 1.0, 0.28);
 group_uniforms state;
 // -1 = khong ve thanh do day; 0..1 = do day.
 uniform float fill : hint_range(-1.0, 1.0, 0.01) = -1.0;
+// 1 = thanh day tu phai sang trai (shop ben trai).
+uniform float fill_from_right = 0.0;
 uniform float hover : hint_range(0.0, 1.0) = 0.0;
 uniform float press : hint_range(0.0, 1.0) = 0.0;
 uniform float disabled : hint_range(0.0, 1.0) = 0.0;
@@ -48,6 +50,9 @@ void fragment() {
 		if (fill >= 0.0) {
 			float w = floor((n.x - lw * 2.0) * clamp(fill, 0.0, 1.0));
 			float fx = p.x - lw;
+			if (fill_from_right > 0.5) {
+				fx = n.x - lw - 1.0 - p.x;
+			}
 			float inside = step(0.0, fx) * (1.0 - step(w, fx));
 			col = mix(col, fill_color.rgb, inside);
 			alpha = max(alpha, fill_color.a * inside);

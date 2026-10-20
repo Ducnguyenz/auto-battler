@@ -13,6 +13,7 @@ extends Control
 ##
 ## 1 ColorRect ve bang shader (shader/card_frame.gdshader) + 3 Label
 ## (Name / Cost / Traits) -> khong Panel, khong StyleBox, khong node trang tri.
+## `mirror` lat guong: sprite sang trai, trait/ten sang phai, gia/coin sang trai.
 ## API: set_unit, refresh, set_sold, set_hover, get_cost, is_available, signal pressed.
 
 signal pressed(card: CardView)
@@ -26,18 +27,21 @@ const PIXEL := 1.0
 ## Do day vien (px man hinh).
 const BORDER := 4.0
 ## Chieu cao dai ten + gia.
-const STRIP_H := 36.0
-## 1 px sprite = 3 px man hinh.
-const SPRITE_SCALE := 3.0
-const COIN_SCALE := 2.0
+const STRIP_H := 32.0
+## 1 px sprite = 2 px man hinh (the nho hon nen sprite cung nho lai).
+const SPRITE_SCALE := 2.0
+## Coin 8x8 phong 3x = 24 px, nam giua dai ten/gia theo chieu doc.
+const COIN_SCALE := 3.0
+## Be rong o gia (du cho 2 chu so o font 28).
+const COST_W := 24.0
 ## Be rong o toc he (sprite nam sat phai nen con nhieu cho ben trai).
-const TRAIT_W := 104.0
+const TRAIT_W := 84.0
 ## Khoang cach tu sprite den mep phai trong the.
 const SPRITE_PAD := 4.0
 
-const NAME_SIZE := 32
-const COST_SIZE := 32
-const TRAIT_SIZE := 32
+const NAME_SIZE := 28
+const COST_SIZE := 28
+const TRAIT_SIZE := 28
 const NAME_COLOR := Color(0.97, 0.93, 0.80)
 const COST_COLOR := Color(1.0, 0.84, 0.32)
 const COST_BAD := Color(0.92, 0.38, 0.32)
@@ -57,6 +61,12 @@ const PHASE_STEP := 0.17
 const FOIL_AREA := 1
 
 @export var unit_stats: UnitStats : set = _set_unit_stats
+## Lat guong bo cuc: sprite sang trai, gia/toc he sang phai (shop ben trai).
+@export var mirror := false:
+	set(value):
+		mirror = value
+		if is_inside_tree():
+			_layout()
 
 var sold := false
 var affordable := true
@@ -141,15 +151,38 @@ func _layout() -> void:
 
 	var strip_y := size.y - BORDER - STRIP_H
 	var coin_size := COIN.get_size() * COIN_SCALE
-	var coin_pos := Vector2(size.x - BORDER - 6.0 - coin_size.x,
-		strip_y + roundf((STRIP_H - coin_size.y) * 0.5))
-	var cost_x := coin_pos.x - 4.0 - 28.0
-
-	# Chan dung nam SAT PHAI the (giong ep8), toc he + ten con nguyen ben trai.
+	var coin_y := strip_y + roundf((STRIP_H - coin_size.y) * 0.5)
 	var sprite_size := Vector2(UnitSkin.FRAME_W, UnitSkin.FRAME_H) * SPRITE_SCALE
 	var portrait_h := size.y - BORDER * 2.0 - STRIP_H
-	var sprite_pos := Vector2(size.x - BORDER - SPRITE_PAD - sprite_size.x,
-		BORDER + roundf((portrait_h - sprite_size.y) * 0.5))
+	var sprite_y := BORDER + roundf((portrait_h - sprite_size.y) * 0.5)
+
+	var coin_pos: Vector2
+	var cost_x: float
+	var sprite_pos: Vector2
+	if mirror:
+		# Ban guong: sprite sat TRAI, toc he/ten sat PHAI, gia + coin sat TRAI.
+		coin_pos = Vector2(BORDER + 6.0, coin_y)
+		cost_x = coin_pos.x + coin_size.x + 4.0
+		sprite_pos = Vector2(BORDER + SPRITE_PAD, sprite_y)
+		_traits.position = Vector2(size.x - BORDER - 8.0 - TRAIT_W, BORDER + 4.0)
+		_traits.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		_name.position = Vector2(cost_x + COST_W, strip_y)
+		_name.size = Vector2(size.x - BORDER - 6.0 - _name.position.x, STRIP_H)
+		_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		_cost.position = Vector2(cost_x, strip_y)
+		_cost.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	else:
+		# Mac dinh: sprite sat PHAI, toc he/ten ben trai, gia + coin ben phai.
+		coin_pos = Vector2(size.x - BORDER - 6.0 - coin_size.x, coin_y)
+		cost_x = coin_pos.x - 4.0 - COST_W
+		sprite_pos = Vector2(size.x - BORDER - SPRITE_PAD - sprite_size.x, sprite_y)
+		_traits.position = Vector2(BORDER + 8.0, BORDER + 4.0)
+		_traits.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		_name.position = Vector2(BORDER + 6.0, strip_y)
+		_name.size = Vector2(cost_x - (BORDER + 6.0), STRIP_H)
+		_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		_cost.position = Vector2(cost_x, strip_y)
+		_cost.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 
 	_rect.position = Vector2.ZERO
 	_rect.size = size
@@ -162,14 +195,8 @@ func _layout() -> void:
 	_mat.set_shader_parameter("icon_rect",
 		Vector4(coin_pos.x, coin_pos.y, coin_size.x, coin_size.y))
 
-	_traits.position = Vector2(BORDER + 8.0, BORDER + 4.0)
 	_traits.size = Vector2(TRAIT_W, 56.0)
-
-	_name.position = Vector2(BORDER + 6.0, strip_y)
-	_name.size = Vector2(cost_x - (BORDER + 6.0), STRIP_H)
-
-	_cost.position = Vector2(cost_x, strip_y)
-	_cost.size = Vector2(28.0, STRIP_H)
+	_cost.size = Vector2(COST_W, STRIP_H)
 
 
 # ---------------------------------------------------------------------------

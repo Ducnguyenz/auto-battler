@@ -10,7 +10,7 @@ extends Control
 ## So node: Control + ColorRect + TextureRect (icon) + 2 Label = 5 (khong co StyleBox).
 ##
 ## 2 kieu bo cuc:
-##   - ngang (mac dinh): [icon] chu          -> nut dai
+##   - ngang (mac dinh): [icon] chu [gia]     -> nut dai; `mirror` dao thanh [gia] chu [icon]
 ##   - doc (`vertical = true`): icon tren, chu duoi, gia (subtext) duoi nua
 ##     -> o vuong nhu nut +XP cua bai giang.
 ##
@@ -44,6 +44,12 @@ const HOVER := Color(0.98, 0.98, 0.51)
 @export var text_color := Color(0.94, 0.96, 1.0)
 ## Xep doc: icon tren, `text` duoi, `subtext` (gia) duoi cung.
 @export var vertical := false
+## Lat guong hang ngang: gia ben trai, chu ben phai (shop ben trai).
+@export var mirror := false:
+	set(value):
+		mirror = value
+		if is_inside_tree():
+			_layout()
 ## Dong phu (gia tien) — chi hien khi `vertical`.
 @export var subtext := "" : set = _set_subtext
 @export var sub_font_size := 14
@@ -217,8 +223,30 @@ func _layout_horizontal() -> void:
 		sub_w = sub_font.get_string_size(subtext, HORIZONTAL_ALIGNMENT_LEFT, -1,
 			sub_font_size).x
 	var gap_icon := 6.0 if icon_w > 0.0 and text_w + sub_w > 0.0 else 0.0
-	var gap_sub := 4.0 if text_w > 0.0 and sub_w > 0.0 else 0.0
+	var gap_sub := 6.0 if text_w > 0.0 and sub_w > 0.0 else 0.0
 	var start := roundf((size.x - (icon_w + gap_icon + text_w + gap_sub + sub_w)) * 0.5)
+
+	if mirror:
+		# [gia] [chu] [icon] — guong cua thu tu mac dinh.
+		var cursor := start
+		if _sub != null:
+			_sub.visible = subtext != ""
+			_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+			if subtext != "":
+				_sub.position = Vector2(cursor, 0.0)
+				_sub.size = Vector2(sub_w + 2.0, size.y)
+				cursor += sub_w + gap_sub
+		if _label != null:
+			_label.position = Vector2(cursor, 0.0)
+			_label.size = Vector2(text_w + 2.0, size.y)
+			cursor += text_w + gap_icon
+		if _icon != null:
+			_icon.visible = icon != null
+			if icon != null:
+				_icon.position = Vector2(cursor,
+					roundf((size.y - icon.get_size().y * icon_scale) * 0.5))
+				_icon.size = icon.get_size() * icon_scale
+		return
 
 	if _icon != null and icon != null:
 		_icon.visible = true

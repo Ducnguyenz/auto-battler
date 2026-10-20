@@ -39,11 +39,14 @@ var hovering := false
 ## Lech thoi gian cho hieu ung vien (nhu `phase` ngau nhien cua OutlineHighlighter).
 var phase := 0.0
 
-## Thanh HP/mana (don vi giong ProgressBar cu: 0..100).
+## Thanh HP/mana/stamina (don vi giong ProgressBar cu: 0..100).
 var hp := 67.0
 var hp_max := 100.0
 var mp := 45.0
 var mp_max := 100.0
+## Stamina: hien 1 px vang giua HP va mana (chua co gameplay tieu hao -> day).
+var stamina := 100.0
+var stamina_max := 100.0
 
 ## Thuc the that (unit.tscn). Giai doan hien tai LUON null — de danh cho tran dau.
 var unit: Unit
@@ -96,6 +99,10 @@ func hp_ratio() -> float:
 
 func mp_ratio() -> float:
 	return clampf(mp / maxf(mp_max, 0.001), 0.0, 1.0)
+
+
+func stamina_ratio() -> float:
+	return clampf(stamina / maxf(stamina_max, 0.001), 0.0, 1.0)
 
 
 func is_valid() -> bool:
