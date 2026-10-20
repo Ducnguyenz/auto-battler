@@ -58,6 +58,12 @@ func _ready() -> void:
 	_apply_fade(1.0 if enabled else 0.0)
 
 
+## Tinh lai vi tri / kich thuoc theo PlayArea. Goi khi vung doi kich thuoc LUC CHAY
+## (vd SellPlace doi `zone_size` trong Inspector -> components/sell_place.gd).
+func refresh() -> void:
+	_update_size()
+
+
 ## Khop node voi ca hinh chu nhat cua PlayArea. Goi lai duoc neu doi kich thuoc.
 func _update_size() -> void:
 	if _visual == null or play_area == null:

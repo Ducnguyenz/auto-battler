@@ -95,6 +95,14 @@ func _process(_delta: float) -> void:
 		_update_visual()
 
 
+## Tinh lai o dang sang. Goi khi vung doi kich thuoc LUC CHAY (vd SellPlace doi
+## `zone_size` trong Inspector -> components/sell_place.gd): xoa o dang nho, frame
+## sau _process se ve lai theo o hien tai voi kich thuoc moi.
+func refresh() -> void:
+	_hovered_tile = NO_TILE
+	_update_visual()
+
+
 func _update_visual() -> void:
 	if _visual == null:
 		return

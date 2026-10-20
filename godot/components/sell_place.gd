@@ -18,25 +18,36 @@ extends Node2D
 ## (ban goc noi `dropped` + `quick_sell_pressed` cho moi unit trong group "units",
 ## nen moi lan spawn/despawn lai phai noi lai).
 ##
+## VI TRI + KICH THUOC: chinh NGAY TRONG INSPECTOR CUA NODE NAY.
+##   `position` (Transform) + `zone_size` (+ `zone_offset`) la NGUON SU THAT.
+## Luc chay, _sync_area() day chung xuong `area`: SellUnitGrid la CON cua node nay
+## nen tu chay theo `position`, con `area.tile_size` = `zone_size`. Nho vay vien do
+## + o sang luon khop, KHONG phai sua tay SellPlayArea / SellTileHighlight nua.
+##
 ## HIEN THI: dung LAI dung 2 component cua bench, chi doi mau sang do:
-##   Fields/SellUnitGrid (UnitGrid 1x1) + Fields/SellPlayArea (PlayArea, tile 96x96)
-##   Highlights/SellTileHighlight (TileHighlighter) + Highlights/SellAreaBorder (AreaBorder)
+##   SellUnitGrid (UnitGrid 1x1) + SellPlayArea (PlayArea)
+##   Highlights/SellTileHighlight (TileHighlighter) + Highlights/SellAreaBorder
 ## Nen vung ban "sang" giong het 1 o bench: UnitMover bat/tat ca 3 vung cung luc
 ## (xem set_highlighters), o do tu chay theo con dang keo
 ## (PlayArea.get_pointer_global doc group "dragging"), va vien chi hien khi keo.
 ##
-## Kich thuoc vung = `tile_size` cua SellPlayArea, goc = Fields/SellUnitGrid:
-## mac dinh (800,480)-(896,576) — phu dung cai nha tren ban do bake.
+## GIA BAN: 1 o GOP (Badge) gom chu "SELL" + so vang + dong vang, chi hien khi co
+## con DANG KEO nam trong vung — xem _refresh_value_preview.
+##
+## BAN XONG: hieu ung components/sell_burst.gd (con vat tan thanh dong vang bay len
+## + so vang vua cong), xem _spawn_burst.
 ##
 ## Cach dung trong scene: gan `area` (PlayArea do hinh chu nhat + do vien), `field`
 ## (UnitField — biet dang keo con nao), `spawner` (thu hoi record khi ban),
-## `bench_area` (pham vi cho phep ban nhanh bang phim) va `player_stats` (cong vang).
+## `bench_area` (pham vi cho phep ban nhanh bang phim), `player_stats` (cong vang),
+## `badge` + `price_label` (o gia ban).
 
 ## Phat ra sau khi ban xong (de HUD / shop sau nay bat vao, khong bat buoc).
 signal unit_sold(rec: UnitRec, gold: int)
 
 @export_group("Lien ket")
-## Vung ban: PlayArea chi de do HINH CHU NHAT + do vien o (xem Fields/SellPlayArea).
+## Vung ban: PlayArea chi de do HINH CHU NHAT + do vien. THUONG LA CON CUA NODE NAY
+## (SellPlayArea) — de `position` cua SellPlace keo ca vung theo.
 ## PlayArea nay KHONG nam trong `play_areas` cua UnitMover — no chi de ban, khong de dat.
 @export var area: PlayArea
 ## Nguon su that ve "dang keo con nao / dang hover con nao".
@@ -51,10 +62,27 @@ signal unit_sold(rec: UnitRec, gold: int)
 @export var player_stats: PlayerStats
 
 @export_group("Hien thi gia ban")
-## O chua gia ban: hien khi co con DANG KEO nam trong vung, an khi khong.
-@export var value_box: Control
-## Label hien gia ban (giong %GoldLabel cua bai giang).
-@export var value_label: Label
+## O gop "SELL + gia + dong vang": hien khi co con DANG KEO nam trong vung, an khi khong.
+@export var badge: Control
+## Label gia ban nam trong `badge` (giong %GoldLabel cua bai giang).
+@export var price_label: Label
+## Canh o gia ban theo chieu ngang: 0 = giua vung, 1 = sat mep trai, 2 = sat mep phai.
+## Mac dinh GIUA vung (o gia ban ve tren cung nen khong bi con dang keo che mat chu).
+## Doi sang Left/Right neu muon o gia ban tranh cho con vat dang keo.
+@export_enum("Center", "Left", "Right") var badge_align := 0
+## Lech them (pixel) so voi cho canh — keo len/xuong neu can.
+@export var badge_offset := Vector2.ZERO
+
+@export_group("Hieu ung khi ban")
+## Bat hieu ung "unit tan thanh dong vang bay len" (components/sell_burst.gd).
+@export var burst_enabled := true
+
+@export_group("Kich thuoc vung")
+## Kich thuoc vung ban (pixel). DAY LA NGUON SU THAT: luc chay SellPlace day so nay
+## xuong `area.tile_size`, nen chi can chinh o day (+ `position` cua node).
+@export var zone_size := Vector2(96, 96) : set = _set_zone_size
+## Day vung ban di so voi goc node (pixel). Thuong de (0,0).
+@export var zone_offset := Vector2.ZERO : set = _set_zone_offset
 
 @export_group("Xem truoc trong editor")
 ## Ve khung vung ban trong 2D editor (chi de NHIN cho de canh vi tri).
@@ -62,10 +90,6 @@ signal unit_sold(rec: UnitRec, gold: int)
 ## Ep ve xem truoc CA KHI khong o trong editor — chi de test rieng phan ve
 ## (xem _draw). Luc chay game binh thuong luon false.
 @export var force_preview := false : set = _set_force_preview
-## Kich thuoc khung (pixel) — phai KHOP `tile_size` cua `area`.
-@export var zone_size := Vector2(96, 96)
-## Day khung di so voi goc node (pixel).
-@export var zone_offset := Vector2.ZERO
 
 @export_group("Bat/tat")
 ## Tat = khong ban duoc (ca keo tha lan phim): dung khi vung ban chua mo khoa.
@@ -73,14 +97,22 @@ signal unit_sold(rec: UnitRec, gold: int)
 
 ## Mau khung xem truoc trong editor (do — cung mau voi vien luc choi).
 const PREVIEW_COLOR := Color(0.878431, 0.294118, 0.294118, 0.9)
+## Le 2 ben khi canh o gia ban sat mep trai / phai (pixel).
+const BADGE_PAD := 10.0
 
 
 func _ready() -> void:
+	# Chay ca trong editor (@tool) de xem truoc khung; nhung luc do KHONG sua vao
+	# scene (xem _sync_area).
+	_sync_area()
 	_check_links()
 	if not active:
 		_hide_all()
-	elif value_box != null:
-		value_box.visible = false
+	elif badge != null:
+		badge.visible = false
+		# Dat san cho dung NGAY tu dau: neu de (0,0) thi frame dau tien hien o se
+		# nhay ve goc trai-tren cua vung roi moi nhay vao cho.
+		_place_badge()
 
 
 func _process(_delta: float) -> void:
@@ -114,12 +146,10 @@ const BODY_SIZE := Vector2(22, 36)
 const BODY_OFFSET := Vector2(0, -18)
 
 
-## Hinh chu nhat cua vung ban theo toa do THE GIOI. Lay tu `area` (nguon su that:
-## PlayArea.get_area_rect) — neu chua gan `area` thi dung `zone_size` cua node.
+## Hinh chu nhat cua vung ban theo toa do THE GIOI — tinh TU NODE NAY
+## (`position` + `zone_offset` + `zone_size`), khong phu thuoc `area`.
 func get_zone_rect() -> Rect2:
-	if area != null:
-		return area.get_area_rect()
-	return Rect2(global_position + zone_offset, zone_size)
+	return Rect2(to_global(zone_offset), zone_size)
 
 
 ## Diem co nam trong vung ban khong. Vung dang tat (`active = false`) -> luon false,
@@ -141,20 +171,65 @@ func contains_record(rec: UnitRec) -> bool:
 
 
 # ---------------------------------------------------------------------------
+# Day hinh hoc xuong vung ban (PlayArea chi de ve vien / o sang)
+# ---------------------------------------------------------------------------
+## Dong bo `position` + `zone_size` + `zone_offset` cua node xuong `area`.
+##
+## Nho vay Inspector cua SellPlace la nguon su that DUY NHAT: doi vi tri / kich
+## thuoc o day la ca vung ban (vien do + o sang + phep do trung) doi theo.
+## Trong editor thi KHONG ghi vao node khac (tranh lam ban do "bi sua" moi lan mo
+## scene) — luc do khung xem truoc _draw da ve dung roi.
+func _sync_area() -> void:
+	if area == null or Engine.is_editor_hint() or not is_inside_tree():
+		return
+	if area.grid != null:
+		# SellUnitGrid thuong la con cua node nay -> chi can dat position local.
+		# Neu ai do de no o cho khac thi day theo toa do the gioi.
+		if area.grid.get_parent() == self:
+			area.grid.position = zone_offset
+		else:
+			area.grid.global_position = global_position + zone_offset
+	area.tile_size = Vector2i(roundi(zone_size.x), roundi(zone_size.y))
+	# Vien + o sang chi tinh kich thuoc 1 lan luc _ready -> bao chung tinh lai.
+	if area.area_border != null:
+		area.area_border.refresh()
+	if area.tile_highlighter != null:
+		area.tile_highlighter.refresh()
+
+
+func _set_zone_size(value: Vector2) -> void:
+	# Nho nhat 1 pixel: tile_size = 0 se chia cho 0 trong PlayArea.
+	zone_size = Vector2(maxf(value.x, 1.0), maxf(value.y, 1.0))
+	queue_redraw()
+	_sync_area()
+
+
+func _set_zone_offset(value: Vector2) -> void:
+	zone_offset = value
+	queue_redraw()
+	_sync_area()
+
+
+# ---------------------------------------------------------------------------
 # Ban unit
 # ---------------------------------------------------------------------------
 ## Ban 1 record: cong vang cho nguoi choi + thu hoi record (mesh tu bien mat vi
-## record khong con nam trong luoi nao). Tra ve true neu ban duoc.
+## record khong con nam trong luoi nao) + chay hieu ung dong vang.
+## Tra ve true neu ban duoc.
 func sell(rec: UnitRec) -> bool:
 	if not active or rec == null or rec.stats == null:
 		return false
 	var gold := _gold_value(rec)
+	# Lay hinh dang con vat TRUOC khi thu hoi: sau do record khong con duoc ve nua.
+	var snap := _snapshot(rec)
+	var at := rec.pos
 	if player_stats != null:
 		player_stats.gold += gold
 	if spawner != null:
 		spawner.despawn(rec)
-	if value_box != null:
-		value_box.visible = false
+	_spawn_burst(at, snap, gold)
+	if badge != null:
+		badge.visible = false
 	unit_sold.emit(rec, gold)
 	return true
 
@@ -166,16 +241,59 @@ func _gold_value(rec: UnitRec) -> int:
 	return rec.stats.get_gold_value()
 
 
+## Anh chup nhanh con vat (sheet + frame dang hien) de ve lai thanh hieu ung.
+## Rong = khong ve duoc (van con dong vang + so tien).
+func _snapshot(rec: UnitRec) -> Dictionary:
+	if field == null:
+		return {}
+	return field.frame_snapshot(rec)
+
+
+## Chay hieu ung "tan thanh dong vang" tai cho con vua ban.
+## Node hieu ung la CON cua SellPlace (ve SAU Units nen noi len tren) va tu xoa
+## minh sau ~0.9s (xem components/sell_burst.gd).
+func _spawn_burst(at: Vector2, snap: Dictionary, gold: int) -> void:
+	if not burst_enabled:
+		return
+	var fx := SellBurst.new()
+	fx.name = "SellBurst"
+	add_child(fx)
+	fx.begin(to_local(at), snap, gold)
+
+
+# ---------------------------------------------------------------------------
+# O gia ban
+# ---------------------------------------------------------------------------
 ## Canh o gia ban: hien khi co con DANG KEO nam trong vung, an khi khong.
 func _refresh_value_preview() -> void:
-	if value_box == null:
+	if badge == null:
 		return
 	var r := _dragged_record()
 	var inside := contains_record(r)
-	if value_box.visible != inside:
-		value_box.visible = inside
-	if inside and value_label != null:
-		value_label.text = str(_gold_value(r))
+	if badge.visible != inside:
+		badge.visible = inside
+	if not inside:
+		return
+	if price_label != null:
+		price_label.text = str(_gold_value(r))
+	_place_badge()
+
+
+## Dat o gia ban trong vung theo `badge_align` roi lech `badge_offset`. Vung co the
+## doi kich thuoc bat cu luc nao (Inspector) nen khong the dat cung toa do trong scene.
+## Goi moi frame luc dang hien: so trong `price_label` doi (1 -> 2 chu so) thi o
+## tu canh lai, khong bi lech.
+func _place_badge() -> void:
+	var size := badge.get_combined_minimum_size()
+	var x := (zone_size.x - size.x) * 0.5
+	match badge_align:
+		1:
+			x = BADGE_PAD
+		2:
+			x = zone_size.x - size.x - BADGE_PAD
+	var spot := zone_offset + Vector2(x, (zone_size.y - size.y) * 0.5) + badge_offset
+	# Lam tron ve pixel nguyen: chu pixel font khong bi nhoe.
+	badge.position = spot.round()
 
 
 ## Con DANG KEO (null = khong keo). Luc keo thi field da bo hover (xem UnitField._update_hover).
@@ -235,17 +353,16 @@ func _set_active(value: bool) -> void:
 
 func _hide_all() -> void:
 	set_highlighters(false)
-	if value_box != null:
-		value_box.visible = false
+	if badge != null:
+		badge.visible = false
 
 
 # ---------------------------------------------------------------------------
 # Kiem tra lien ket (chi canh bao, khong chan chay)
 # ---------------------------------------------------------------------------
 func _check_links() -> void:
-	if area != null and not Vector2(area.tile_size).is_equal_approx(zone_size):
-		push_warning("SellPlace: `zone_size` (%s) khac `tile_size` cua vung ban (%s) -> khung xem truoc se lech." % [
-			zone_size, Vector2(area.tile_size)])
+	if area != null and area.grid == null:
+		push_warning("SellPlace: vung ban (%s) chua gan `grid` -> khong do duoc vien/o sang." % area.name)
 	if area != null and (area.area_border == null or area.tile_highlighter == null):
 		push_warning("SellPlace: vung ban (%s) chua gan `area_border` / `tile_highlighter` -> khong sang vien duoc." % area.name)
 	if field == null:

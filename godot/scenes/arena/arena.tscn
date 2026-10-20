@@ -19,6 +19,7 @@
 [ext_resource type="Script" uid="uid://bp38wxvvc3lfd" path="res://components/unit_placement.gd" id="21_placement"]
 [ext_resource type="Script" uid="uid://b6tmqh8w3mmm5" path="res://components/sell_place.gd" id="22_sellplace"]
 [ext_resource type="Resource" uid="uid://d3fgvlf8dm6if" path="res://data/player/player_stats.tres" id="23_playerstats"]
+[ext_resource type="FontFile" uid="uid://x0ntkotj58vs" path="res://assets/fonts/m5x7.ttf" id="24_font"]
 
 [sub_resource type="Resource" id="Placement_knight"]
 script = ExtResource("21_placement")
@@ -31,6 +32,25 @@ script = ExtResource("21_placement")
 stats = ExtResource("6_archers")
 area = 1
 tile = Vector2i(1, 0)
+
+[sub_resource type="StyleBoxFlat" id="SellBadgePanel"]
+content_margin_left = 8.0
+content_margin_top = 3.0
+content_margin_right = 6.0
+content_margin_bottom = 3.0
+bg_color = Color(0.058824, 0.047059, 0.078431, 0.85)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.952941, 0.737255, 0.294118, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+shadow_color = Color(0, 0, 0, 0.45)
+shadow_size = 4
+shadow_offset = Vector2(0, 2)
 
 [node name="ArenaLite" type="Node2D" unique_id=1251466202]
 script = ExtResource("10_watch")
@@ -53,7 +73,7 @@ scale = Vector2(2.120001, 1.2800003)
 mouse_filter = 2
 color = Color(1, 1, 1, 0)
 script = ExtResource("3_weather")
-weather = "clear"
+weather = "morning"
 
 [node name="WeatherBake" type="Node" parent="Weather" unique_id=82539645 node_paths=PackedStringArray("overlay")]
 script = ExtResource("2_bake")
@@ -84,19 +104,6 @@ grid = NodePath("../BenchUnitGrid")
 tile_highlighter = NodePath("../../Highlights/BenchTileHighlight")
 area_border = NodePath("../../Highlights/BenchAreaBorder")
 priority = 1
-
-[node name="SellUnitGrid" type="Node2D" parent="Fields" unique_id=1700000014]
-position = Vector2(800, 480)
-script = ExtResource("9_6w4xk")
-size = Vector2i(1, 1)
-
-[node name="SellPlayArea" type="Node2D" parent="Fields" unique_id=1700000015 node_paths=PackedStringArray("grid", "tile_highlighter", "area_border")]
-script = ExtResource("11_playarea")
-tile_size = Vector2i(96, 96)
-grid = NodePath("../SellUnitGrid")
-tile_highlighter = NodePath("../../Highlights/SellTileHighlight")
-area_border = NodePath("../../Highlights/SellAreaBorder")
-priority = 2
 
 [node name="Highlights" type="Node2D" parent="." unique_id=1700000012]
 
@@ -129,14 +136,14 @@ fade_time = 0.36
 [node name="SellTileHighlight" type="Node2D" parent="Highlights" unique_id=1700000016 node_paths=PackedStringArray("play_area")]
 script = ExtResource("12_highlight")
 enabled = false
-play_area = NodePath("../../Fields/SellPlayArea")
+play_area = NodePath("../../SellPlace/SellPlayArea")
 fill_color = Color(0.878431, 0.294118, 0.294118, 0.16)
 line_color = Color(0.878431, 0.294118, 0.294118, 1)
 line_width = 2.0
 
 [node name="SellAreaBorder" type="Node2D" parent="Highlights" unique_id=1700000017 node_paths=PackedStringArray("play_area")]
 script = ExtResource("14_border")
-play_area = NodePath("../../Fields/SellPlayArea")
+play_area = NodePath("../../SellPlace/SellPlayArea")
 line_color = Color(0.878431, 0.294118, 0.294118, 1)
 pixel_size = 2.0
 fade_time = 0.36
@@ -168,36 +175,66 @@ pool = NodePath("../UnitPool")
 position = Vector2(540, 360)
 script = ExtResource("1_camera")
 
-[node name="SellPlace" type="Node2D" parent="." unique_id=1483634051 node_paths=PackedStringArray("area", "field", "spawner", "bench_area", "value_box", "value_label")]
-position = Vector2(800, 480)
+[node name="SellPlace" type="Node2D" parent="." unique_id=1483634051 node_paths=PackedStringArray("area", "field", "spawner", "bench_area", "badge", "price_label")]
+position = Vector2(224, 640)
 script = ExtResource("22_sellplace")
-area = NodePath("../Fields/SellPlayArea")
+area = NodePath("SellPlayArea")
 field = NodePath("../Units/UnitField")
 spawner = NodePath("../Units/UnitSpawner")
 bench_area = NodePath("../Fields/BenchPlayArea")
 player_stats = ExtResource("23_playerstats")
-value_box = NodePath("HBoxContainer")
-value_label = NodePath("HBoxContainer/Label")
+badge = NodePath("Badge")
+price_label = NodePath("Badge/Row/Price")
+zone_size = Vector2(576, 64)
 
-[node name="HBoxContainer" type="HBoxContainer" parent="SellPlace" unique_id=69325493]
+[node name="SellUnitGrid" type="Node2D" parent="SellPlace" unique_id=1700000014]
+script = ExtResource("9_6w4xk")
+size = Vector2i(1, 1)
+
+[node name="SellPlayArea" type="Node2D" parent="SellPlace" unique_id=1700000015 node_paths=PackedStringArray("grid", "tile_highlighter", "area_border")]
+script = ExtResource("11_playarea")
+tile_size = Vector2i(576, 64)
+grid = NodePath("../SellUnitGrid")
+tile_highlighter = NodePath("../../Highlights/SellTileHighlight")
+area_border = NodePath("../../Highlights/SellAreaBorder")
+priority = 2
+
+[node name="Badge" type="PanelContainer" parent="SellPlace" unique_id=816929548]
 visible = false
-offset_left = 96.0
-offset_top = 32.0
-offset_right = 160.0
-offset_bottom = 55.0
+z_index = 120
+z_as_relative = false
+mouse_filter = 2
+theme_override_styles/panel = SubResource("SellBadgePanel")
 
-[node name="Label" type="Label" parent="SellPlace/HBoxContainer" unique_id=832646798]
+[node name="Row" type="HBoxContainer" parent="SellPlace/Badge" unique_id=716749220]
 layout_mode = 2
-text = "999"
+mouse_filter = 2
+theme_override_constants/separation = 8
 
-[node name="TextureRect" type="TextureRect" parent="SellPlace/HBoxContainer" unique_id=969402465]
+[node name="Sell" type="Label" parent="SellPlace/Badge/Row" unique_id=1759034501]
 layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.941176, 0.741176, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 4
+theme_override_fonts/font = ExtResource("24_font")
+theme_override_font_sizes/font_size = 16
+text = "SELL"
+
+[node name="Price" type="Label" parent="SellPlace/Badge/Row" unique_id=1352473741]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.839216, 0.321569, 1)
+theme_override_colors/font_outline_color = Color(0.16, 0.08, 0.02, 1)
+theme_override_constants/outline_size = 5
+theme_override_fonts/font = ExtResource("24_font")
+theme_override_font_sizes/font_size = 24
+text = "0"
+
+[node name="Coin" type="TextureRect" parent="SellPlace/Badge/Row" unique_id=1020127092]
+texture_filter = 1
+custom_minimum_size = Vector2(24, 24)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
 texture = ExtResource("17_rhjlh")
-expand_mode = 2
+expand_mode = 1
 stretch_mode = 5
-
-[node name="Label" type="Label" parent="SellPlace" unique_id=851736675]
-offset_left = 96.0
-offset_right = 136.0
-offset_bottom = 23.0
-text = "Sell"

@@ -632,3 +632,24 @@ func hover_record() -> UnitRec:
 ## Dang keo 1 unit khong.
 func is_dragging() -> bool:
 	return _drag != null
+
+
+## Anh chup nhanh 1 con dang duoc ve: sheet + hang animation + cot frame dang hien +
+## co lat. Dung de ve LAI con vat o cho khac khi no khong con trong luoi (hieu ung
+## ban — components/sell_burst.gd). Rong = chua co band (khong ve duoc).
+func frame_snapshot(r: UnitRec) -> Dictionary:
+	if r == null or r.stats == null:
+		return {}
+	var anim := r.anim
+	if not UnitSkin.ANIMS.has(anim):
+		anim = idle_anim
+	var info: Array = UnitSkin.ANIMS[anim]
+	var sheet := load(r.sheet_key()) as Texture2D
+	if sheet == null:
+		return {}
+	return {
+		"sheet": sheet,
+		"row": int(info[0]),
+		"col": _clock_frame(_band_key(r)),
+		"flip": r.flip,
+	}
