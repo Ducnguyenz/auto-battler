@@ -62,7 +62,8 @@ signal unit_sold(rec: UnitRec, gold: int)
 @export var player_stats: PlayerStats
 
 @export_group("Hien thi gia ban")
-## O gop "SELL + gia + dong vang": hien khi co con DANG KEO nam trong vung, an khi khong.
+## O gop "SELL + gia + dong vang": hien ngay khi bat dau KEO 1 con (o dau cung duoc),
+## an khi tha xong / huy keo.
 @export var badge: Control
 ## Label gia ban nam trong `badge` (giong %GoldLabel cua bai giang).
 @export var price_label: Label
@@ -99,6 +100,9 @@ signal unit_sold(rec: UnitRec, gold: int)
 const PREVIEW_COLOR := Color(0.878431, 0.294118, 0.294118, 0.9)
 ## Le 2 ben khi canh o gia ban sat mep trai / phai (pixel).
 const BADGE_PAD := 10.0
+## O gia ban khi con dang keo NHUNG CHUA nam trong vung ban (chua tha duoc) — mo di
+## de phan biet voi luc o trong vung (sang len, tha la ban that).
+const BADGE_DIM := Color(0.78, 0.78, 0.78, 0.62)
 
 
 func _ready() -> void:
@@ -264,19 +268,22 @@ func _spawn_burst(at: Vector2, snap: Dictionary, gold: int) -> void:
 # ---------------------------------------------------------------------------
 # O gia ban
 # ---------------------------------------------------------------------------
-## Canh o gia ban: hien khi co con DANG KEO nam trong vung, an khi khong.
+## Canh o gia ban: hien NGAY khi bat dau keo 1 con (dang o dau cung duoc -> nguoi
+## choi biet ban duoc bao nhieu truoc khi quyet dinh tha), an khi khong keo.
+## Luc dang o trong vung thi o gia ban sang len; o ngoai thi mo di (chua tha duoc).
 func _refresh_value_preview() -> void:
 	if badge == null:
 		return
 	var r := _dragged_record()
-	var inside := contains_record(r)
-	if badge.visible != inside:
-		badge.visible = inside
-	if not inside:
+	var dragging := active and r != null
+	if badge.visible != dragging:
+		badge.visible = dragging
+	if not dragging:
 		return
 	if price_label != null:
 		price_label.text = str(_gold_value(r))
 	_place_badge()
+	badge.modulate = Color.WHITE if contains_record(r) else BADGE_DIM
 
 
 ## Dat o gia ban trong vung theo `badge_align` roi lech `badge_offset`. Vung co the

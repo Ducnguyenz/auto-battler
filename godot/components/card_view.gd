@@ -1,0 +1,387 @@
+@tool
+class_name CardView
+extends Control
+## 1 THE UNIT trong shop — kieu TFT/ep8: PHANG, VUONG GOC, foil nhe theo do hiem.
+##
+## Bo cuc:
+##   +--------------------------+  <- vien mau = do hiem
+##   | Human                    |
+##   | Elf             SPRITE   |  <- 2 dong toc he + sprite x3 (sat phai)
+##   |==========================|  <- dai ten + gia
+##   | Knight              2 [o]|
+##   +--------------------------+
+##
+## 1 ColorRect ve bang shader (shader/card_frame.gdshader) + 3 Label
+## (Name / Cost / Traits) -> khong Panel, khong StyleBox, khong node trang tri.
+## API: set_unit, refresh, set_sold, set_hover, get_cost, is_available, signal pressed.
+
+signal pressed(card: CardView)
+
+const SHADER := preload("res://shader/card_frame.gdshader")
+const FONT := preload("res://assets/fonts/m5x7.ttf")
+const COIN := preload("res://assets/rpg_8x8/rpg_8x8/individual_8x8/coin.png")
+
+## The ve 1:1 px man hinh (nen phang, khong pixel-art 2x).
+const PIXEL := 1.0
+## Do day vien (px man hinh).
+const BORDER := 4.0
+## Chieu cao dai ten + gia.
+const STRIP_H := 36.0
+## 1 px sprite = 3 px man hinh.
+const SPRITE_SCALE := 3.0
+const COIN_SCALE := 2.0
+## Be rong o toc he (sprite nam sat phai nen con nhieu cho ben trai).
+const TRAIT_W := 104.0
+## Khoang cach tu sprite den mep phai trong the.
+const SPRITE_PAD := 4.0
+
+const NAME_SIZE := 32
+const COST_SIZE := 32
+const TRAIT_SIZE := 32
+const NAME_COLOR := Color(0.97, 0.93, 0.80)
+const COST_COLOR := Color(1.0, 0.84, 0.32)
+const COST_BAD := Color(0.92, 0.38, 0.32)
+const TRAIT_COLOR := Color(0.62, 0.82, 1.0)
+const OUTLINE := Color(0.04, 0.03, 0.03)
+const EMPTY_BORDER := Color(0.12, 0.15, 0.20)
+const EMPTY_BODY := Color(0.04, 0.06, 0.09)
+## Placeholder 2 dong toc he khi UnitStats.traits con trong.
+const TRAIT_PLACEHOLDER := "Human\nElf"
+
+## Toc do bam theo hover (1/giay) va do muot khi nghieng theo chuot.
+const HOVER_RATE := 14.0
+const MOUSE_RATE := 20.0
+## Lech pha foil giua cac the trong shop.
+const PHASE_STEP := 0.17
+## Foil chi phu o chan dung (1) de dai ten/gia sach; doi 2 de phu ca the.
+const FOIL_AREA := 1
+
+@export var unit_stats: UnitStats : set = _set_unit_stats
+
+var sold := false
+var affordable := true
+
+var _mat: ShaderMaterial
+var _rect: ColorRect
+var _name: Label
+var _cost: Label
+var _traits: Label
+var _hover := 0.0
+var _hover_target := 0.0
+var _mouse_uv := Vector2(0.5, 0.5)
+var _mouse_target := Vector2(0.5, 0.5)
+
+
+func _ready() -> void:
+	_build()
+	_layout()
+	_apply_stats()
+	_mat.set_shader_parameter("phase", float(maxi(get_index(), 0)) * PHASE_STEP)
+	_mat.set_shader_parameter("mouse_uv", _mouse_uv)
+	set_process(false)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	mouse_entered.connect(_on_mouse_entered)
+	mouse_exited.connect(_on_mouse_exited)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_RESIZED:
+		_layout()
+
+
+# ---------------------------------------------------------------------------
+# Node con (1 lan)
+# ---------------------------------------------------------------------------
+func _build() -> void:
+	if _mat != null:
+		return
+
+	_mat = ShaderMaterial.new()
+	_mat.shader = SHADER
+
+	var rect := ColorRect.new()
+	rect.name = "Rect"
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rect.material = _mat
+	add_child(rect)
+	_rect = rect
+
+	_traits = _label("Traits", TRAIT_SIZE, TRAIT_COLOR, 3)
+	_traits.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+
+	_name = _label("Name", NAME_SIZE, NAME_COLOR)
+	_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+
+	_cost = _label("Cost", COST_SIZE, COST_COLOR)
+	_cost.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+
+
+func _label(node_name: String, font_size: int, color: Color, outline: int = 4) -> Label:
+	var label := Label.new()
+	label.name = node_name
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.add_theme_font_override("font", FONT)
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", color)
+	label.add_theme_color_override("font_outline_color", OUTLINE)
+	label.add_theme_constant_override("outline_size", outline)
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.clip_text = true
+	add_child(label)
+	return label
+
+
+# ---------------------------------------------------------------------------
+# Bo cuc
+# ---------------------------------------------------------------------------
+func _layout() -> void:
+	if _mat == null or size.x < 32.0 or size.y < 32.0:
+		return
+
+	var strip_y := size.y - BORDER - STRIP_H
+	var coin_size := COIN.get_size() * COIN_SCALE
+	var coin_pos := Vector2(size.x - BORDER - 6.0 - coin_size.x,
+		strip_y + roundf((STRIP_H - coin_size.y) * 0.5))
+	var cost_x := coin_pos.x - 4.0 - 28.0
+
+	# Chan dung nam SAT PHAI the (giong ep8), toc he + ten con nguyen ben trai.
+	var sprite_size := Vector2(UnitSkin.FRAME_W, UnitSkin.FRAME_H) * SPRITE_SCALE
+	var portrait_h := size.y - BORDER * 2.0 - STRIP_H
+	var sprite_pos := Vector2(size.x - BORDER - SPRITE_PAD - sprite_size.x,
+		BORDER + roundf((portrait_h - sprite_size.y) * 0.5))
+
+	_rect.position = Vector2.ZERO
+	_rect.size = size
+	_mat.set_shader_parameter("card_px", size)
+	_mat.set_shader_parameter("pixel", PIXEL)
+	_mat.set_shader_parameter("border", BORDER)
+	_mat.set_shader_parameter("strip_h", STRIP_H)
+	_mat.set_shader_parameter("sprite_rect",
+		Vector4(sprite_pos.x, sprite_pos.y, sprite_size.x, sprite_size.y))
+	_mat.set_shader_parameter("icon_rect",
+		Vector4(coin_pos.x, coin_pos.y, coin_size.x, coin_size.y))
+
+	_traits.position = Vector2(BORDER + 8.0, BORDER + 4.0)
+	_traits.size = Vector2(TRAIT_W, 56.0)
+
+	_name.position = Vector2(BORDER + 6.0, strip_y)
+	_name.size = Vector2(cost_x - (BORDER + 6.0), STRIP_H)
+
+	_cost.position = Vector2(cost_x, strip_y)
+	_cost.size = Vector2(28.0, STRIP_H)
+
+
+# ---------------------------------------------------------------------------
+# Du lieu the
+# ---------------------------------------------------------------------------
+func set_unit(stats: UnitStats) -> void:
+	unit_stats = stats
+
+
+func _set_unit_stats(value: UnitStats) -> void:
+	unit_stats = value
+	if not is_inside_tree():
+		return
+	_build()
+	_apply_stats()
+
+
+func _apply_stats() -> void:
+	visible = unit_stats != null
+	if unit_stats == null or _mat == null:
+		return
+
+	# Chan dung: frame dau tien cua sheet (hang 0, cot 0).
+	var sheet: Texture2D = null
+	if unit_stats.skin_path != "":
+		sheet = load(unit_stats.skin_path) as Texture2D
+	if sheet != null:
+		var sheet_px := sheet.get_size()
+		_mat.set_shader_parameter("sheet", sheet)
+		_mat.set_shader_parameter("sprite_on", true)
+		_mat.set_shader_parameter("frame_px",
+			Vector2(UnitSkin.FRAME_W, UnitSkin.FRAME_H))
+		_mat.set_shader_parameter("uv_rect",
+			Vector4(0.0, 0.0, float(UnitSkin.FRAME_W) / sheet_px.x,
+				float(UnitSkin.FRAME_H) / sheet_px.y))
+	else:
+		_mat.set_shader_parameter("sprite_on", false)
+	_mat.set_shader_parameter("sprite_scale", SPRITE_SCALE)
+	_mat.set_shader_parameter("icon_tex", COIN)
+
+	var col := _rarity_color()
+	_mat.set_shader_parameter("border_color", col)
+	_mat.set_shader_parameter("body_color", col.darkened(0.82))
+	_mat.set_shader_parameter("strip_color", col.darkened(0.55))
+	_mat.set_shader_parameter("empty_border", EMPTY_BORDER)
+	_mat.set_shader_parameter("empty_body", EMPTY_BODY)
+
+	_name.text = unit_stats.name
+	_cost.text = str(unit_stats.gold_cost)
+	tooltip_text = "%s — %d vàng" % [unit_stats.name, unit_stats.gold_cost]
+	_apply_traits()
+	_paint()
+
+
+func _apply_traits() -> void:
+	var lines := PackedStringArray()
+	if unit_stats != null:
+		for trait_name: String in unit_stats.traits:
+			if trait_name.strip_edges() == "":
+				continue
+			lines.append(trait_name)
+			if lines.size() >= 2:
+				break
+	if lines.is_empty():
+		_traits.text = TRAIT_PLACEHOLDER
+		_traits.modulate = Color(1.0, 1.0, 1.0, 0.85)
+	else:
+		_traits.text = "\n".join(lines)
+		_traits.modulate = Color.WHITE
+
+
+func _rarity_color() -> Color:
+	if unit_stats == null:
+		return EMPTY_BORDER
+	return UnitStats.RARITY_COLORS.get(unit_stats.rarity, Color.WHITE)
+
+
+## Do dam foil theo do hiem (common = khong foil).
+func _foil_amount() -> float:
+	if unit_stats == null:
+		return 0.0
+	match unit_stats.rarity:
+		UnitStats.Rarity.LEGENDARY:
+			return 0.70
+		UnitStats.Rarity.RARE:
+			return 0.38
+		UnitStats.Rarity.UNCOMMON:
+			return 0.18
+		_:
+			return 0.0
+
+
+## Do lap lanh theo tier: chi legendary nhieu sao, rare it, uncommon/common tat.
+func _foil_sparkle() -> float:
+	if unit_stats == null:
+		return 0.0
+	match unit_stats.rarity:
+		UnitStats.Rarity.LEGENDARY:
+			return 1.0
+		UnitStats.Rarity.RARE:
+			return 0.30
+		_:
+			return 0.0
+
+
+## Ve lai trang thai: binh thuong / hover / khong du vang / het hang.
+func _paint() -> void:
+	if _mat == null:
+		return
+	if sold or unit_stats == null:
+		_mat.set_shader_parameter("empty", 1.0)
+		_mat.set_shader_parameter("hover", 0.0)
+		_mat.set_shader_parameter("dim", 0.0)
+		_mat.set_shader_parameter("foil", 0.0)
+		_mat.set_shader_parameter("foil_sparkle", 0.0)
+		_mat.set_shader_parameter("icon_on", false)
+		_name.visible = false
+		_cost.visible = false
+		_traits.visible = false
+		return
+
+	_mat.set_shader_parameter("empty", 0.0)
+	_mat.set_shader_parameter("icon_on", true)
+	_mat.set_shader_parameter("foil", _foil_amount())
+	_mat.set_shader_parameter("foil_sparkle", _foil_sparkle())
+	_mat.set_shader_parameter("foil_area", FOIL_AREA)
+	_mat.set_shader_parameter("hover", _hover if affordable else 0.0)
+	_mat.set_shader_parameter("dim", 0.0 if affordable else 1.0)
+	_name.visible = true
+	_cost.visible = true
+	_traits.visible = true
+	_name.add_theme_color_override("font_color", NAME_COLOR)
+	_cost.add_theme_color_override("font_color", COST_COLOR if affordable else COST_BAD)
+
+
+# ---------------------------------------------------------------------------
+# Trang thai (shop goi)
+# ---------------------------------------------------------------------------
+func refresh(gold: int) -> void:
+	if unit_stats == null:
+		return
+	affordable = sold or gold >= unit_stats.gold_cost
+	_paint()
+
+
+func set_sold(value: bool) -> void:
+	sold = value
+	_paint()
+
+
+## Test / screenshot: bat hover bang tay.
+func set_hover(value: bool) -> void:
+	_hover_target = 1.0 if value else 0.0
+	_hover = _hover_target
+	if not value:
+		_mouse_target = Vector2(0.5, 0.5)
+		_mouse_uv = _mouse_target
+	if _mat != null:
+		_mat.set_shader_parameter("mouse_uv", _mouse_uv)
+	_paint()
+	set_process(false)
+
+
+func get_cost() -> int:
+	return unit_stats.gold_cost if unit_stats != null else 0
+
+
+func is_available() -> bool:
+	return unit_stats != null and not sold and affordable
+
+
+# ---------------------------------------------------------------------------
+# Chuot
+# ---------------------------------------------------------------------------
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion:
+		if size.x > 0.0 and size.y > 0.0:
+			_mouse_target = Vector2(
+				clampf(event.position.x / size.x, 0.0, 1.0),
+				clampf(event.position.y / size.y, 0.0, 1.0))
+			set_process(true)
+		return
+	if sold:
+		return
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+		pressed.emit(self)
+		accept_event()
+
+
+func _on_mouse_entered() -> void:
+	_hover_target = 1.0
+	set_process(true)
+
+
+func _on_mouse_exited() -> void:
+	_hover_target = 0.0
+	_mouse_target = Vector2(0.5, 0.5)
+	set_process(true)
+
+
+func _process(delta: float) -> void:
+	if _mat == null:
+		set_process(false)
+		return
+	_hover = move_toward(_hover, _hover_target, delta * HOVER_RATE)
+	_mouse_uv = _mouse_uv.lerp(_mouse_target,
+		clampf(delta * MOUSE_RATE, 0.0, 1.0))
+	_mat.set_shader_parameter("hover",
+		_hover if affordable and not sold and unit_stats != null else 0.0)
+	_mat.set_shader_parameter("mouse_uv", _mouse_uv)
+	if is_equal_approx(_hover, _hover_target) \
+			and _mouse_uv.distance_squared_to(_mouse_target) < 0.00001:
+		_mouse_uv = _mouse_target
+		_mat.set_shader_parameter("mouse_uv", _mouse_uv)
+		set_process(false)

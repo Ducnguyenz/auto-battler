@@ -20,6 +20,7 @@
 [ext_resource type="Script" uid="uid://b6tmqh8w3mmm5" path="res://components/sell_place.gd" id="22_sellplace"]
 [ext_resource type="Resource" uid="uid://d3fgvlf8dm6if" path="res://data/player/player_stats.tres" id="23_playerstats"]
 [ext_resource type="FontFile" uid="uid://x0ntkotj58vs" path="res://assets/fonts/m5x7.ttf" id="24_font"]
+[ext_resource type="PackedScene" path="res://scenes/shop/shop.tscn" id="30_shop"]
 
 [sub_resource type="Resource" id="Placement_knight"]
 script = ExtResource("21_placement")
@@ -176,7 +177,7 @@ position = Vector2(540, 360)
 script = ExtResource("1_camera")
 
 [node name="SellPlace" type="Node2D" parent="." unique_id=1483634051 node_paths=PackedStringArray("area", "field", "spawner", "bench_area", "badge", "price_label")]
-position = Vector2(224, 640)
+position = Vector2(416, 672)
 script = ExtResource("22_sellplace")
 area = NodePath("SellPlayArea")
 field = NodePath("../Units/UnitField")
@@ -185,7 +186,7 @@ bench_area = NodePath("../Fields/BenchPlayArea")
 player_stats = ExtResource("23_playerstats")
 badge = NodePath("Badge")
 price_label = NodePath("Badge/Row/Price")
-zone_size = Vector2(576, 64)
+zone_size = Vector2(192, 64)
 
 [node name="SellUnitGrid" type="Node2D" parent="SellPlace" unique_id=1700000014]
 script = ExtResource("9_6w4xk")
@@ -200,9 +201,10 @@ area_border = NodePath("../../Highlights/SellAreaBorder")
 priority = 2
 
 [node name="Badge" type="PanelContainer" parent="SellPlace" unique_id=816929548]
-visible = false
 z_index = 120
 z_as_relative = false
+offset_right = 87.0
+offset_bottom = 30.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("SellBadgePanel")
 
@@ -217,7 +219,7 @@ theme_override_colors/font_color = Color(1, 0.941176, 0.741176, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 4
 theme_override_fonts/font = ExtResource("24_font")
-theme_override_font_sizes/font_size = 16
+theme_override_font_sizes/font_size = 32
 text = "SELL"
 
 [node name="Price" type="Label" parent="SellPlace/Badge/Row" unique_id=1352473741]
@@ -226,7 +228,7 @@ theme_override_colors/font_color = Color(1, 0.839216, 0.321569, 1)
 theme_override_colors/font_outline_color = Color(0.16, 0.08, 0.02, 1)
 theme_override_constants/outline_size = 5
 theme_override_fonts/font = ExtResource("24_font")
-theme_override_font_sizes/font_size = 24
+theme_override_font_sizes/font_size = 32
 text = "0"
 
 [node name="Coin" type="TextureRect" parent="SellPlace/Badge/Row" unique_id=1020127092]
@@ -238,3 +240,10 @@ mouse_filter = 2
 texture = ExtResource("17_rhjlh")
 expand_mode = 1
 stretch_mode = 5
+
+[node name="HUD" type="CanvasLayer" parent="."]
+
+[node name="Shop" parent="HUD" instance=ExtResource("30_shop") node_paths=PackedStringArray("spawner")]
+spawner = NodePath("../../Units/UnitSpawner")
+
+[connection signal="unit_sold" from="SellPlace" to="HUD/Shop" method="return_unit"]

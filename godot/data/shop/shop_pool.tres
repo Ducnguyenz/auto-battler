@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="ShopPool" format=3]
+
+[ext_resource type="Script" path="res://data/units/unit_stats.gd" id="1_3a3h8"]
+[ext_resource type="Resource" path="res://data/units/knight.tres" id="2_oiaxk"]
+[ext_resource type="Resource" path="res://data/units/archers.tres" id="3_6ojrm"]
+[ext_resource type="Script" path="res://data/shop/shop_pool.gd" id="4_3yolo"]
+
+[resource]
+script = ExtResource("4_3yolo")
+available_units = Array[ExtResource("1_3a3h8")]([ExtResource("2_oiaxk"), ExtResource("3_6ojrm")])
