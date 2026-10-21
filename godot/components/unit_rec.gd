@@ -70,8 +70,10 @@ var _sheet_key := ""
 
 
 func _init(p_stats: UnitStats = null) -> void:
-	stats = p_stats
-	if p_stats != null:
+	# Moi record phai co ban sao rieng: tier cua 1 con duoc nang khi gop se khong
+	# lam doi tier cua cac con khac / the shop dang dung chung resource goc.
+	stats = p_stats.duplicate() as UnitStats if p_stats != null else null
+	if stats != null:
 		_grab_sheet_key()
 
 

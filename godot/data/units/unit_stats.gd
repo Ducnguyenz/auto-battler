@@ -20,12 +20,18 @@ const RARITY_COLORS := {
 ## De trong -> the hien placeholder "Human" / "Elf" de giu cho.
 @export var traits: Array[String] = []
 
-@export_range(1, 3) var tier := 1 : set = _set_tier
+@export_range(1, 4) var tier := 1 : set = _set_tier
 
 ## So BAN COPY cua loai nay trong be tuong cua shop (xem data/shop/shop_pool.gd).
 ## Mua 1 con = be mat 1 ban; ban con do di = tra lai 1 ban.
-## De 15 vi du an moi co 2 loai unit (bai giang that chia 5-29 ban theo do hiem).
-@export_range(1, 30) var pool_count := 15
+##
+## Cong thuc de ghep tier: 3^(tier-1) ban cung loai.
+##   tier 2 = 3 ban, tier 3 = 9 ban, tier 4 = 27 ban.
+## Dat 30 de du 1 unit tier 4 + 3 ban le.
+## Muon N unit tier 4 cung loai: pool_count >= 27 * N (2 con = 54, 3 con = 81).
+## Neu sau nay mo tier 5: can 3^4 = 81 ban, nho sua ca range ben duoi.
+## ShopPool.generate() se canh bao neu pool_count < 27.
+@export_range(1, 81) var pool_count := 30
 
 @export_category("Visuals")
 ## Đường dẫn ảnh sprite sheet của unit (vd "res://assets/kight/knight.png").

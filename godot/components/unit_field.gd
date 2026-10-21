@@ -36,10 +36,11 @@ const BAR_SHADER := preload("res://shader/unit_bar.gdshader")
 const SCALE := Vector2(2, 2)
 ## Tam sprite so voi goc unit (Skin.position (0,-24) nam trong Visuals scale 0.5).
 const SPRITE_OFFSET := Vector2(0, -24)
-## Tam quad thanh hp/mana/stamina so voi goc unit (khop HealthBar/ManaBar trong unit.tscn).
-const BAR_OFFSET := Vector2(0, -51)
+## Tam quad thanh hp/mana/stamina so voi goc unit. Giu nguyen canh duoi cua
+## thanh cu (cao 7 px) khi giam con 6 px (vien 1 + long 4 + vien 1).
+const BAR_OFFSET := Vector2(0, -50)
 ## Kich thuoc quad thanh hp/mana/stamina, PIXEL SHEET (phai khop `quad_px` cua unit_bar).
-const BAR_QUAD := Vector2(16, 7)
+const BAR_QUAD := Vector2(16, 6)
 ## z_index cua lop dang keo (noi len tren cung, giong _set_z_lifted cua ban cu).
 const DRAG_Z := 99
 ## Vung nhan chuot = AABB cua CapsuleShape2D cu (radius 5.5, height 18, o (0,-9),
@@ -48,6 +49,15 @@ const PICK_SIZE := Vector2(22, 36)
 const PICK_OFFSET := Vector2(0, -18)
 ## Cuong do vien khi hover (giong OutlineHighlighter.highlight_boost).
 const HOVER_BOOST := 1.8
+
+## Mau vien thanh mau theo cap gop: dong -> bac -> vang -> kim cuong.
+## Khong dung icon tier nua; nguoi choi doc cap qua mau vien thanh HP.
+const TIER_BORDER_COLORS := [
+	Color("b87333"), # tier 1 - dong
+	Color("c9c9d2"), # tier 2 - bac
+	Color("ffd24a"), # tier 3 - vang
+	Color("7fe9ff"), # tier 4 - kim cuong
+]
 
 @export_group("Lien ket")
 ## Cac vung luoi can ve (arena, bench...). Nguon du lieu la grid.units cua tung vung.
@@ -68,7 +78,8 @@ const HOVER_BOOST := 1.8
 @export_range(0, 12) var outline_pad := 6
 
 @export_group("Thanh hp/mana")
-## Mau nen + vien cua thanh hp/mana/stamina (lay tu StyleBoxFlat cua ProgressBar cu).
+## Mau nen cua thanh hp/mana/stamina (lay tu StyleBoxFlat cua ProgressBar cu).
+## Vien ngoai doi theo cap gop, xem TIER_BORDER_COLORS.
 @export var bar_bg_color := Color(0.231373, 0.113725, 0.0980392) : set = _set_bar_colors
 ## Mau phan da day cua thanh hp.
 @export var hp_fill_color := Color(0.0, 0.733333, 0.313726) : set = _set_bar_colors
@@ -237,6 +248,10 @@ func _apply_bar_colors(mat: ShaderMaterial) -> void:
 	mat.set_shader_parameter("hp_fill", hp_fill_color)
 	mat.set_shader_parameter("mp_fill", mp_fill_color)
 	mat.set_shader_parameter("stamina_fill", stamina_fill_color)
+	mat.set_shader_parameter("tier1_border", TIER_BORDER_COLORS[0])
+	mat.set_shader_parameter("tier2_border", TIER_BORDER_COLORS[1])
+	mat.set_shader_parameter("tier3_border", TIER_BORDER_COLORS[2])
+	mat.set_shader_parameter("tier4_border", TIER_BORDER_COLORS[3])
 
 
 func _set_bar_colors(_value: Color) -> void:
@@ -440,8 +455,13 @@ func _write_unit(i: int, r: UnitRec, band: int, col: int) -> void:
 
 func _write_bars(mm: MultiMesh, i: int, r: UnitRec) -> void:
 	mm.set_instance_transform_2d(i, Transform2D(0.0, SCALE, 0.0, r.pos + BAR_OFFSET))
+	# Kenh alpha (w) = tier da chuan hoa 0..1 (tier 1..4) de shader doi mau vien.
+	# Custom data chi co 8 bit nen dung 0, 1/3, 2/3, 1 thay vi 1..4 (tran 1.0).
+	var tier := 0.0
+	if r.stats != null:
+		tier = float(clampi(r.stats.tier, 1, 4) - 1) / 3.0
 	mm.set_instance_custom_data(i, Color(r.hp_ratio(), r.mp_ratio(),
-		r.stamina_ratio(), 0.0))
+		r.stamina_ratio(), tier))
 
 
 ## Ve lai 1 instance (dung khi frame animation doi hoac khi bat/tat vien hover).

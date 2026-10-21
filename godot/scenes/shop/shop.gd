@@ -12,6 +12,10 @@ extends Control
 ## 5 the la 5 CardView DUNG LAI (set_unit), khong instantiate/queue_free moi lan
 ## roll -> roll khong sinh rac, khong giat.
 ##
+## LUU Y tier 4: 5 the chi la so o hien thi, KHONG phai gioi han so ban.
+## Muon ghep 1 unit tier 4 can 27 ban cung loai trong be tuong; chinh
+## `UnitStats.pool_count` (mac dinh 30) chu khong phai tang so CardView.
+##
 ## Be tuong la ShopPool (data/shop/shop_pool.gd): mua -> mat 1 ban, ban unit
 ## -> tra lai 1 ban (SellPlace.unit_sold -> return_unit), het do hiem -> lay dai.
 ##

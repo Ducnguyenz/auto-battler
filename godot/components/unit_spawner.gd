@@ -88,12 +88,16 @@ var force_preview := false : set = _set_force_preview
 ## (Luoi that khong chay trong editor vi UnitGrid/PlayArea khong phai @tool.)
 var _sim_occ := {}
 
+## Bo gop 3 unit (ep11). Tao luc chay, khong can sua arena.tscn.
+var _combiner: UnitCombiner
+
 
 func _ready() -> void:
 	if Engine.is_editor_hint():
 		return  # trong editor: chi ve xem truoc, KHONG sinh unit
 	if unit_parent == null:
 		unit_parent = get_parent()
+	_setup_combiner()
 	for pl: UnitPlacement in initial_placements:
 		spawn_placement(pl)
 	for stats: UnitStats in initial_units:
@@ -248,6 +252,37 @@ func _place(stats: UnitStats, area: PlayArea, tile: Vector2i, anim: String, flip
 
 	unit_spawned.emit(rec)
 	return rec
+
+
+# ---------------------------------------------------------------------------
+# Gop unit (ep11)
+# ---------------------------------------------------------------------------
+## Tao UnitCombiner 1 lan luc chay. Khong dat node trong arena.tscn (scene duoc
+## giu nguyen); combiner nghe `unit_spawned` va tu gom cac record hien co.
+func _setup_combiner() -> void:
+	if _combiner != null:
+		return
+	var field: UnitField = null
+	var parent := get_parent()
+	if parent != null:
+		field = parent.find_child("UnitField", true, false) as UnitField
+	_combiner = UnitCombiner.new()
+	_combiner.name = "UnitCombiner"
+	add_child(_combiner)
+	_combiner.setup(self, field)
+
+
+## Toan bo record dang nam trong cac vung (bench + arena), khong gom con dang keo.
+## Dung cho UnitCombiner; tra ve ban sao mang de ben goi sua cung khong anh huong luoi.
+func get_all_records() -> Array[UnitRec]:
+	var out: Array[UnitRec] = []
+	for area: PlayArea in _all_areas():
+		if area == null or area.grid == null:
+			continue
+		for rec: UnitRec in area.grid.get_all_units():
+			if rec != null:
+				out.append(rec)
+	return out
 
 
 # ---------------------------------------------------------------------------

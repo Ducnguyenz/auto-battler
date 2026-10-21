@@ -9,10 +9,13 @@ extends Resource
 ##
 ## Khac bai giang:
 ##   - Rong do hiem -> tu lay dai 1 con bat ky (bai giang tra null -> the trong).
-##   - `add_unit()` tra lai dung so ban theo `tier` (unit gop 3 = 3 ban), dong thoi
+##   - `add_unit()` tra lai dung so ban theo `tier` (3^(tier-1): tier 2 = 3 ban,
+##     tier 4 = 27 ban), dong thoi
 ##     duplicate + ha tier ve 1 giong bai giang ep9: con tra ve shop khong mang
 ##     tier cu (vd ban con tier 2 thi shop phai nhan lai 3 ban tier 1).
 ##   - Co `count_of()` / `size()` de test va de HUD hien thi sau nay.
+##   - `pool_count` mac dinh 30/loai: du 27 ban de ghep 1 unit tier 4,
+##     con 3 ban le. Xem cong thuc 3^(tier-1) trong data/units/unit_stats.gd.
 ##
 ## Dung:
 ##   shop_pool.generate()                       # dau van / khi mo shop
@@ -22,16 +25,25 @@ extends Resource
 ## Cac loai unit duoc phep ra trong shop. Dien trong Inspector (file .tres).
 @export var available_units: Array[UnitStats] = []
 
+## So ban cua MOT loai can de ghep tier 4: 3^(4-1) = 27.
+## Giu hang so nay o day de sau nay doi MAX_TIER / pool_count thi biet moc can chinh.
+const COPIES_FOR_TIER4 := 27
+
 ## Be thuc te luc chay (khong luu vao file): moi phan tu = 1 ban copy.
 var _units: Array[UnitStats] = []
 
 
 ## Dung lai be tu `available_units`. Goi 1 lan khi shop khoi dong.
+## LUU Y: pool_count < 27 thi mot loai khong the ghep ra tier 4.
 func generate() -> void:
 	_units.clear()
 	for stats: UnitStats in available_units:
 		if stats == null:
 			continue
+		if stats.pool_count < COPIES_FOR_TIER4:
+			push_warning(
+				"ShopPool: %s chi co %d ban, can >= %d de ghep tier 4."
+				% [stats.name, stats.pool_count, COPIES_FOR_TIER4])
 		for _i in maxi(stats.pool_count, 1):
 			_units.append(stats)
 

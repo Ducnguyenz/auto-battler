@@ -5,7 +5,6 @@
 [resource]
 script = ExtResource("1_tw204")
 name = "Archers"
-rarity = 3
-gold_cost = 6
+gold_cost = 10
 skin_path = "uid://cc1w5mcuwpv01"
 metadata/_custom_type_script = "uid://fafauto4nd4o"

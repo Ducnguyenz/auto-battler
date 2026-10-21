@@ -152,7 +152,6 @@ func _set_level(value: int) -> void:
 	level = clampi(value, 1, MAX_LEVEL)
 	_emit()
 
-
 func _emit() -> void:
 	if _quiet:
 		return

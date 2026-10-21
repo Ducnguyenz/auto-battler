@@ -8,9 +8,10 @@ extends Node2D
 ##   Ghost  : ColorRect 32x48 + shader/sell_dissolve.gdshader (tan tu chan len,
 ##            vien tan to vang) — KHONG dung lai MultiMesh/atlas.
 ##   Coin xN: Sprite2D dung anh coin.png, bay len theo van parabol, be ngang theo
-##            cos() cho giong dong xu dang xoay. N = SO VANG vua ban (1 vang = 1
-##            dong): ban con re chi 1 dong bay len, ban con 10+ vang moi "tung toe"
-##            (toi da MAX_COINS dong) — xem begin().
+##            cos() cho giong dong xu dang xoay. Khi gia <= 100: N = SO VANG vua
+##            ban (1 vang = 1 dong), khong gioi han — ban 27 vang thi 27 dong.
+##   Kim cuong: khi gia ban > 100 vang, cu 20 vang doi thanh 1 vien kim cuong
+##            (anh 64bb__azure_water_glyph.png); phan le < 20 van ban coin.png.
 ##   Gain   : Label "+N" (font assets/fonts/m5x7.ttf) troi len + mo dan.
 ## Ca node tu xoa minh sau LIFETIME giay -> khong de rac trong scene.
 ##
@@ -24,19 +25,22 @@ extends Node2D
 
 const DISSOLVE_SHADER := preload("res://shader/sell_dissolve.gdshader")
 const COIN_TEXTURE := preload("res://assets/rpg_8x8/rpg_8x8/individual_8x8/coin.png")
+## Anh vien kim cuong, dung khi gia ban > DIAMOND_GOLD_MIN.
+const DIAMOND_TEXTURE := preload("res://assets/rpg_8x8/rpg_8x8/individual_8x8/64bb__azure_water_glyph.png")
 const FONT := preload("res://assets/fonts/m5x7.ttf")
 
 ## Do dai ca hieu ung (giay) — het thi node tu xoa.
 const LIFETIME := 0.95
 ## Thoi gian con vat tan dan (giay).
 const DISSOLVE_TIME := 0.5
-## So dong vang NHIEU NHAT. So dong bay ra = SO VANG vua ban (1 vang -> 1 dong),
-## nen ban con re chi "bung" 1-2 dong, con ban con 10+ vang moi tung toe nhu phao
-## hoa — xem `_coin_count` trong begin().
-const MAX_COINS := 12
 ## Tu muc vang nay tro len thi hieu ung moi "tung toe" het co (do rong + toc do +
-## do tre). Duoi muc nay moi thu nho lai theo ti le so vang.
+## do tre). Duoi muc nay moi thu nho lai theo ti le so vang. Muc nay chi chinh
+## do manh hieu ung, khong gioi han so coin/kim cuong (xem begin()).
 const FULL_BURST_GOLD := 10
+## Gia ban > muc nay moi doi sang kim cuong (100 vang van ban coin nhu thuong).
+const DIAMOND_GOLD_MIN := 100
+## Cu 20 vang ban duoc doi thanh 1 vien kim cuong; phan le van la coin.
+const GOLD_PER_DIAMOND := 20
 ## Trong luc (pixel/giay^2) — dong vang bay len roi roi xuong.
 const GRAVITY := 820.0
 ## Toc do bay len (pixel/giay): [nho nhat, lon nhat] khi hieu ung "het co".
@@ -54,8 +58,9 @@ const COIN_DELAY_MAX := Vector2(0.06, 0.32)
 ## Do dai doi 1 dong (giay) tu luc no hien ra, tu luc ban 1 vang den luc het co.
 const COIN_LIFE := Vector2(0.55, 0.75)
 const COIN_LIFE_FULL := Vector2(0.4, 0.62)
-## Kich thuoc dong vang: texture 8x8 * 2 = 16 pixel man hinh.
+## Kich thuoc dong vang / kim cuong: texture 8x8 * 2 = 16 pixel man hinh.
 const COIN_SCALE := 2.0
+const DIAMOND_SCALE := 2.0
 ## Co chu "+N".
 const GAIN_FONT_SIZE := 24
 ## Do cao chu "+N" bay len (pixel).
@@ -68,8 +73,10 @@ const GOLD_DARK := Color(0.16, 0.08, 0.02)
 var _t := 0.0
 var _started := false
 var _rng := RandomNumberGenerator.new()
-## So dong vang cua lan ban nay (= so vang, toi da MAX_COINS).
+## So dong vang le cua lan ban nay (khong gioi han khi gia <= DIAMOND_GOLD_MIN).
 var _coin_count := 1
+## So vien kim cuong: chi > 0 khi gia ban > DIAMOND_GOLD_MIN.
+var _diamond_count := 0
 ## Do "manh" cua hieu ung 0..1 (0 = ban 1 vang, 1 = ban >= FULL_BURST_GOLD vang).
 var _power := 0.0
 
@@ -77,6 +84,7 @@ var _ghost: ColorRect
 var _ghost_mat: ShaderMaterial
 var _ghost_home := Vector2.ZERO
 ## Moi phan tu: { node:Sprite2D, vel:Vector2, spin:float, phase:float, delay:float, life:float }
+## Gom ca coin lan kim cuong (ten "_coins" giu lai de tuong thich test cu).
 var _coins: Array[Dictionary] = []
 var _gain: Label
 var _gain_home := Vector2.ZERO
@@ -93,11 +101,15 @@ func begin(at: Vector2, snap: Dictionary, gold: int) -> void:
 		return
 	_started = true
 	_rng.randomize()
-	# So dong = SO VANG vua ban (1 vang = 1 dong), toi da MAX_COINS. Do "tung toe"
-	# (do rong, toc do, do tre) ti le theo so vang: ban con re thi 1 dong bay len
-	# nhe nhang, ban con 10+ vang moi toe ra nhu phao hoa.
-	_coin_count = clampi(gold, 1, MAX_COINS)
-	_power = clampf(float(gold) / float(FULL_BURST_GOLD), 0.0, 1.0)
+	# Gia <= 100: 1 vang = 1 dong, khong gioi han. Gia > 100: cu 20 vang doi
+	# thanh 1 vien kim cuong, con le < 20 van ban coin nhu thuong.
+	var total_gold := maxi(gold, 1)
+	_coin_count = total_gold
+	_diamond_count = 0
+	if total_gold > DIAMOND_GOLD_MIN:
+		_diamond_count = floori(float(total_gold) / float(GOLD_PER_DIAMOND))
+		_coin_count = total_gold % GOLD_PER_DIAMOND
+	_power = clampf(float(total_gold) / float(FULL_BURST_GOLD), 0.0, 1.0)
 	_build_ghost(at, snap)
 	_build_coins(at)
 	_build_gain(at, gold)
@@ -161,7 +173,7 @@ func _tick_ghost() -> void:
 
 
 # ---------------------------------------------------------------------------
-# Dong vang
+# Dong vang / kim cuong
 # ---------------------------------------------------------------------------
 func _build_coins(at: Vector2) -> void:
 	# Noi suy tu "ban 1 vang" den "ban >= FULL_BURST_GOLD vang" theo `_power`.
@@ -175,13 +187,16 @@ func _build_coins(at: Vector2) -> void:
 	var life := Vector2(
 		lerpf(COIN_LIFE.x, COIN_LIFE_FULL.x, _power),
 		lerpf(COIN_LIFE.y, COIN_LIFE_FULL.y, _power))
-	for i: int in _coin_count:
+	var total := _diamond_count + _coin_count
+	for i: int in total:
+		var is_diamond := i < _diamond_count
+		var index := i if is_diamond else i - _diamond_count
 		var node := Sprite2D.new()
-		node.name = "Coin%d" % i
-		node.texture = COIN_TEXTURE
+		node.name = ("Diamond%d" if is_diamond else "Coin%d") % index
+		node.texture = DIAMOND_TEXTURE if is_diamond else COIN_TEXTURE
 		node.centered = true
 		node.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		node.scale = Vector2.ONE * COIN_SCALE
+		node.scale = Vector2.ONE * (DIAMOND_SCALE if is_diamond else COIN_SCALE)
 		node.z_index = 1
 		# Bay ra tu THAN con (22x36 quanh goc chan) chu khong tu 1 diem.
 		node.position = at + Vector2(

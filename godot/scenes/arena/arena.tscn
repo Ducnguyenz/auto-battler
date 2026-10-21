@@ -20,7 +20,7 @@
 [ext_resource type="Script" uid="uid://b6tmqh8w3mmm5" path="res://components/sell_place.gd" id="22_sellplace"]
 [ext_resource type="Resource" uid="uid://d3fgvlf8dm6if" path="res://data/player/player_stats.tres" id="23_playerstats"]
 [ext_resource type="FontFile" uid="uid://x0ntkotj58vs" path="res://assets/fonts/m5x7.ttf" id="24_font"]
-[ext_resource type="PackedScene" path="res://scenes/shop/shop.tscn" id="30_shop"]
+[ext_resource type="PackedScene" uid="uid://dh7d1585bu01c" path="res://scenes/shop/shop.tscn" id="30_shop"]
 
 [sub_resource type="Resource" id="Placement_knight"]
 script = ExtResource("21_placement")
@@ -74,7 +74,6 @@ scale = Vector2(2.120001, 1.2800003)
 mouse_filter = 2
 color = Color(1, 1, 1, 0)
 script = ExtResource("3_weather")
-weather = "morning"
 
 [node name="WeatherBake" type="Node" parent="Weather" unique_id=82539645 node_paths=PackedStringArray("overlay")]
 script = ExtResource("2_bake")
@@ -201,10 +200,13 @@ area_border = NodePath("../../Highlights/SellAreaBorder")
 priority = 2
 
 [node name="Badge" type="PanelContainer" parent="SellPlace" unique_id=816929548]
+visible = false
 z_index = 120
 z_as_relative = false
-offset_right = 87.0
-offset_bottom = 30.0
+offset_left = 39.0
+offset_top = 16.0
+offset_right = 153.0
+offset_bottom = 48.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("SellBadgePanel")
 
@@ -241,9 +243,9 @@ texture = ExtResource("17_rhjlh")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="HUD" type="CanvasLayer" parent="."]
+[node name="HUD" type="CanvasLayer" parent="." unique_id=1803503378]
 
-[node name="Shop" parent="HUD" instance=ExtResource("30_shop") node_paths=PackedStringArray("spawner")]
+[node name="Shop" parent="HUD" unique_id=1572296627 node_paths=PackedStringArray("spawner") instance=ExtResource("30_shop")]
 spawner = NodePath("../../Units/UnitSpawner")
 
 [connection signal="unit_sold" from="SellPlace" to="HUD/Shop" method="return_unit"]

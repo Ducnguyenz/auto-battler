@@ -26,3 +26,7 @@ godot/temp/
 Thumbs.db
 .DS_Store
 godot/scenes/arena/baked/arena_baked.stamp
+
+# Local OpenCode/Xvfb setup (may chua duong dan may)
+opencode.json
+start_xvfb.sh
