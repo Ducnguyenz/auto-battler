@@ -53,7 +53,7 @@ const HOVER_BOOST := 1.8
 ## Mau vien thanh mau theo cap gop: dong -> bac -> vang -> kim cuong.
 ## Khong dung icon tier nua; nguoi choi doc cap qua mau vien thanh HP.
 const TIER_BORDER_COLORS := [
-	Color("b87333"), # tier 1 - dong
+	Color("84451c"), # tier 1 - dong sam
 	Color("c9c9d2"), # tier 2 - bac
 	Color("ffd24a"), # tier 3 - vang
 	Color("7fe9ff"), # tier 4 - kim cuong
@@ -78,9 +78,9 @@ const TIER_BORDER_COLORS := [
 @export_range(0, 12) var outline_pad := 6
 
 @export_group("Thanh hp/mana")
-## Mau nen cua thanh hp/mana/stamina (lay tu StyleBoxFlat cua ProgressBar cu).
+## Mau nen cua thanh hp/mana/stamina (#2a120e — nau dam hon ban cu).
 ## Vien ngoai doi theo cap gop, xem TIER_BORDER_COLORS.
-@export var bar_bg_color := Color(0.231373, 0.113725, 0.0980392) : set = _set_bar_colors
+@export var bar_bg_color := Color("2a120e") : set = _set_bar_colors
 ## Mau phan da day cua thanh hp.
 @export var hp_fill_color := Color(0.0, 0.733333, 0.313726) : set = _set_bar_colors
 ## Mau phan da day cua thanh mana.

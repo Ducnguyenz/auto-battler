@@ -20,11 +20,13 @@ shader_type canvas_item;
 //   Kim cuong : cau vong chay doc vien + tia sang trang rong + sao nhap nhay
 // Moi unit lech pha rieng (theo INSTANCE_ID) nen cac thanh khong sang cung luc.
 
-uniform vec4 bar_bg : source_color = vec4(0.231373, 0.113725, 0.0980392, 1.0);
+// Nen nau dam (#2a120e) de phan trong/empty cua thanh khong bi nhat.
+uniform vec4 bar_bg : source_color = vec4(0.164706, 0.070588, 0.054902, 1.0);
 uniform vec4 hp_fill : source_color = vec4(0.0, 0.733333, 0.313726, 1.0);
 uniform vec4 mp_fill : source_color = vec4(0.0, 0.654902, 0.937255, 1.0);
 uniform vec4 stamina_fill : source_color = vec4(1.0, 0.839216, 0.258824, 1.0);
-uniform vec4 tier1_border : source_color = vec4(0.72, 0.45, 0.20, 1.0);
+// Dong sam (#84451c), dam hon mau dong cu (#b87333).
+uniform vec4 tier1_border : source_color = vec4(0.517647, 0.270588, 0.109804, 1.0);
 uniform vec4 tier2_border : source_color = vec4(0.79, 0.79, 0.82, 1.0);
 uniform vec4 tier3_border : source_color = vec4(1.0, 0.82, 0.29, 1.0);
 uniform vec4 tier4_border : source_color = vec4(0.50, 0.91, 1.0, 1.0);
