@@ -608,6 +608,20 @@ func _end_drag(canceled: bool) -> void:
 		mover.drop_record(r, _drag_start)
 
 
+## Ket thuc hien thi keo khi record da bi thu hoi tu ben ngoai (vi du bam S de
+## ban nhanh trong luc keo). KHONG dua record ve cho cu (no da sell/despawn):
+## chi don lop drag + proxy va tat highlight de tha chuot sau do khong xu ly lai.
+func abort_drag() -> void:
+	_drag = null
+	if _proxy != null and _proxy.is_inside_tree():
+		_proxy.remove_from_group("dragging")
+	if _tilt != null:
+		_tilt.enabled = false
+	_rebuild_drag_layer()
+	if mover != null:
+		mover.end_drag_after_sell()
+
+
 ## Debug (test/doc nhanh trang thai).
 func debug_text() -> String:
 	return "UnitField: %d unit, %d band, hover=%s, drag=%s, atlas=%d band" % [

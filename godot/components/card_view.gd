@@ -19,6 +19,7 @@ extends Control
 signal pressed(card: CardView)
 
 const SHADER := preload("res://shader/card_frame.gdshader")
+const TEXT_FOIL := preload("res://shader/card_text_foil.gdshader")
 const FONT := preload("res://assets/fonts/m5x7.ttf")
 const COIN := preload("res://assets/rpg_8x8/rpg_8x8/individual_8x8/coin.png")
 
@@ -72,6 +73,7 @@ var sold := false
 var affordable := true
 
 var _mat: ShaderMaterial
+var _name_mat: ShaderMaterial
 var _rect: ColorRect
 var _name: Label
 var _cost: Label
@@ -86,8 +88,8 @@ func _ready() -> void:
 	_build()
 	_layout()
 	_apply_stats()
-	_mat.set_shader_parameter("phase", float(maxi(get_index(), 0)) * PHASE_STEP)
-	_mat.set_shader_parameter("mouse_uv", _mouse_uv)
+	_foil_param("phase", float(maxi(get_index(), 0)) * PHASE_STEP)
+	_foil_param("mouse_uv", _mouse_uv)
 	set_process(false)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -121,6 +123,9 @@ func _build() -> void:
 	_traits.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 
 	_name = _label("Name", NAME_SIZE, NAME_COLOR)
+	_name_mat = ShaderMaterial.new()
+	_name_mat.shader = TEXT_FOIL
+	_name.material = _name_mat
 	_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 
 	_cost = _label("Cost", COST_SIZE, COST_COLOR)
@@ -140,6 +145,13 @@ func _label(node_name: String, font_size: int, color: Color, outline: int = 4) -
 	label.clip_text = true
 	add_child(label)
 	return label
+
+
+## Dat 1 tham so foil cho CA the va chu (chu va the nghieng dong bo).
+func _foil_param(key: StringName, value: Variant) -> void:
+	_mat.set_shader_parameter(key, value)
+	if _name_mat != null:
+		_name_mat.set_shader_parameter(key, value)
 
 
 # ---------------------------------------------------------------------------
@@ -308,9 +320,9 @@ func _paint() -> void:
 		return
 	if sold or unit_stats == null:
 		_mat.set_shader_parameter("empty", 1.0)
-		_mat.set_shader_parameter("hover", 0.0)
-		_mat.set_shader_parameter("dim", 0.0)
-		_mat.set_shader_parameter("foil", 0.0)
+		_foil_param("hover", 0.0)
+		_foil_param("dim", 0.0)
+		_foil_param("foil", 0.0)
 		_mat.set_shader_parameter("foil_sparkle", 0.0)
 		_mat.set_shader_parameter("icon_on", false)
 		_name.visible = false
@@ -320,11 +332,13 @@ func _paint() -> void:
 
 	_mat.set_shader_parameter("empty", 0.0)
 	_mat.set_shader_parameter("icon_on", true)
-	_mat.set_shader_parameter("foil", _foil_amount())
+	_foil_param("foil", _foil_amount())
 	_mat.set_shader_parameter("foil_sparkle", _foil_sparkle())
 	_mat.set_shader_parameter("foil_area", FOIL_AREA)
-	_mat.set_shader_parameter("hover", _hover if affordable else 0.0)
-	_mat.set_shader_parameter("dim", 0.0 if affordable else 1.0)
+	_foil_param("foil_style",
+		2 if unit_stats.rarity == UnitStats.Rarity.LEGENDARY else 0)
+	_foil_param("hover", _hover if affordable else 0.0)
+	_foil_param("dim", 0.0 if affordable else 1.0)
 	_name.visible = true
 	_cost.visible = true
 	_traits.visible = true
@@ -355,7 +369,7 @@ func set_hover(value: bool) -> void:
 		_mouse_target = Vector2(0.5, 0.5)
 		_mouse_uv = _mouse_target
 	if _mat != null:
-		_mat.set_shader_parameter("mouse_uv", _mouse_uv)
+		_foil_param("mouse_uv", _mouse_uv)
 	_paint()
 	set_process(false)
 
@@ -404,11 +418,11 @@ func _process(delta: float) -> void:
 	_hover = move_toward(_hover, _hover_target, delta * HOVER_RATE)
 	_mouse_uv = _mouse_uv.lerp(_mouse_target,
 		clampf(delta * MOUSE_RATE, 0.0, 1.0))
-	_mat.set_shader_parameter("hover",
+	_foil_param("hover",
 		_hover if affordable and not sold and unit_stats != null else 0.0)
-	_mat.set_shader_parameter("mouse_uv", _mouse_uv)
+	_foil_param("mouse_uv", _mouse_uv)
 	if is_equal_approx(_hover, _hover_target) \
 			and _mouse_uv.distance_squared_to(_mouse_target) < 0.00001:
 		_mouse_uv = _mouse_target
-		_mat.set_shader_parameter("mouse_uv", _mouse_uv)
+		_foil_param("mouse_uv", _mouse_uv)
 		set_process(false)

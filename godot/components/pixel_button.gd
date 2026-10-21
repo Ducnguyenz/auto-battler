@@ -10,15 +10,20 @@ extends Control
 ## So node: Control + ColorRect + TextureRect (icon) + 2 Label = 5 (khong co StyleBox).
 ##
 ## 2 kieu bo cuc:
-##   - ngang (mac dinh): [icon] chu [gia]     -> nut dai; `mirror` dao thanh [gia] chu [icon]
-##   - doc (`vertical = true`): icon tren, chu duoi, gia (subtext) duoi nua
+##   - ngang (mac dinh): [icon] chu [gia][xu]   -> nut dai
+##   - doc (`vertical = true`): icon tren, chu duoi, dong gia [gia][xu] duoi nua
 ##     -> o vuong nhu nut +XP cua bai giang.
+##
+## GIA TIEN: dat `subtext` = so tien + `sub_icon` = icon dong vang -> luon hien
+## "so roi den icon" (vd "2 [coin]"). Khong con `mirror`: nut KHONG bao gio bi dao
+## noi dung, shop ben trai chi doi VI TRI nut.
 ##
 ## Dung:
 ##   var btn := PixelButton.new()
 ##   btn.size = Vector2(88, 56)
 ##   btn.text = "REROLL"
 ##   btn.subtext = "2"
+##   btn.sub_icon = preload("res://.../coin.png")
 ##   btn.vertical = true
 ##   btn.icon = preload("res://.../dice_d6.png")
 ##   btn.pressed.connect(_on_reroll)
@@ -44,14 +49,12 @@ const HOVER := Color(0.98, 0.98, 0.51)
 @export var text_color := Color(0.94, 0.96, 1.0)
 ## Xep doc: icon tren, `text` duoi, `subtext` (gia) duoi cung.
 @export var vertical := false
-## Lat guong hang ngang: gia ben trai, chu ben phai (shop ben trai).
-@export var mirror := false:
-	set(value):
-		mirror = value
-		if is_inside_tree():
-			_layout()
-## Dong phu (gia tien) — chi hien khi `vertical`.
+## Dong phu (gia tien) — hien o ca 2 kieu bo cuc, luon sau chu.
 @export var subtext := "" : set = _set_subtext
+## Icon dat NGAY SAU so tien (vd dong vang). null = khong icon.
+@export var sub_icon: Texture2D : set = _set_sub_icon
+## Phong icon gia (0 = tu tinh theo sub_font_size: 16 -> x1, 24/32 -> x2).
+@export var sub_icon_scale := 0.0
 @export var sub_font_size := 14
 @export var sub_color := Color(0.95, 0.73, 0.29)
 ## Mau vien (ep8: xam nhat, hover vang).
@@ -68,6 +71,7 @@ var _mat: ShaderMaterial
 var _icon: TextureRect
 var _label: Label
 var _sub: Label
+var _sub_icon: TextureRect
 var _hover := 0.0
 var _hover_target := 0.0
 var _press := 0.0
@@ -148,6 +152,16 @@ func _build() -> void:
 	_sub.add_theme_constant_override("shadow_outline_size", 0)
 	add_child(_sub)
 
+	_sub_icon = TextureRect.new()
+	_sub_icon.name = "SubIcon"
+	_sub_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_sub_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_sub_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_sub_icon.stretch_mode = TextureRect.STRETCH_SCALE
+	_sub_icon.texture = sub_icon
+	_sub_icon.visible = false
+	add_child(_sub_icon)
+
 
 # ---------------------------------------------------------------------------
 # Bo cuc
@@ -167,104 +181,151 @@ func _layout() -> void:
 		_layout_horizontal()
 
 
-## O vuong: icon tren, chu duoi, gia duoi cung — canh giua ca nhom.
+## Kich thuoc icon gia (0 neu khong co gia / khong co icon).
+func _sub_icon_size(sub_fs: int) -> Vector2:
+	if sub_icon == null or subtext == "":
+		return Vector2.ZERO
+	var k := sub_icon_scale
+	if k <= 0.0:
+		k = maxf(1.0, roundf(sub_fs / 14.0))
+	return sub_icon.get_size() * k
+
+
+func _text_w(label: Label, txt: String, fsize: int) -> float:
+	if txt == "" or label == null:
+		return 0.0
+	var font: Font = label.get_theme_font("font")
+	return font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize).x
+
+
+func _apply_font_sizes(main_fs: int, sub_fs: int) -> void:
+	_label.add_theme_font_size_override("font_size", main_fs)
+	_sub.add_theme_font_size_override("font_size", sub_fs)
+
+
+## O vuong: icon tren, chu giua, dong gia [so][xu] duoi cung — canh giua ca nhom.
+## Qua cao / qua rong thi tu giam co chu (moi lan 8 px, khong xuong duoi 16).
 func _layout_vertical() -> void:
 	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	var icon_size := Vector2.ZERO
 	if icon != null:
 		icon_size = icon.get_size() * icon_scale
 	var gap := 3.0
-	# Do cao that cua font (khong phai font_size) -> chu 32 van vua o vuong 48.
+
+	var fs := font_size
+	var ss := sub_font_size
 	var main_h := 0.0
-	if text != "" and _label != null:
-		main_h = _label.get_theme_font("font").get_height(font_size) + 2.0
 	var sub_h := 0.0
-	if subtext != "" and _sub != null:
-		sub_h = _sub.get_theme_font("font").get_height(sub_font_size) + 2.0
-	var total := icon_size.y + main_h + sub_h
-	if icon_size.y > 0.0 and main_h + sub_h > 0.0:
-		total += gap
-	if sub_h > 0.0 and main_h > 0.0:
-		total += gap
+	var sub_w := 0.0
+	var coin := Vector2.ZERO
+	var total := 0.0
+	for _i in 3:
+		main_h = 0.0
+		if text != "":
+			main_h = _label.get_theme_font("font").get_height(fs) + 2.0
+		coin = _sub_icon_size(ss)
+		sub_h = 0.0
+		sub_w = 0.0
+		if subtext != "":
+			sub_h = maxf(_sub.get_theme_font("font").get_height(ss) + 2.0, coin.y)
+			sub_w = _text_w(_sub, subtext, ss)
+		total = icon_size.y + main_h + sub_h
+		if icon_size.y > 0.0 and main_h + sub_h > 0.0:
+			total += gap
+		if sub_h > 0.0 and main_h > 0.0:
+			total += gap
+		var row_w := sub_w + (4.0 + coin.x if coin.x > 0.0 else 0.0)
+		var fits := total <= size.y - 4.0 and row_w <= size.x - 4.0 \
+			and _text_w(_label, text, fs) <= size.x - 4.0
+		if fits or (fs <= 16 and ss <= 16):
+			break
+		fs = maxi(16, fs - 8)
+		ss = maxi(16, ss - 8)
+	_apply_font_sizes(fs, ss)
 
 	var y := roundf((size.y - total) * 0.5)
-	if _icon != null:
-		_icon.visible = icon != null
-		if icon != null:
-			_icon.position = Vector2(roundf((size.x - icon_size.x) * 0.5), y)
-			_icon.size = icon_size
-			y += icon_size.y + gap
+	_icon.visible = icon != null
+	if icon != null:
+		_icon.position = Vector2(roundf((size.x - icon_size.x) * 0.5), y)
+		_icon.size = icon_size
+		y += icon_size.y + gap
 
-	var label_x := 2.0
-	var label_w := size.x - 4.0
 	_label.visible = text != ""
-	_label.position = Vector2(label_x, y)
-	_label.size = Vector2(label_w, main_h)
-	if _sub != null:
-		_sub.visible = subtext != ""
-		if subtext != "":
-			_sub.position = Vector2(label_x, y + main_h + gap)
-			_sub.size = Vector2(label_w, sub_h)
+	_label.position = Vector2(2.0, y)
+	_label.size = Vector2(size.x - 4.0, main_h)
+
+	var row_y := y + main_h + (gap if main_h > 0.0 else 0.0)
+	_sub.visible = subtext != ""
+	_sub_icon.visible = coin.x > 0.0
+	if subtext != "":
+		var gap_coin := 4.0 if coin.x > 0.0 else 0.0
+		var x0 := roundf((size.x - (sub_w + gap_coin + coin.x)) * 0.5)
+		_sub.position = Vector2(x0, row_y)
+		_sub.size = Vector2(sub_w + 2.0, sub_h)
+		if coin.x > 0.0:
+			_sub_icon.texture = sub_icon
+			_sub_icon.position = Vector2(x0 + sub_w + gap_coin,
+				row_y + roundf((sub_h - coin.y) * 0.5))
+			_sub_icon.size = coin
 
 
-## Nut dai: [icon] chu xep thanh 1 nhom canh giua.
+## Nut dai: [icon] chu [so][xu] xep thanh 1 nhom canh giua.
+## Qua rong thi tu giam co chu (moi lan 8 px, khong xuong duoi 16) cho vua nut.
 func _layout_horizontal() -> void:
 	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	var icon_w := 0.0
-	if _icon != null and icon != null:
+	if icon != null:
 		icon_w = icon.get_size().x * icon_scale
+
+	var fs := font_size
+	var ss := sub_font_size
 	var text_w := 0.0
-	if text != "":
-		var font: Font = _label.get_theme_font("font")
-		text_w = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 	var sub_w := 0.0
-	if _sub != null and subtext != "":
-		var sub_font: Font = _sub.get_theme_font("font")
-		sub_w = sub_font.get_string_size(subtext, HORIZONTAL_ALIGNMENT_LEFT, -1,
-			sub_font_size).x
+	var coin := Vector2.ZERO
+	var total := 0.0
+	for _i in 3:
+		text_w = _text_w(_label, text, fs)
+		sub_w = _text_w(_sub, subtext, ss)
+		coin = _sub_icon_size(ss)
+		total = icon_w + text_w + sub_w + coin.x
+		total += 6.0 if icon_w > 0.0 and text_w + sub_w > 0.0 else 0.0
+		total += 8.0 if text_w > 0.0 and sub_w > 0.0 else 0.0
+		total += 4.0 if coin.x > 0.0 else 0.0
+		if total <= size.x - 8.0 or fs <= 16:
+			break
+		fs = maxi(16, fs - 8)
+		if ss > 16:
+			ss -= 8
+	_apply_font_sizes(fs, ss)
+
 	var gap_icon := 6.0 if icon_w > 0.0 and text_w + sub_w > 0.0 else 0.0
-	var gap_sub := 6.0 if text_w > 0.0 and sub_w > 0.0 else 0.0
-	var start := roundf((size.x - (icon_w + gap_icon + text_w + gap_sub + sub_w)) * 0.5)
+	var gap_sub := 8.0 if text_w > 0.0 and sub_w > 0.0 else 0.0
+	var gap_coin := 4.0 if coin.x > 0.0 else 0.0
+	var x := roundf((size.x - total) * 0.5)
 
-	if mirror:
-		# [gia] [chu] [icon] — guong cua thu tu mac dinh.
-		var cursor := start
-		if _sub != null:
-			_sub.visible = subtext != ""
-			_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-			if subtext != "":
-				_sub.position = Vector2(cursor, 0.0)
-				_sub.size = Vector2(sub_w + 2.0, size.y)
-				cursor += sub_w + gap_sub
-		if _label != null:
-			_label.position = Vector2(cursor, 0.0)
-			_label.size = Vector2(text_w + 2.0, size.y)
-			cursor += text_w + gap_icon
-		if _icon != null:
-			_icon.visible = icon != null
-			if icon != null:
-				_icon.position = Vector2(cursor,
-					roundf((size.y - icon.get_size().y * icon_scale) * 0.5))
-				_icon.size = icon.get_size() * icon_scale
-		return
-
-	if _icon != null and icon != null:
-		_icon.visible = true
-		_icon.position = Vector2(start, roundf((size.y - icon.get_size().y * icon_scale) * 0.5))
+	_icon.visible = icon != null
+	if icon != null:
+		_icon.position = Vector2(x, roundf((size.y - icon.get_size().y * icon_scale) * 0.5))
 		_icon.size = icon.get_size() * icon_scale
-	elif _icon != null:
-		_icon.visible = false
+	x += icon_w + gap_icon
 
-	if _label != null:
-		_label.position = Vector2(start + icon_w + gap_icon, 0.0)
-		_label.size = Vector2(text_w + 2.0, size.y)
+	_label.visible = text != ""
+	_label.position = Vector2(x, 0.0)
+	_label.size = Vector2(text_w + 2.0, size.y)
+	x += text_w + gap_sub
 
-	if _sub != null:
-		_sub.visible = subtext != ""
-		_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		if subtext != "":
-			_sub.position = Vector2(start + icon_w + gap_icon + text_w + gap_sub, 0.0)
-			_sub.size = Vector2(sub_w + 2.0, size.y)
+	_sub.visible = subtext != ""
+	_sub_icon.visible = coin.x > 0.0
+	if subtext != "":
+		_sub.position = Vector2(x, 0.0)
+		_sub.size = Vector2(sub_w + 2.0, size.y)
+		x += sub_w + gap_coin
+		if coin.x > 0.0:
+			_sub_icon.texture = sub_icon
+			_sub_icon.position = Vector2(x, roundf((size.y - coin.y) * 0.5))
+			_sub_icon.size = coin
 
 
 # ---------------------------------------------------------------------------
@@ -290,6 +351,8 @@ func _apply_style() -> void:
 		_label.modulate.a = alpha
 	if _sub != null:
 		_sub.modulate.a = alpha
+	if _sub_icon != null:
+		_sub_icon.modulate.a = alpha
 
 
 func _set_text(value: String) -> void:
@@ -310,6 +373,13 @@ func _set_subtext(value: String) -> void:
 	subtext = value
 	if _sub != null:
 		_sub.text = value
+		_layout()
+
+
+func _set_sub_icon(value: Texture2D) -> void:
+	sub_icon = value
+	if _sub_icon != null:
+		_sub_icon.texture = value
 		_layout()
 
 

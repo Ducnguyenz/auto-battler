@@ -77,6 +77,12 @@ func cancel_drag(rec: UnitRec, starting_position: Vector2) -> void:
 	reset_record_to_starting_position(starting_position, rec)
 
 
+## Ket thuc highlight khi record da bi thu hoi tu ben ngoai (quick sell luc keo).
+## Khong dua record ve cho cu vi no da ban/despawn.
+func end_drag_after_sell() -> void:
+	_set_highlighters(false)
+
+
 ## Tha: tat vien, ban neu tha vao vung ban, doi cho neu o dich da co unit, roi dat.
 func drop_record(rec: UnitRec, starting_position: Vector2) -> void:
 	_set_highlighters(false)

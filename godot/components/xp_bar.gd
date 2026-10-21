@@ -1,7 +1,8 @@
 class_name XpBar
 extends Control
 ## XP TRACKER kieu ep8: nen phang + thanh do day 8 px o tren
-## + "xp/can" ben trai, "lvl: N" ben phai. `mirror` doi hai ben va day tu phai.
+## + "xp/can" ben trai, "lvl: N" ben phai. Khong co mirror: shop ben nao thi thanh XP
+## van day tu trai sang phai, chu giu nguyen vi tri.
 ##
 ## Dung:
 ##   xp_bar.set_value(player_stats.xp, player_stats.get_xp_requirement())
@@ -22,13 +23,6 @@ const CHIP_BG := Color(0.0, 0.0, 0.0, 0.58)
 
 @export var fill_color := Color(0.337, 0.635, 0.882)
 @export var max_color := Color(0.95, 0.73, 0.29)
-## Lat guong: lvl ben trai, xp ben phai, thanh day tu phai sang trai.
-@export var mirror := false:
-	set(value):
-		mirror = value
-		if is_inside_tree():
-			_layout()
-
 var value := 0
 var maximum := 0
 var level := 0
@@ -117,25 +111,15 @@ func _layout() -> void:
 	_bar.position = Vector2(INSET, INSET)
 	_bar.size = Vector2(size.x - INSET * 2.0, BAR_H)
 	_bar_mat.set_shader_parameter("frame_px", _bar.size)
-	_bar_mat.set_shader_parameter("fill_from_right", 1.0 if mirror else 0.0)
 
 	var text_y := INSET + BAR_H + 1.0
 	var text_w := size.x - INSET * 2.0
-	if mirror:
-		# lvl ben trai, xp ben phai (guong cua bo cuc mac dinh).
-		_right.position = Vector2(INSET + 1.0, text_y)
-		_right.size = Vector2(text_w * 0.45 - 1.0, size.y - text_y)
-		_right.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		_left.position = Vector2(INSET + 1.0 + text_w * 0.45, text_y)
-		_left.size = Vector2(text_w * 0.55, size.y - text_y)
-		_left.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	else:
-		_left.position = Vector2(INSET + 1.0, text_y)
-		_left.size = Vector2(text_w * 0.55, size.y - text_y)
-		_left.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		_right.position = Vector2(INSET + 1.0 + text_w * 0.55, text_y)
-		_right.size = Vector2(text_w * 0.45 - 1.0, size.y - text_y)
-		_right.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_left.position = Vector2(INSET + 1.0, text_y)
+	_left.size = Vector2(text_w * 0.55, size.y - text_y)
+	_left.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_right.position = Vector2(INSET + 1.0 + text_w * 0.55, text_y)
+	_right.size = Vector2(text_w * 0.45 - 1.0, size.y - text_y)
+	_right.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 
 
 ## `need` <= 0 = da cap cao nhat (hien "MAX").

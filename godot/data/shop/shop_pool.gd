@@ -9,8 +9,9 @@ extends Resource
 ##
 ## Khac bai giang:
 ##   - Rong do hiem -> tu lay dai 1 con bat ky (bai giang tra null -> the trong).
-##   - `add_unit()` tra lai dung so ban theo `tier` (unit gop 3 = 3 ban), khong
-##     duplicate resource nhu ban goc.
+##   - `add_unit()` tra lai dung so ban theo `tier` (unit gop 3 = 3 ban), dong thoi
+##     duplicate + ha tier ve 1 giong bai giang ep9: con tra ve shop khong mang
+##     tier cu (vd ban con tier 2 thi shop phai nhan lai 3 ban tier 1).
 ##   - Co `count_of()` / `size()` de test va de HUD hien thi sau nay.
 ##
 ## Dung:
@@ -63,11 +64,18 @@ func take_any() -> UnitStats:
 
 
 ## Tra 1 con ve be — tra dung so ban theo `tier` (unit gop 3 ban).
+## Duplicate + dat tier = 1 giong ep9: ban tier 2 tra 3 ban tier 1, khong de
+## resource goc (dang duoc cac record khac dung) bi doi tier.
 func add_unit(stats: UnitStats) -> void:
 	if stats == null:
 		return
-	for _i in maxi(stats.get_combined_unit_count(), 1):
-		_units.append(stats)
+	var copies := maxi(stats.get_combined_unit_count(), 1)
+	var copy := stats.duplicate() as UnitStats
+	if copy == null:
+		return
+	copy.tier = 1
+	for _i in copies:
+		_units.append(copy)
 
 
 func _take(match_fn: Callable) -> UnitStats:

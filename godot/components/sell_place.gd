@@ -11,8 +11,9 @@ extends Node2D
 ## (cung khung bam chuot 22x36 cua UnitField) giao voi hinh chu nhat cua vung ban —
 ## xem contains_record().
 ##
-##   dang keo   -> UnitMover.drop_record() hoi contains_record(rec) -> ban
-##   dang hover -> phim "quick_sell" (S) -> ban luon (xem `bench_area`)
+##   dang keo            -> UnitMover.drop_record() hoi contains_record(rec) -> ban
+##   dang keo + phim S   -> ban ngay (khong can tha / khong can bench)
+##   dang hover + phim S -> ban ngay (chi khi hover trong `bench_area`)
 ##
 ## Nho vay khong them node vat ly nao, va khong phai noi signal cho TUNG unit
 ## (ban goc noi `dropped` + `quick_sell_pressed` cho moi unit trong group "units",
@@ -54,7 +55,9 @@ signal unit_sold(rec: UnitRec, gold: int)
 @export var field: UnitField
 ## Noi thu hoi record khi ban (components/unit_spawner.gd).
 @export var spawner: UnitSpawner
-## Vung duoc phep BAN NHANH bang phim (thuong la bench). Bo trong = tat ban nhanh.
+## Vung duoc phep BAN NHANH bang phim khi chi HOVER (thuong la bench).
+## Dang KEO thi ban duoc o bat ky vung nao, khong can bench_area.
+## Bo trong = tat ban nhanh khi hover (van ban duoc luc dang keo).
 @export var bench_area: PlayArea
 
 @export_group("Tien")
@@ -318,16 +321,31 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if not event.is_action_pressed("quick_sell"):
 		return
-	var r := _hovered_quick_sell_record()
-	if r == null or not sell(r):
+	var r := _quick_sell_record()
+	if r == null:
 		return
+	var was_dragging := field.drag_record() == r
+	if not sell(r):
+		return
+	if was_dragging:
+		# Unit da bi sell/despawn; chi don lop keo, de tha chuot sau do khong
+		# drop lai record da ban.
+		field.abort_drag()
 	get_viewport().set_input_as_handled()
 
 
-## Con dang hover VA dang nam trong `bench_area` (mac dinh: chi bench, de khong ban
-## nham con da xep tran). Bo trong `bench_area` = khong ban nhanh.
-func _hovered_quick_sell_record() -> UnitRec:
-	if field == null or bench_area == null:
+## Con duoc ban bang phim S:
+##   - dang KEO -> luon ban duoc (khong can bench, khong can tha vao vung ban)
+##   - dang HOVER -> chi ban khi con nam trong `bench_area` (tranh ban nham con
+##     da xep tran khi chi di chuot qua)
+## Bo trong `bench_area` = khong ban nhanh khi hover (van ban duoc luc keo).
+func _quick_sell_record() -> UnitRec:
+	if field == null:
+		return null
+	var dragged := field.drag_record()
+	if dragged != null:
+		return dragged
+	if bench_area == null:
 		return null
 	var r := field.hover_record()
 	if r == null or r.area != bench_area:

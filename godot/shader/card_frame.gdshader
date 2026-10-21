@@ -58,19 +58,27 @@ group_uniforms foil;
 uniform float foil : hint_range(0.0, 1.0) = 0.0;
 // Do lap lanh (0 = khong sao). CardView dat theo tier: uncommon 0, rare thap, legendary 1.
 uniform float foil_sparkle : hint_range(0.0, 1.0) = 0.0;
-// Pham vi foil: 0 = chi sprite, 1 = o chan dung, 2 = ca the (ca vien).
-uniform int foil_area : hint_enum("Sprite", "Chan dung", "Ca the") = 1;
+// Pham vi foil (cong don): 0 = chi NHAN VAT, 1 = nhan vat + NEN chan dung,
+// 2 = nhan vat + nen + vach dau dai ten + vien. (Chu thi do card_text_foil.gdshader lo.)
+uniform int foil_area : hint_enum("Nhan vat", "Nhan vat + nen", "Tat ca") = 1;
+// Chinh rieng tung lop (nhan voi `foil`): 0 = tat lop do.
+uniform float foil_sprite : hint_range(0.0, 1.0) = 1.0;
+uniform float foil_bg : hint_range(0.0, 1.0) = 1.0;
+uniform float foil_edge : hint_range(0.0, 1.0) = 1.0;
 // Huong dai sang (radian).
 uniform float foil_angle : hint_range(0.0, 3.1416) = 0.9;
 // Do "to" cua hat foil (px man hinh). 2 = dither/sparkle 2x2 px nhu shader goc.
 uniform float foil_pixel : hint_range(1.0, 4.0, 1.0) = 2.0;
+// Mau foil: 0 = cau vong (Pokemon rainbow), 1 = cosmos (tim-xanh-hong), 2 = vang kim.
+// (Tuy chon — CardView khong dat thi mac dinh 0.)
+uniform int foil_style : hint_enum("Cau vong", "Cosmos", "Vang kim") = 0;
 // Vi tri chuot 0..1 (CardView da lam muot). Khi khong hover the tu nghieng nhe.
 uniform vec2 mouse_uv = vec2(0.5, 0.5);
 // Lech pha de 5 the khong sang cung luc.
 uniform float phase : hint_range(0.0, 1.0) = 0.0;
 
 // ---------------------------------------------------------------------------
-// Hieu ung foil lay tu card_frame (1).gdshader (giu nguyen phan holo, bo bo cuc).
+// Hieu ung FOIL (kieu the Pokemon) — xem khoi "FOIL" trong fragment().
 // ---------------------------------------------------------------------------
 float hash21(vec2 p) {
 	p = fract(p * vec2(123.34, 456.21));
@@ -87,9 +95,16 @@ float bayer4(vec2 a) {
 	return (bayer2(a) * 4.0 + bayer2(floor(a * 0.5)) + 0.5) / 16.0;
 }
 
-// Bang mau cau vong holo.
-vec3 holo(float t) {
-	return 0.5 + 0.5 * cos(6.283185 * (t + vec3(0.0, 0.33, 0.67)));
+// Bang mau foil theo style. t = 0..1 (da chia bac o noi goi -> banding pixel-art).
+vec3 pal(float t) {
+	if (foil_style == 1) {
+		return 0.5 + 0.5 * cos(6.283185 * (t * 0.65 + vec3(0.58, 0.74, 0.90)));
+	} else if (foil_style == 2) {
+		return mix(vec3(1.0, 0.66, 0.20), vec3(1.0, 0.96, 0.72), 0.5 + 0.5 * sin(6.283185 * t));
+	}
+	vec3 c = 0.5 + 0.5 * cos(6.283185 * (t + vec3(0.0, 0.33, 0.67)));
+	// day mau len 1 chut: holo that rat "gat", khong pastel.
+	return clamp((c - 0.5) * 1.35 + 0.5, 0.0, 1.0);
 }
 
 void fragment() {
@@ -148,59 +163,97 @@ void fragment() {
 			}
 		}
 
-		// ================= FOIL =================
-		float fmask = sprite_mask;
-		if (foil_area == 1) {
-			fmask = portrait_mask;
-		} else if (foil_area == 2) {
-			fmask = card_mask;
-		}
-		float fi = foil * (0.45 + 0.55 * hover) * fmask * (1.0 - empty);
-		// Hat foil to hon 1 px de giong shader goc (pixel = 2).
+		// ================= FOIL (tach lop, khong phu kin) =================
+		// Nguyen tac: moi lop chi lam sang 1 phan, phan con lai de nguyen -> luon thay ro
+		// nhan vat. 4 lop, moi lop co mask + do manh rieng:
+		//   A. NHAN VAT : doi mau theo cau vong nhung GIU DO SANG/TOI goc cua sprite
+		//                 (chi tren dai sang / quang, toi da ~55%) -> chi tiet khong mat
+		//   B. NEN chan dung (reverse holo): van lang kinh cheo + quang, nhe, nam SAU nhan vat
+		//   C. VACH dau dai ten + VIEN : 1 duong kim loai cau vong mong
+		//   D. LAP LANH : sao / hat, co parallax, chi hien noi co anh sang
+		// Chu ten co foil rieng: shader/card_text_foil.gdshader (gan len Label).
+		float m_sprite = sprite_mask;
+		float m_bg = (foil_area >= 1) ? portrait_mask * (1.0 - sprite_mask) : 0.0;
+		float on_border = 1.0 - step(lw, d);
+		float strip_line = (1.0 - step(0.5, abs(p.y - strip_top))) * step(lw, d);
+		float m_edge = (foil_area >= 2) ? max(on_border, strip_line) * card_mask : 0.0;
+
+		// fk = do manh tong (hover manh hon). sqrt de the foil nhe van thay duoc.
+		float fk = sqrt(foil * (0.45 + 0.55 * hover)) * (1.0 - empty);
 		float fp = max(foil_pixel, 1.0);
 		vec2 fq = floor(p / fp);
 		vec2 fn = max(floor(n / fp), vec2(8.0));
 
-		if (fi > 0.0) {
+		if (fk > 0.0) {
 			// Goc "nghieng the": hover theo chuot, nghi thi tu troi nhe.
 			vec2 auto_t = vec2(0.5 + 0.35 * sin(TIME * 0.55 + phase * 6.283185),
 				0.5 + 0.25 * cos(TIME * 0.40 + phase * 6.283185));
 			vec2 tl = mix(auto_t, mouse_uv, hover);
+			vec2 par = tl - 0.5;
 
+			float asp = fn.x / fn.y;
 			vec2 qn = fq / fn;
-			float diag = dot(qn, vec2(cos(foil_angle), sin(foil_angle)));
-			float tpos = diag * 1.5 + (tl.x - 0.5) * 1.4
-				+ (tl.y - 0.5) * 0.7 + phase;
-			float bf = fract(tpos);
-			// stripe = 1 o giua dai, 0 o ria -> dai holo co "loi" sang
-			float stripe = 1.0 - clamp(abs(bf - 0.5) * 3.0, 0.0, 1.0);
-			// Cau vong chia 8 bac (banding pixel-art, khong muot)
-			vec3 rain = holo(floor(bf * 8.0) / 8.0 + 0.05);
+			vec2 qa = vec2((qn.x - 0.5) * asp, qn.y - 0.5);
+			vec2 ta = vec2((tl.x - 0.5) * asp, tl.y - 0.5);
 
-			// (a) Phu mau kim loai bang dither Bayer
-			float on = step(bayer4(fq), fi * (0.30 + 0.90 * stripe));
-			col = mix(col, clamp(col * 0.55 + rain * 0.60, 0.0, 1.0), on * 0.75);
+			// --- Cau vong chay cheo (chia 7 bac) + dai sang + quang
+			vec2 dir = vec2(cos(foil_angle), sin(foil_angle));
+			float wob = 0.05 * sin(qn.y * 9.0 + TIME * 1.1 + phase * 6.283185)
+				+ 0.04 * sin(qn.x * 6.0 - TIME * 0.8);
+			float g = dot(qa, dir) * 1.25 + par.x * 1.7 + par.y * 0.8 + wob + phase;
+			float bf = fract(g);
+			float stripe = 1.0 - clamp(abs(bf - 0.5) * 2.2, 0.0, 1.0);
+			vec3 rain = pal(floor(bf * 7.0) / 7.0);
+			float gl = clamp(1.0 - length(qa - ta) / 0.60, 0.0, 1.0);
+			gl = floor(gl * 4.0) / 4.0;
+			gl *= gl;
+			float lit = clamp(0.22 + 0.55 * stripe + 0.95 * gl, 0.0, 1.0);
 
-			// (b) Van cheo mat kim loai, chi lo trong dai sang
-			float hatch = 1.0 - step(1.0, mod(fq.x - fq.y, 4.0));
-			col += rain * hatch * stripe * 0.10 * fi;
+			// --- A. NHAN VAT: cau vong nhan voi do sang goc -> giu chi tiet
+			float lum = dot(col, vec3(0.299, 0.587, 0.114));
+			vec3 irid = rain * (0.45 + 0.95 * lum);
+			float s_amt = clamp(stripe * 0.9 + gl, 0.0, 1.0);
+			s_amt = floor(s_amt * 3.0) / 3.0;
+			float s_on = step(bayer4(fq), s_amt);
+			col = mix(col, irid, m_sprite * s_on * 0.55 * foil_sprite * fk);
+			col += vec3(1.0, 0.96, 0.85) * m_sprite * gl * 0.10 * fk * foil_sprite;
 
-			// (c) Lap lanh: o 4x4, ngoi sao nhay khi dai sang quet qua.
-			vec2 cid = floor(fq / 4.0);
-			vec2 lc = fq - cid * 4.0;
+			// --- B. NEN chan dung: van lang kinh cheo (parallax) + quang nhe
+			vec2 pf = fq + par * vec2(14.0, 9.0);
+			float hatch = 1.0 - step(1.0, mod(pf.x - pf.y, 5.0));
+			float bg_amt = hatch * (0.30 + 0.50 * stripe) + 0.12 * stripe;
+			col = mix(col, col * 0.55 + rain * 0.60, clamp(bg_amt, 0.0, 1.0) * m_bg * 0.70 * foil_bg * fk);
+			col += vec3(1.0, 0.96, 0.85) * m_bg * gl * 0.12 * fk * foil_bg;
+
+			// --- C. VACH dau dai ten + VIEN: kim loai cau vong
+			col = mix(col, mix(rain, vec3(1.0), 0.15 + 0.35 * stripe),
+				m_edge * (0.45 + 0.45 * stripe) * foil_edge * fk);
+
+			// --- D. LAP LANH (foil_sparkle): hat 1 px + sao 4 canh, chi noi co anh sang
+			float sp_mask = max(m_sprite * 0.6, m_bg);
+			float sparkle_on = foil_sparkle * clamp(fk * 2.0, 0.0, 1.0) * sp_mask;
+
+			vec2 pg = floor(fq + par * vec2(22.0, 15.0));
+			float hd = hash21(pg + 7.0);
+			float dot_tw = 1.0 - step(0.14, fract(hd * 13.7 + TIME * (0.5 + hd)));
+			float dot_on = step(0.92, hd) * dot_tw * step(0.28, lit);
+			col = mix(col, mix(rain, vec3(1.0), 0.65), dot_on * sparkle_on);
+
+			vec2 ps = floor(fq + par * vec2(30.0, 20.0));
+			vec2 cid = floor(ps / 4.0);
+			vec2 lc = ps - cid * 4.0;
 			float h = hash21(cid + phase * 17.0);
 			vec2 sc = vec2(1.0 + floor(fract(h * 3.7) * 2.0),
 				1.0 + floor(fract(h * 7.13) * 2.0));
 			vec2 dd = abs(lc - sc);
 			float l1 = dd.x + dd.y;
 			float tw = fract(TIME * (0.35 + h * 0.5) + h * 9.0);
-			float live = step(0.5, h) * (1.0 - step(0.22, tw));
-			float peak = 1.0 - step(0.10, tw);
+			float live = step(0.45, h) * (1.0 - step(0.24, tw));
+			float peak = 1.0 - step(0.11, tw);
 			float core = 1.0 - step(0.5, l1);
 			float arms = 1.0 - step(1.5, l1);
-			float spark = mix(core, arms, peak) * live * step(0.25, stripe);
-			float spark_a = clamp(fi * 3.0, 0.0, 1.0) * foil_sparkle;
-			col = mix(col, mix(rain, vec3(1.0), 0.7), spark * spark_a);
+			float spark = mix(core, arms, peak) * live * step(0.32, lit);
+			col = mix(col, mix(rain, vec3(1.0), 0.75), spark * sparkle_on);
 		}
 
 		// ================= HOVER: tia sang quet cheo (dither) =================
