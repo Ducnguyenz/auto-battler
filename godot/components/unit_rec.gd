@@ -49,7 +49,9 @@ var stamina := 100.0
 var stamina_max := 100.0
 
 ## Thuc the that (unit.tscn). Giai doan hien tai LUON null — de danh cho tran dau.
-var unit: Unit
+## Khi gan node sau khi record da nam trong luoi, bao luoi theo doi `tree_exited`
+## de o tu trong neu node bi xoa truc tiep (giong ep10).
+var unit: Unit : set = _set_unit
 
 ## Chi so instance trong luoi mesh cua UnitField (field cap nhat moi lan ve lai).
 ## Dung de chi ghi lai 1 instance khi hover / khi frame animation doi.
@@ -71,6 +73,15 @@ func _init(p_stats: UnitStats = null) -> void:
 	stats = p_stats
 	if p_stats != null:
 		_grab_sheet_key()
+
+
+## Gan/go node that -> nho luoi noi lai signal `tree_exited` cho dung o hien tai.
+func _set_unit(value: Unit) -> void:
+	if unit == value:
+		return
+	unit = value
+	if area != null and is_instance_valid(area) and is_instance_valid(area.grid):
+		area.grid.sync_unit_watch(self)
 
 
 func _grab_sheet_key() -> void:
