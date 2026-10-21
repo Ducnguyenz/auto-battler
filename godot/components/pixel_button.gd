@@ -66,6 +66,15 @@ const HOVER := Color(0.98, 0.98, 0.51)
 @export var button_pressed := false : set = _set_button_pressed
 @export var disabled := false : set = _set_disabled
 
+@export_group("Giu de lap")
+## Bat: giu chuot tren nut -> sau `hold_delay` tu phat `pressed` lien tuc.
+## Dung cho nut +XP de khong phai bam nhieu lan.
+@export var hold_repeat := false
+## Thoi gian giu truoc khi bat dau lap (giay).
+@export_range(0.1, 5.0, 0.05, "suffix:s") var hold_delay := 1.0
+## Khoang cach giua 2 lan lap (giay).
+@export_range(0.05, 2.0, 0.01, "suffix:s") var hold_repeat_interval := 0.15
+
 var _rect: ColorRect
 var _mat: ShaderMaterial
 var _icon: TextureRect
@@ -77,6 +86,9 @@ var _hover_target := 0.0
 var _press := 0.0
 var _press_target := 0.0
 var _holding := false
+var _hold_time := 0.0
+var _repeat_time := 0.0
+var _repeating := false
 
 
 func _ready() -> void:
@@ -389,8 +401,7 @@ func _set_disabled(value: bool) -> void:
 		return
 	mouse_filter = Control.MOUSE_FILTER_IGNORE if value else Control.MOUSE_FILTER_STOP
 	if value:
-		_holding = false
-		_press_target = 0.0
+		_reset_hold()
 		_hover_target = 0.0
 		set_process(true)
 	_apply_style()
@@ -414,14 +425,18 @@ func _gui_input(event: InputEvent) -> void:
 		return
 	if event.pressed:
 		_holding = true
+		_hold_time = 0.0
+		_repeat_time = 0.0
+		_repeating = false
 		_press_target = 1.0
 		set_process(true)
 		accept_event()
 	elif _holding:
-		_holding = false
+		var was_repeating := _repeating
+		_reset_hold()
 		_press_target = 0.0
 		set_process(true)
-		if Rect2(Vector2.ZERO, size).has_point(event.position):
+		if not was_repeating and Rect2(Vector2.ZERO, size).has_point(event.position):
 			_activate()
 		accept_event()
 
@@ -440,15 +455,43 @@ func _on_mouse_entered() -> void:
 
 func _on_mouse_exited() -> void:
 	_hover_target = 0.0
-	_holding = false
+	_reset_hold()
 	_press_target = 0.0
 	set_process(true)
 
 
 func _process(delta: float) -> void:
+	_update_hold_repeat(delta)
 	_hover = move_toward(_hover, _hover_target, delta * 14.0)
 	_press = move_toward(_press, _press_target, delta * 22.0)
 	_mat.set_shader_parameter("hover", _hover)
 	_mat.set_shader_parameter("press", _press)
-	if is_equal_approx(_hover, _hover_target) and is_equal_approx(_press, _press_target):
+	if is_equal_approx(_hover, _hover_target) \
+			and is_equal_approx(_press, _press_target) and not (_holding and hold_repeat):
 		set_process(false)
+
+
+## Dem thoi gian giu. Chi nut bat `hold_repeat` moi tu phat lai `pressed`.
+func _update_hold_repeat(delta: float) -> void:
+	if not _holding or not hold_repeat:
+		return
+	if not _repeating:
+		_hold_time += delta
+		if _hold_time < hold_delay:
+			return
+		_repeating = true
+		_repeat_time = 0.0
+		_activate()
+		return
+	_repeat_time += delta
+	if _repeat_time < hold_repeat_interval:
+		return
+	_repeat_time -= hold_repeat_interval
+	_activate()
+
+
+func _reset_hold() -> void:
+	_holding = false
+	_hold_time = 0.0
+	_repeat_time = 0.0
+	_repeating = false

@@ -1,0 +1,55 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scenes/team_size_ui/team_size_ui.gd" id="1_team"]
+[ext_resource type="Texture2D" uid="uid://b38a313oxpfc3" path="res://assets/rpg_8x8/rpg_8x8/individual_8x8/coin.png" id="2_coin"]
+[ext_resource type="FontFile" uid="uid://x0ntkotj58vs" path="res://assets/fonts/m5x7.ttf" id="3_font"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_team"]
+bg_color = Color(0.06, 0.05, 0.035, 0.86)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.38, 0.25, 0.14, 1)
+
+[node name="TeamSizeUI" type="PanelContainer"]
+custom_minimum_size = Vector2(46, 24)
+offset_right = 46.0
+offset_bottom = 24.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_team")
+script = ExtResource("1_team")
+
+[node name="Margin" type="MarginContainer" parent="."]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 4
+theme_override_constants/margin_top = 1
+theme_override_constants/margin_right = 4
+theme_override_constants/margin_bottom = 1
+
+[node name="HBox" type="HBoxContainer" parent="Margin"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 2
+
+[node name="UnitCounter" type="Label" parent="Margin/HBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+theme_override_fonts/font = ExtResource("3_font")
+theme_override_font_sizes/font_size = 16
+text = "0/1"
+horizontal_alignment = 1
+
+[node name="TooManyUnitsIcon" type="TextureRect" parent="Margin/HBox"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(14, 14)
+layout_mode = 2
+mouse_filter = 2
+modulate = Color(1, 0.35, 0.3, 1)
+texture = ExtResource("2_coin")
+expand_mode = 1
+stretch_mode = 5

@@ -1,0 +1,101 @@
+[gd_scene format=3 uid="uid://qrqnmdpkycqu"]
+
+[ext_resource type="Script" uid="uid://brcrm7n3xeqn3" path="res://scenes/trait_ui/trait_ui.gd" id="1_trait"]
+[ext_resource type="Texture2D" uid="uid://b38a313oxpfc3" path="res://assets/rpg_8x8/rpg_8x8/individual_8x8/coin.png" id="2_coin"]
+[ext_resource type="FontFile" uid="uid://x0ntkotj58vs" path="res://assets/fonts/m5x7.ttf" id="3_font"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_trait"]
+bg_color = Color(0.07, 0.055, 0.04, 0.9)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.38, 0.25, 0.14, 1)
+
+[node name="TraitUI" type="PanelContainer" unique_id=868291718]
+custom_minimum_size = Vector2(154, 38)
+offset_right = 154.0
+offset_bottom = 38.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_trait")
+script = ExtResource("1_trait")
+
+[node name="Margin" type="MarginContainer" parent="." unique_id=96743192]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 3
+theme_override_constants/margin_top = 2
+theme_override_constants/margin_right = 3
+theme_override_constants/margin_bottom = 2
+
+[node name="HBox" type="HBoxContainer" parent="Margin" unique_id=1239107976]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 4
+
+[node name="IconFrame" type="ColorRect" parent="Margin/HBox" unique_id=1457081523]
+custom_minimum_size = Vector2(32, 32)
+layout_mode = 2
+mouse_filter = 2
+color = Color(0.16, 0.11, 0.07, 1)
+
+[node name="TraitIcon" type="TextureRect" parent="Margin/HBox/IconFrame" unique_id=1339960227]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 2.0
+offset_top = 2.0
+offset_right = -2.0
+offset_bottom = -2.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("2_coin")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="TextCol" type="VBoxContainer" parent="Margin/HBox" unique_id=349782689]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+theme_override_constants/separation = 0
+
+[node name="NameRow" type="HBoxContainer" parent="Margin/HBox/TextCol" unique_id=547809810]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 3
+
+[node name="TraitLabel" type="Label" parent="Margin/HBox/TextCol/NameRow" unique_id=1470567254]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_fonts/font = ExtResource("3_font")
+theme_override_font_sizes/font_size = 22
+text = "Trait"
+clip_text = true
+
+[node name="ActiveUnitsLabel" type="Label" parent="Margin/HBox/TextCol/NameRow" unique_id=1329228147]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(14, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.98, 0.98, 0.51, 1)
+theme_override_fonts/font = ExtResource("3_font")
+theme_override_font_sizes/font_size = 22
+text = "0"
+horizontal_alignment = 2
+
+[node name="TraitLevelLabels" type="RichTextLabel" parent="Margin/HBox/TextCol/NameRow" unique_id=1784462491]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_colors/default_color = Color(0.66, 0.66, 0.66, 1)
+theme_override_fonts/normal_font = ExtResource("3_font")
+theme_override_font_sizes/normal_font_size = 22
+bbcode_enabled = true
+text = "2/4/6"
+fit_content = true
+scroll_active = false
+autowrap_mode = 0

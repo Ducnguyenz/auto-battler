@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="UnitStats" load_steps=2 format=3]
+
+[ext_resource type="Script" uid="uid://fafauto4nd4o" path="res://data/units/unit_stats.gd" id="1_uh664"]
+
+[resource]
+script = ExtResource("1_uh664")
+name = "Bear"
+rarity = 2
+gold_cost = 4
+traits = Array[String](["Viking", "Fighter"])
+pool_count = 30
+skin_path = "res://assets/pets/hunter_bear.png"
+metadata/_custom_type_script = "uid://fafauto4nd4o"

@@ -40,6 +40,7 @@ func generate() -> void:
 	for stats: UnitStats in available_units:
 		if stats == null:
 			continue
+		Trait.ensure_default_traits(stats)
 		if stats.pool_count < COPIES_FOR_TIER4:
 			push_warning(
 				"ShopPool: %s chi co %d ban, can >= %d de ghep tier 4."

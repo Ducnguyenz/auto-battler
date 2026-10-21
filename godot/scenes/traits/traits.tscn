@@ -1,0 +1,22 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scenes/traits/traits.gd" id="1_traits"]
+
+[node name="Traits" type="Control"]
+layout_mode = 3
+anchors_preset = 0
+offset_left = 4.0
+offset_top = 4.0
+offset_right = 162.0
+offset_bottom = 286.0
+mouse_filter = 2
+script = ExtResource("1_traits")
+
+[node name="TraitContainer" type="VBoxContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 0
+offset_right = 158.0
+offset_bottom = 282.0
+mouse_filter = 2
+theme_override_constants/separation = 2

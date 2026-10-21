@@ -1,10 +1,17 @@
-[gd_resource type="Resource" script_class="ShopPool" format=3]
+[gd_resource type="Resource" script_class="ShopPool" format=3 uid="uid://bi3jxc3tkcqum"]
 
-[ext_resource type="Script" path="res://data/units/unit_stats.gd" id="1_3a3h8"]
-[ext_resource type="Resource" path="res://data/units/knight.tres" id="2_oiaxk"]
-[ext_resource type="Resource" path="res://data/units/archers.tres" id="3_6ojrm"]
-[ext_resource type="Script" path="res://data/shop/shop_pool.gd" id="4_3yolo"]
+[ext_resource type="Script" uid="uid://fafauto4nd4o" path="res://data/units/unit_stats.gd" id="1_3a3h8"]
+[ext_resource type="Resource" uid="uid://4lpya60d0vr7" path="res://data/units/knight.tres" id="2_oiaxk"]
+[ext_resource type="Resource" uid="uid://cco1oq8anvkrf" path="res://data/units/archers.tres" id="3_6ojrm"]
+[ext_resource type="Script" uid="uid://dlwbq66u6th0g" path="res://data/shop/shop_pool.gd" id="4_3yolo"]
+[ext_resource type="Resource" path="res://data/units/harry.tres" id="5_harry"]
+[ext_resource type="Resource" path="res://data/units/mage.tres" id="6_mage"]
+[ext_resource type="Resource" path="res://data/units/ninja.tres" id="7_ninja"]
+[ext_resource type="Resource" path="res://data/units/hero.tres" id="8_hero"]
+[ext_resource type="Resource" path="res://data/units/rival.tres" id="9_rival"]
+[ext_resource type="Resource" path="res://data/units/bear.tres" id="10_bear"]
+[ext_resource type="Resource" path="res://data/units/demon.tres" id="11_demon"]
 
 [resource]
 script = ExtResource("4_3yolo")
-available_units = Array[ExtResource("1_3a3h8")]([ExtResource("2_oiaxk"), ExtResource("3_6ojrm")])
+available_units = Array[ExtResource("1_3a3h8")]([ExtResource("2_oiaxk"), ExtResource("3_6ojrm"), ExtResource("5_harry"), ExtResource("6_mage"), ExtResource("7_ninja"), ExtResource("8_hero"), ExtResource("9_rival"), ExtResource("10_bear"), ExtResource("11_demon")])

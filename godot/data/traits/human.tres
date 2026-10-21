@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="Trait" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://data/traits/trait.gd" id="1_trait"]
+[ext_resource type="Texture2D" uid="uid://b38a313oxpfc3" path="res://assets/rpg_8x8/rpg_8x8/individual_8x8/coin.png" id="2_coin"]
+
+[resource]
+script = ExtResource("1_trait")
+name = "Human"
+icon = ExtResource("2_coin")
+description = "Nguoi thuong, de ket hop voi moi doi hinh."
+levels = 3
+unit_requirements = Array[int]([2, 4, 6])

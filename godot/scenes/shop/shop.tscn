@@ -164,7 +164,7 @@ offset_left = 850.0
 offset_top = 674.0
 offset_right = 922.0
 offset_bottom = 712.0
-tooltip_text = "Mua 4 XP (4 vàng)"
+tooltip_text = "Mua 4 XP (4 vàng) — giữ 1 giây để mua liên tục"
 mouse_filter = 2
 script = ExtResource("5_button")
 text = "+XP"
@@ -172,6 +172,9 @@ font_size = 32
 subtext = "4"
 sub_icon = ExtResource("9_coin")
 sub_font_size = 32
+hold_repeat = true
+hold_delay = 1.0
+hold_repeat_interval = 0.15
 
 [node name="XpBar" type="Control" parent="." unique_id=193938178]
 anchors_preset = 0

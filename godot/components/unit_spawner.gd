@@ -231,6 +231,7 @@ func _first_empty_tile(area: PlayArea, occupied: Callable) -> Vector2i:
 
 ## Tao record + giao cho PlayArea dat vao O. `anim` rong = theo `initial_anim`.
 func _place(stats: UnitStats, area: PlayArea, tile: Vector2i, anim: String, flip: bool) -> UnitRec:
+	Trait.ensure_default_traits(stats)
 	var rec := UnitRec.new(stats)
 	rec.id = _next_id
 	_next_id += 1
