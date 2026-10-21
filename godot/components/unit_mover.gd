@@ -29,6 +29,9 @@ extends Node
 ## Cac vung luoi do mover quan ly (arena, bench...).
 @export var play_areas: Array[PlayArea] = []
 
+## Am khi dat unit xuong o / tra ve cho cu. Tam dung touch_ground.
+@export var unit_place_sound: AudioStream = AudioCues.UNIT_PLACE
+
 ## Chi so "khong thuoc vung nao" (chuot khong o arena lan bench).
 const NO_AREA := -1
 
@@ -115,6 +118,7 @@ func drop_record(rec: UnitRec, starting_position: Vector2) -> void:
 			_move_record(other, origin_area, origin_tile, starting_position)
 
 	_move_record(rec, drop_area, drop_tile, starting_position)
+	SFXPlayer.play(unit_place_sound)
 
 
 ## CHI SO vung luoi chua 1 diem the gioi (giong ep5):
@@ -171,5 +175,7 @@ func reset_record_to_starting_position(starting_position: Vector2, rec: UnitRec)
 	if area == null:
 		_clear_from_all_areas(rec)
 		rec.slide_to(starting_position, snap_duration, snap_arc)
+		SFXPlayer.play(unit_place_sound)
 		return
 	_move_record(rec, area, area.get_tile_from_global(starting_position), starting_position)
+	SFXPlayer.play(unit_place_sound)

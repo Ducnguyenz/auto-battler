@@ -18,7 +18,13 @@ config/icon="res://icon.svg"
 [autoload]
 
 UnitAnim="*res://components/unit_anim.gd"
-Ep12UI="*res://components/ep12_ui.gd"
+HudBootstrap="*res://components/hud_bootstrap.gd"
+MusicPlayer="*res://scenes/audio_player/music_player.tscn"
+SFXPlayer="*res://scenes/audio_player/sfx_player.tscn"
+
+[audio]
+
+buses/default_bus_layout="res://default_bus_layout.tres"
 
 [display]
 

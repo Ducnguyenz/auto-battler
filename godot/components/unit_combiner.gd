@@ -22,6 +22,9 @@ extends Node
 
 signal combined(survivor: UnitRec, consumed: Array[UnitRec])
 
+## Am khi gop 3 unit. Tam dung levelup cho den khi co sfx combine rieng.
+@export var combine_sound: AudioStream = AudioCues.COMBINE
+
 ## Gop cac lan spawn lien tiep trong khoang nay thanh 1 dot.
 const BUFFER_TIME := 0.12
 const MAX_TIER := 4
@@ -160,6 +163,7 @@ func _combine(survivor: UnitRec, victim_a: UnitRec, victim_b: UnitRec) -> bool:
 		field.mark_dirty()
 		_play_effect(from_positions, field.to_local(survivor.pos + UnitField.SPRITE_OFFSET),
 			snapshots, survivor.stats.tier)
+	SFXPlayer.play(combine_sound)
 	combined.emit(survivor, consumed)
 	return true
 

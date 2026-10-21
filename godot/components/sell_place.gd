@@ -64,6 +64,10 @@ signal unit_sold(rec: UnitRec, gold: int)
 ## Vi tien cua nguoi choi (data/player/player_stats.tres). Bo trong = chi thu hoi unit.
 @export var player_stats: PlayerStats
 
+@export_group("Am thanh")
+## Ban unit xong: tam dung coin_drop cho den khi co sfx sell rieng.
+@export var sell_sound: AudioStream = AudioCues.SELL
+
 @export_group("Hien thi gia ban")
 ## O gop "SELL + gia + dong vang": hien ngay khi bat dau KEO 1 con (o dau cung duoc),
 ## an khi tha xong / huy keo.
@@ -235,6 +239,7 @@ func sell(rec: UnitRec) -> bool:
 	if spawner != null:
 		spawner.despawn(rec)
 	_spawn_burst(at, snap, gold)
+	SFXPlayer.play(sell_sound)
 	if badge != null:
 		badge.visible = false
 	unit_sold.emit(rec, gold)

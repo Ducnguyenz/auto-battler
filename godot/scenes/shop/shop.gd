@@ -44,6 +44,14 @@ const PADLOCK_OPEN := preload("res://assets/ui/padlock_open.png")
 ## So XP nhan duoc.
 @export var xp_amount := 4
 
+@export_group("Am thanh")
+## Mua tuong: tam dung coin_drop.
+@export var buy_sound: AudioStream = AudioCues.BUY
+@export var reroll_sound: AudioStream = AudioCues.REROLL
+## Mua XP: am ngan de giu nut lap khong bi don tieng.
+@export var xp_sound: AudioStream = AudioCues.XP
+@export var level_up_sound: AudioStream = AudioCues.LEVEL_UP
+
 ## Dang khoa shop (giu nguyen the khi sang vong moi).
 var locked := false
 var cards: Array[CardView] = []
@@ -174,6 +182,7 @@ func _on_card_pressed(card: CardView) -> void:
 	player_stats.gold -= card.get_cost()
 	card.set_sold(true)
 	unit_bought.emit(stats)
+	SFXPlayer.play(buy_sound)
 	_refresh()
 
 
@@ -181,14 +190,19 @@ func _on_reroll_pressed() -> void:
 	if player_stats == null or player_stats.gold < reroll_cost:
 		return
 	player_stats.gold -= reroll_cost
+	SFXPlayer.play(reroll_sound)
 	roll()
 
 
 func _on_xp_pressed() -> void:
 	if player_stats == null or player_stats.is_max_level() or player_stats.gold < xp_cost:
 		return
+	var level_before := player_stats.level
 	player_stats.gold -= xp_cost
 	player_stats.add_xp(xp_amount)
+	SFXPlayer.play(xp_sound)
+	if player_stats.level > level_before:
+		SFXPlayer.play(level_up_sound)
 
 
 func _on_lock_toggled(is_on: bool) -> void:
