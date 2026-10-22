@@ -674,7 +674,7 @@ func is_dragging() -> bool:
 
 ## Anh chup nhanh 1 con dang duoc ve: sheet + hang animation + cot frame dang hien +
 ## co lat. Dung de ve LAI con vat o cho khac khi no khong con trong luoi (hieu ung
-## ban — components/sell_burst.gd). Rong = chua co band (khong ve duoc).
+## ban — components/fx/sell_burst.gd). Rong = chua co band (khong ve duoc).
 func frame_snapshot(r: UnitRec) -> Dictionary:
 	if r == null or r.stats == null:
 		return {}

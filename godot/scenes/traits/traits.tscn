@@ -1,6 +1,8 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://scenes/traits/traits.gd" id="1_traits"]
+[ext_resource type="Script" path="res://components/scene_spawner.gd" id="2_spawner"]
+[ext_resource type="PackedScene" path="res://scenes/trait_ui/trait_ui.tscn" id="3_trait_ui"]
 
 [node name="Traits" type="Control"]
 layout_mode = 3
@@ -20,3 +22,7 @@ offset_right = 158.0
 offset_bottom = 282.0
 mouse_filter = 2
 theme_override_constants/separation = 2
+
+[node name="TraitUISpawner" type="Node" parent="."]
+script = ExtResource("2_spawner")
+scene = ExtResource("3_trait_ui")

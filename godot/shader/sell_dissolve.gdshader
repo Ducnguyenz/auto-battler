@@ -1,6 +1,6 @@
 shader_type canvas_item;
 // HIEU UNG BAN UNIT: con vat tan dan thanh khoi vang roi bien mat.
-// Dung cho ColorRect 32x48 cua components/sell_burst.gd.
+// Dung cho ColorRect 32x48 cua components/fx/sell_burst.gd.
 //
 // VI SAO LA ColorRect chu khong phai Sprite2D + region: UV cua ColorRect LUON la
 // 0..1 tren khung ve, nen shader tu tinh UV trong sheet tu `uv_rect`. Sprite2D co

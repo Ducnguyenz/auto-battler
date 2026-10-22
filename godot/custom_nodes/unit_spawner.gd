@@ -5,7 +5,7 @@ extends Node2D
 ## Dung cho shop / load tran / nut debug / XEP LEVEL BANG TAY.
 ##
 ## Sinh ra la 1 UnitRec (DU LIEU), khong phai node: components/unit_field.gd ve
-## bang MultiMesh, components/unit_mover.gd lo keo/tha. Xem components/unit_rec.gd.
+## bang MultiMesh, custom_nodes/unit_mover.gd lo keo/tha. Xem components/unit_rec.gd.
 ## (Node that scenes/unit/unit.tscn + UnitPool de danh cho giai doan TRAN DAU —
 ## luc do ghi node vao `rec.unit` thi field tu nhuong phan ve cho node.)
 ##

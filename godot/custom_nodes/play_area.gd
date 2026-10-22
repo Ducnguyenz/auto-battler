@@ -22,7 +22,7 @@ extends Node2D
 @export var grid: UnitGrid
 
 ## Vien sang cua vung nay. UnitMover bat khi bat dau keo va tat khi tha/huy
-## — xem components/unit_mover.gd. De trong cung duoc (khong co vien).
+## — xem custom_nodes/unit_mover.gd. De trong cung duoc (khong co vien).
 @export var tile_highlighter: TileHighlighter
 
 ## Vien bao quanh CA khu (de biet vung nao tha duoc). Cung do UnitMover bat/tat.

@@ -35,7 +35,7 @@ extends Node2D
 ## GIA BAN: 1 o GOP (Badge) gom chu "SELL" + so vang + dong vang, chi hien khi co
 ## con DANG KEO nam trong vung — xem _refresh_value_preview.
 ##
-## BAN XONG: hieu ung components/sell_burst.gd (con vat tan thanh dong vang bay len
+## BAN XONG: hieu ung components/fx/sell_burst.gd (con vat tan thanh dong vang bay len
 ## + so vang vua cong), xem _spawn_burst.
 ##
 ## Cach dung trong scene: gan `area` (PlayArea do hinh chu nhat + do vien), `field`
@@ -53,7 +53,7 @@ signal unit_sold(rec: UnitRec, gold: int)
 @export var area: PlayArea
 ## Nguon su that ve "dang keo con nao / dang hover con nao".
 @export var field: UnitField
-## Noi thu hoi record khi ban (components/unit_spawner.gd).
+## Noi thu hoi record khi ban (custom_nodes/unit_spawner.gd).
 @export var spawner: UnitSpawner
 ## Vung duoc phep BAN NHANH bang phim khi chi HOVER (thuong la bench).
 ## Dang KEO thi ban duoc o bat ky vung nao, khong can bench_area.
@@ -82,7 +82,7 @@ signal unit_sold(rec: UnitRec, gold: int)
 @export var badge_offset := Vector2.ZERO
 
 @export_group("Hieu ung khi ban")
-## Bat hieu ung "unit tan thanh dong vang bay len" (components/sell_burst.gd).
+## Bat hieu ung "unit tan thanh dong vang bay len" (components/fx/sell_burst.gd).
 @export var burst_enabled := true
 
 @export_group("Kich thuoc vung")
@@ -263,7 +263,7 @@ func _snapshot(rec: UnitRec) -> Dictionary:
 
 ## Chay hieu ung "tan thanh dong vang" tai cho con vua ban.
 ## Node hieu ung la CON cua SellPlace (ve SAU Units nen noi len tren) va tu xoa
-## minh sau ~0.9s (xem components/sell_burst.gd).
+## minh sau ~0.9s (xem components/fx/sell_burst.gd).
 func _spawn_burst(at: Vector2, snap: Dictionary, gold: int) -> void:
 	if not burst_enabled:
 		return

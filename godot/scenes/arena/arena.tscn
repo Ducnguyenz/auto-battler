@@ -5,14 +5,14 @@
 [ext_resource type="Script" uid="uid://dck5e6cayjfso" path="res://scenes/arena/weather_overlay.gd" id="3_weather"]
 [ext_resource type="Resource" uid="uid://4lpya60d0vr7" path="res://data/units/knight.tres" id="5_knight"]
 [ext_resource type="Resource" uid="uid://cco1oq8anvkrf" path="res://data/units/archers.tres" id="6_archers"]
-[ext_resource type="Script" uid="uid://cu1ihkuo8cjh7" path="res://components/unit_grid.gd" id="9_6w4xk"]
+[ext_resource type="Script" uid="uid://cu1ihkuo8cjh7" path="res://custom_nodes/unit_grid.gd" id="9_6w4xk"]
 [ext_resource type="Texture2D" uid="uid://djipriyx3jed" path="res://scenes/arena/baked/arena_baked.png" id="9_ground"]
 [ext_resource type="Script" uid="uid://dhv1h1d2sy6dl" path="res://scenes/arena/baked_map_watch.gd" id="10_watch"]
-[ext_resource type="Script" uid="uid://bh8fgpecrvnyf" path="res://components/play_area.gd" id="11_playarea"]
+[ext_resource type="Script" uid="uid://bh8fgpecrvnyf" path="res://custom_nodes/play_area.gd" id="11_playarea"]
 [ext_resource type="Script" uid="uid://bolk3kxva1wg2" path="res://components/tile_highlighter.gd" id="12_highlight"]
-[ext_resource type="Script" uid="uid://cmgibd8vp1so6" path="res://components/unit_mover.gd" id="13_mover"]
+[ext_resource type="Script" uid="uid://cmgibd8vp1so6" path="res://custom_nodes/unit_mover.gd" id="13_mover"]
 [ext_resource type="Script" uid="uid://x2q0ktf0bdt4" path="res://components/area_border.gd" id="14_border"]
-[ext_resource type="Script" uid="uid://t16bh58c05p2" path="res://components/unit_spawner.gd" id="15_spawner"]
+[ext_resource type="Script" uid="uid://t16bh58c05p2" path="res://custom_nodes/unit_spawner.gd" id="15_spawner"]
 [ext_resource type="Script" uid="uid://b2k5t514gd1u7" path="res://components/unit_pool.gd" id="17_pool"]
 [ext_resource type="Texture2D" uid="uid://b38a313oxpfc3" path="res://assets/rpg_8x8/rpg_8x8/individual_8x8/coin.png" id="17_rhjlh"]
 [ext_resource type="Script" uid="uid://c1rvdweuk0qo7" path="res://components/unit_field.gd" id="20_field"]
@@ -74,6 +74,7 @@ scale = Vector2(2.120001, 1.2800003)
 mouse_filter = 2
 color = Color(1, 1, 1, 0)
 script = ExtResource("3_weather")
+weather = "morning"
 
 [node name="WeatherBake" type="Node" parent="Weather" unique_id=82539645 node_paths=PackedStringArray("overlay")]
 script = ExtResource("2_bake")

@@ -2,7 +2,7 @@ class_name DragAndDrop
 extends Node
 ## Chi lo viec KEO: bat/tat, di theo chuot, bao signal.
 ## KHONG tu quyet dinh tha o dau / de len ai — tat ca nam o UnitMover
-## (components/unit_mover.gd), nho vay moi doi cho (swap) duoc.
+## (custom_nodes/unit_mover.gd), nho vay moi doi cho (swap) duoc.
 ##
 ## Tin hieu:
 ##   drag_started                -> bat dau keo

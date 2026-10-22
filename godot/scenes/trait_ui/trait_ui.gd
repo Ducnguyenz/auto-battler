@@ -11,11 +11,19 @@ extends PanelContainer
 @onready var trait_level_labels: RichTextLabel = %TraitLevelLabels
 
 
+func _ready() -> void:
+	_apply_trait_data()
+
+
 func _set_trait_data(value: Trait) -> void:
 	trait_data = value
-	if not is_node_ready():
-		await ready
-	if trait_data == null:
+	_apply_trait_data()
+
+
+## Ap header ngay khi node da ready. Setter co the duoc goi truoc luc add_child()
+## (vd tu scene/Inspector), khi do _ready() se goi lai mot lan.
+func _apply_trait_data() -> void:
+	if not is_node_ready() or trait_data == null:
 		return
 	if trait_data.icon != null:
 		trait_icon.texture = trait_data.icon
@@ -28,7 +36,7 @@ func _set_active(value: bool) -> void:
 
 
 func update(units: Array[UnitRec]) -> void:
-	if trait_data == null:
+	if not is_node_ready() or trait_data == null:
 		return
 	var unit_count := trait_data.get_unique_unit_count(units)
 	active_units_label.text = str(unit_count)

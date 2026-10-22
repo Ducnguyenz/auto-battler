@@ -36,10 +36,11 @@ const Z_LIFT := 99
 
 func _ready() -> void:
 	refresh_draw_order()
+	_apply_stats(stats)
 	if not Engine.is_editor_hint():
 		drag_and_drop.drag_started.connect(_on_drag_started)
 		drag_and_drop.drag_canceled.connect(_on_drag_canceled)
-		# `dropped`: chi don dep hinh anh; VI TRI do UnitMover lo (components/unit_mover.gd).
+		# `dropped`: chi don dep hinh anh; VI TRI do UnitMover lo (custom_nodes/unit_mover.gd).
 		drag_and_drop.dropped.connect(_on_dropped)
 
 ## Cap nhat lop ve theo vi tri hien tai. Goi moi khi unit doi cho
@@ -84,22 +85,24 @@ func clear_highlight() -> void:
 
 func set_stats(value: UnitStats) -> void:
 	stats = value
+	_apply_stats(value)
 
-	if value == null:
+
+## Ap stats khi node da ready. Setter co the duoc goi truoc luc add_child()
+## (scene/Inspector); khi do _ready() se ap lai mot lan, khong dung await.
+func _apply_stats(value: UnitStats) -> void:
+	if value == null or not is_node_ready():
 		return
 
-	if not is_node_ready():
-		await ready
-
-	# Nạp ảnh sprite sheet từ skin_path trong stats.
-	# SpriteAnimator (gắn ở Skin) tự cắt frame theo hàng, không cần tọa độ atlas.
-	if value.skin_path != "" and ResourceLoader.exists(value.skin_path):
+	# Nap anh sprite sheet tu skin_path trong stats.
+	# SpriteAnimator (gan o Skin) tu cat frame theo hang, khong can toa do atlas.
+	if is_instance_valid(skin) and value.skin_path != "" and ResourceLoader.exists(value.skin_path):
 		skin.texture = load(value.skin_path)
-		# Đổi sheet -> phải theo lại đồng hồ animation của sheet đó (xem skin.gd).
+		# Doi sheet -> phai theo lai dong ho animation cua sheet do (xem skin.gd).
 		skin.rebind()
 
-	# Viền tự theo rarity trong stats (không cần chọn tay).
-	if is_node_ready() and rarity_outline != null and rarity_outline.has_method("apply_stats"):
+	# Vien tu theo rarity trong stats (khong can chon tay).
+	if is_instance_valid(rarity_outline) and rarity_outline.has_method("apply_stats"):
 		rarity_outline.apply_stats(value)
 
 
