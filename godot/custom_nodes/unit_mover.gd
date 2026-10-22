@@ -56,7 +56,12 @@ const NO_AREA := -1
 ## Bat/tat vien (o + ca khu) cua MOI vung. UnitMover goi cai nay — vien chi hien
 ## khi dang keo 1 unit, giong bai giang ep5. Vung ban (ep7) cung bat/tat theo.
 func _set_highlighters(enabled: bool) -> void:
-	for area: PlayArea in play_areas:
+	for i in play_areas.size():
+		var area: PlayArea = play_areas[i]
+		# Trong tran, arena da khoa (quan arena tam go khoi luoi). Keo quan
+		# bench chi sang o bench, khong sang vien arena gay hieu nham.
+		if enabled and _is_battling() and i == 0:
+			continue
 		if area.tile_highlighter:
 			area.tile_highlighter.enabled = enabled
 		if area.area_border:

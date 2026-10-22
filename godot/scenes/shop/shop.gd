@@ -176,8 +176,9 @@ func _on_card_pressed(card: CardView) -> void:
 	if stats == null:
 		return
 	# Sinh unit TRUOC khi tru vang: het cho thi khong ban (khong mat tien oan).
-	if spawner != null and spawner.spawn_unit(stats) == null:
-		push_warning("Shop: het cho (bench + arena deu day) -> khong mua duoc.")
+	# Bench day nhung mua du bo 3 -> UnitSpawner gop ngay, giong TFT.
+	if spawner != null and spawner.buy_unit(stats) == null:
+		push_warning("Shop: het cho va khong the gop -> khong mua duoc.")
 		return
 	player_stats.gold -= card.get_cost()
 	card.set_sold(true)

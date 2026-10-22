@@ -13,9 +13,9 @@ border_width_bottom = 1
 border_color = Color(0.38, 0.25, 0.14, 1)
 
 [node name="TeamSizeUI" type="PanelContainer"]
-custom_minimum_size = Vector2(46, 24)
-offset_right = 46.0
-offset_bottom = 24.0
+custom_minimum_size = Vector2(76, 40)
+offset_right = 76.0
+offset_bottom = 40.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_team")
 script = ExtResource("1_team")
@@ -23,10 +23,10 @@ script = ExtResource("1_team")
 [node name="Margin" type="MarginContainer" parent="."]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/margin_left = 4
-theme_override_constants/margin_top = 1
-theme_override_constants/margin_right = 4
-theme_override_constants/margin_bottom = 1
+theme_override_constants/margin_left = 6
+theme_override_constants/margin_top = 4
+theme_override_constants/margin_right = 6
+theme_override_constants/margin_bottom = 4
 
 [node name="HBox" type="HBoxContainer" parent="Margin"]
 layout_mode = 2
@@ -39,14 +39,15 @@ layout_mode = 2
 size_flags_horizontal = 3
 mouse_filter = 2
 theme_override_fonts/font = ExtResource("3_font")
-theme_override_font_sizes/font_size = 16
+theme_override_font_sizes/font_size = 28
 text = "0/1"
 horizontal_alignment = 1
+vertical_alignment = 1
 
 [node name="TooManyUnitsIcon" type="TextureRect" parent="Margin/HBox"]
 unique_name_in_owner = true
 visible = false
-custom_minimum_size = Vector2(14, 14)
+custom_minimum_size = Vector2(22, 22)
 layout_mode = 2
 mouse_filter = 2
 modulate = Color(1, 0.35, 0.3, 1)

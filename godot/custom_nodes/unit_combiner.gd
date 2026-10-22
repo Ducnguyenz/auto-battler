@@ -71,6 +71,46 @@ func queue_update() -> void:
 		_timer.start()
 
 
+## Khi bench day: mua them 1 unit co the gop ngay voi 2 con cung ten/tier
+## dang co (giong TFT). Khong can o trong cho unit moi.
+func can_purchase_combine(stats: UnitStats) -> bool:
+	return _purchase_pair(stats).size() == 2
+
+
+## Gop unit vua mua (chi co stats, chua len luoi) voi 2 record dang co.
+## Tra ve record song sau khi len tier, null neu khong du bo.
+func purchase_combine(stats: UnitStats) -> UnitRec:
+	var pair := _purchase_pair(stats)
+	if pair.size() < 2:
+		return null
+	var survivor := pair[0]
+	var victim := pair[1]
+	# Record tam cho ban vua mua de dung chung hieu ung / signal nhu gop thuong.
+	# No khong nam trong luoi nen despawn chi don record, khong mat o that.
+	var incoming := UnitRec.new(stats)
+	incoming.pos = victim.pos
+	if not _combine(survivor, victim, incoming):
+		return null
+	# Co the con 2 con cung ten o tier moi -> de _run noi tiep chuoi gop.
+	queue_update()
+	return survivor
+
+
+## 2 record cung ten + tier, sap theo id de ket qua on dinh.
+func _purchase_pair(stats: UnitStats) -> Array[UnitRec]:
+	var out: Array[UnitRec] = []
+	if stats == null or stats.name == "" or stats.tier >= MAX_TIER or spawner == null:
+		return out
+	for rec: UnitRec in spawner.get_all_records():
+		if rec == null or rec.stats == null:
+			continue
+		if rec.stats.name == stats.name and rec.stats.tier == stats.tier:
+			out.append(rec)
+			if out.size() == 2:
+				break
+	return out
+
+
 func _on_buffer_timeout() -> void:
 	if _running:
 		_pending = true

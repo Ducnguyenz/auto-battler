@@ -1,0 +1,16 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scenes/start_battle_button/start_battle_button.gd" id="1_btn"]
+[ext_resource type="FontFile" uid="uid://x0ntkotj58vs" path="res://assets/fonts/m5x7.ttf" id="2_font"]
+
+[node name="StartBattleButton" type="Button"]
+custom_minimum_size = Vector2(108, 40)
+offset_right = 108.0
+offset_bottom = 40.0
+tooltip_text = "Start battle"
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_fonts/font = ExtResource("2_font")
+theme_override_font_sizes/font_size = 28
+text = "FIGHT"
+script = ExtResource("1_btn")

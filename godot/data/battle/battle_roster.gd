@@ -1,22 +1,19 @@
 class_name BattleRoster
 extends RefCounted
-## Gom du lieu unit de dua vao tran, KHONG tao node.
+## Gom du lieu unit tu ARENA de dua vao tran, KHONG tao node.
 ##
-## Uu tien unit dang o Arena. Neu Arena trong thi lay unit o Bench de test.
-## Ca hai deu trong -> chi in debug (chua lam popup thong bao).
+## Bench la vung rieng: khong tham gia tran, khong fallback. Arena trong thi
+## khong co roster -> nut FIGHT bi khoa. Du lieu arena duoc copy ra
+## BattleUnitData truoc khi arena bi tam go khoi luoi (xem BattleHandler).
 
 
-## Tra ve danh sach BattleUnitData. Rong = khong co unit nao.
-static func build(arena: PlayArea, bench: PlayArea,
+## Tra ve danh sach BattleUnitData. Rong = arena khong co unit nao.
+static func build(arena: PlayArea,
 		team: UnitStats.Team = UnitStats.Team.PLAYER) -> Array[BattleUnitData]:
 	var out: Array[BattleUnitData] = []
 	var source := _records_of(arena)
 	if source.is_empty():
-		source = _records_of(bench)
-		if not source.is_empty():
-			print("BattleRoster: arena trong, lay unit tu bench.")
-	if source.is_empty():
-		print("BattleRoster: khong co unit nao trong arena/bench.")
+		print("BattleRoster: arena trong, khong co unit nao de vao tran.")
 		return out
 
 	for rec: UnitRec in source:
@@ -27,6 +24,33 @@ static func build(arena: PlayArea, bench: PlayArea,
 		data.anim = rec.anim
 		data.flip = rec.flip
 		data.phase = rec.phase
+		data.hp = rec.hp
+		data.hp_max = rec.hp_max
+		data.mp = rec.mp
+		data.mp_max = rec.mp_max
+		data.stamina = rec.stamina
+		data.stamina_max = rec.stamina_max
+		out.append(data)
+	return out
+
+
+## So unit co the vao tran (chi arena).
+static func count(arena: PlayArea) -> int:
+	return _records_of(arena).size()
+
+
+## Du lieu enemy dat theo cac o co dinh (thuong la 5 zombie test cua ep3).
+static func build_enemy(stats: UnitStats, area: PlayArea,
+		tiles: Array[Vector2i], team: UnitStats.Team = UnitStats.Team.ENEMY) -> Array[BattleUnitData]:
+	var out: Array[BattleUnitData] = []
+	if stats == null or area == null:
+		return out
+	for tile: Vector2i in tiles:
+		if not area.is_tile_in_bounds(tile):
+			continue
+		var data := BattleUnitData.new(stats, team)
+		data.pos = area.get_global_from_tile(tile)
+		data.anim = "idle"
 		out.append(data)
 	return out
 

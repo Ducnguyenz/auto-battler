@@ -106,6 +106,39 @@ func free_slot_for(rec: UnitRec) -> void:
 	_detach(rec)
 
 
+## Tam go TOAN BO record khoi luoi (van giu record + vi tri) de cat hoan toan
+## khoi field / combiner trong luc danh. Dung cho arena khi vao tran.
+func detach_units() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if grid == null:
+		return out
+	for rec: UnitRec in grid.get_all_units():
+		if rec == null:
+			continue
+		out.append({"rec": rec, "tile": rec.tile, "pos": rec.pos})
+		grid.remove_unit(rec)
+	return out
+
+
+## Gan lai cac record da tam go. Uu tien dung o cu; neu o da bi chiem (khong
+## nen xay ra vi arena bi khoa trong tran) thi lay o trong dau tien.
+func restore_units(snapshot: Array[Dictionary]) -> void:
+	if grid == null:
+		return
+	for entry: Dictionary in snapshot:
+		var rec := entry.get("rec") as UnitRec
+		if rec == null:
+			continue
+		var tile: Vector2i = entry.get("tile", Vector2i(-1, -1))
+		if tile.x < 0 or tile.y < 0 or grid.is_tile_occupied(tile):
+			tile = grid.get_first_empty_tile()
+			if tile.x < 0:
+				continue
+		grid.add_unit(tile, rec)
+		rec.area = self
+		rec.pos = entry.get("pos", rec.pos)
+
+
 ## Yeu cua dat 1 record. Tra ve vi tri record PHAI dung.
 ##   - tha TRONG luoi    -> snap vao o (uu tien o trong gan nay)
 ##   - tha NGOAI luoi    -> giu nguyen vi tri thay (tu do)

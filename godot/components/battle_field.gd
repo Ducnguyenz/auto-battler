@@ -1,0 +1,275 @@
+class_name BattleField
+extends Node2D
+## Ve unit TRONG TRAN bang 1 lan MultiMesh (khong tao node cho tung unit).
+##
+## Du lieu nam o BattleUnitData (data/battle/battle_unit_data.gd). Field chi doc
+## danh sach do, ghep atlas theo (sheet, animation) va ve:
+##   Units : 1 instance / unit
+##   Bars  : 2 instance / unit (HP + stamina + mana trong 1 quad, giong UnitField)
+##
+## Dung lai shader/atlas cua UnitField de giao dien tran va man chuan bi giong nhau.
+## Khong co hover/keo: unit trong tran khong phai doi tuong drag.
+
+const UNIT_SHADER := preload("res://shader/unit_mesh.gdshader")
+const BAR_SHADER := preload("res://shader/unit_bar.gdshader")
+
+## Cung he so voi UnitField (1 pixel sheet = 2 pixel man hinh).
+const SCALE := Vector2(2, 2)
+const SPRITE_OFFSET := Vector2(0, -24)
+const BAR_OFFSET := Vector2(0, -50)
+const BAR_QUAD := Vector2(16, 6)
+
+const TIER_BORDER_COLORS := [
+	Color("84451c"),
+	Color("c9c9d2"),
+	Color("ffd24a"),
+	Color("7fe9ff"),
+]
+
+## Tien to khoa dong ho de tran va man chuan bi khong dung chung clock: khi
+## BattleField bi xoa, UnitField dang dung clock cung sheet se khong bi dung theo.
+const CLOCK_PREFIX := "battle|"
+
+var _atlas: UnitMeshAtlas
+## key "battle|<sheet>|<anim>" -> { band, clock, slots, last_frame }
+var _bands := {}
+var _data: Array[BattleUnitData] = []
+var _dirty := true
+
+var _units_mm: MultiMesh
+var _bars_mm: MultiMesh
+var _units_mat: ShaderMaterial
+var _bar_mats: Array[ShaderMaterial] = []
+
+## Autoload UnitAnim; null khi chay test bang --script.
+var _anim: Node
+var _own_clocks := {}
+
+
+func _ready() -> void:
+	_anim = get_node_or_null(^"/root/UnitAnim")
+	_atlas = UnitMeshAtlas.new(UnitSkin.COLS, Vector2i(UnitSkin.FRAME_W, UnitSkin.FRAME_H), 16)
+	_build_layers()
+	z_index = -390
+	visible = false
+	set_process(true)
+
+
+func _build_layers() -> void:
+	_units_mm = _make_multimesh(UnitSkin.FRAME_W, UnitSkin.FRAME_H)
+	_units_mat = _make_unit_material()
+	var units := MultiMeshInstance2D.new()
+	units.name = "Units"
+	units.multimesh = _units_mm
+	units.material = _units_mat
+	units.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	add_child(units)
+
+	_bars_mm = _make_multimesh(int(BAR_QUAD.x), int(BAR_QUAD.y))
+	_bar_mats.append(_make_bar_material())
+	var bars := MultiMeshInstance2D.new()
+	bars.name = "Bars"
+	bars.multimesh = _bars_mm
+	bars.material = _bar_mats[0]
+	bars.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	add_child(bars)
+
+
+func _make_multimesh(w: int, h: int) -> MultiMesh:
+	var quad := QuadMesh.new()
+	quad.size = Vector2(w, h)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_2D
+	mm.use_custom_data = true
+	mm.mesh = quad
+	mm.instance_count = 0
+	return mm
+
+
+func _make_unit_material() -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = UNIT_SHADER
+	_apply_atlas_params(mat)
+	mat.set_shader_parameter("thickness", 1)
+	mat.set_shader_parameter("boost", 1.0)
+	return mat
+
+
+func _apply_atlas_params(mat: ShaderMaterial) -> void:
+	mat.set_shader_parameter("atlas", _atlas.texture())
+	mat.set_shader_parameter("frame_uv_size", _atlas.frame_uv_size())
+	mat.set_shader_parameter("pad_uv", Vector2.ZERO)
+
+
+func _make_bar_material() -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = BAR_SHADER
+	mat.set_shader_parameter("quad_px", BAR_QUAD)
+	mat.set_shader_parameter("tier1_border", TIER_BORDER_COLORS[0])
+	mat.set_shader_parameter("tier2_border", TIER_BORDER_COLORS[1])
+	mat.set_shader_parameter("tier3_border", TIER_BORDER_COLORS[2])
+	mat.set_shader_parameter("tier4_border", TIER_BORDER_COLORS[3])
+	return mat
+
+
+## Cap nhat toan bo danh sach unit dang co trong tran.
+func set_units(units: Array[BattleUnitData]) -> void:
+	_data = units.duplicate()
+	_dirty = true
+
+
+## Xoa sach lop tran (khi ket thuc tran).
+func clear() -> void:
+	_data.clear()
+	if _units_mm != null:
+		_units_mm.instance_count = 0
+	if _bars_mm != null:
+		_bars_mm.instance_count = 0
+	for key in _bands.keys():
+		_release_clock(_bands[key]["clock"] as UnitAnimClock, key)
+	_bands.clear()
+	visible = false
+	_dirty = false
+
+
+func _exit_tree() -> void:
+	for key in _bands.keys():
+		_release_clock(_bands[key]["clock"] as UnitAnimClock, key)
+	_bands.clear()
+
+
+func _process(delta: float) -> void:
+	_tick_own_clocks(delta)
+	if _dirty:
+		_rebuild()
+	_tick_anim()
+
+
+func _tick_own_clocks(delta: float) -> void:
+	for key in _own_clocks:
+		(_own_clocks[key] as UnitAnimClock).tick(delta)
+
+
+func _tick_anim() -> void:
+	for key in _bands:
+		var b: Dictionary = _bands[key]
+		var c: UnitAnimClock = b["clock"]
+		if c == null or c.frame == int(b["last_frame"]):
+			continue
+		b["last_frame"] = c.frame
+		var band := int(b["band"])
+		for i: int in (b["slots"] as Array):
+			if i >= 0 and i < _data.size():
+				_write_unit(i, _data[i], band, c.frame)
+
+
+func _rebuild() -> void:
+	_dirty = false
+	_data.sort_custom(func(a: BattleUnitData, b: BattleUnitData) -> bool:
+		return a.pos.y < b.pos.y)
+	var n := _data.size()
+	if _units_mm.instance_count != n:
+		_units_mm.instance_count = n
+	if _bars_mm.instance_count != n * 2:
+		_bars_mm.instance_count = n * 2
+
+	for key in _bands:
+		(_bands[key]["slots"] as Array).clear()
+
+	for i in n:
+		var data := _data[i]
+		var key := _band_key(data)
+		var band := _band_for(data)
+		data.slot = i
+		_write_unit(i, data, band, _clock_frame(key))
+		_write_bars(_bars_mm, i * 2, data)
+		(_bands[key]["slots"] as Array).append(i)
+
+	_prune_bands()
+
+
+func _band_key(data: BattleUnitData) -> String:
+	var path := data.stats.skin_path if data.stats != null else ""
+	return CLOCK_PREFIX + path + "|" + data.anim
+
+
+func _clock_frame(key: String) -> int:
+	if not _bands.has(key):
+		return 0
+	var c: UnitAnimClock = _bands[key]["clock"]
+	return c.frame if c != null else 0
+
+
+func _band_for(data: BattleUnitData) -> int:
+	var key := _band_key(data)
+	if _bands.has(key):
+		return int(_bands[key]["band"])
+
+	var anim := data.anim
+	if not UnitSkin.ANIMS.has(anim):
+		anim = "idle"
+	var info: Array = UnitSkin.ANIMS[anim]
+	var row := int(info[0])
+	var frames := int(info[1])
+	var path := data.stats.skin_path if data.stats != null else ""
+	var tex := load(path) as Texture2D
+	var tex_before := _atlas.texture()
+	var band := _atlas.add_band(tex, row, key)
+	if _atlas.texture() != tex_before:
+		_apply_atlas_params(_units_mat)
+	var clock := _ensure_clock(CLOCK_PREFIX + path, anim, row, frames)
+	_bands[key] = {"band": band, "clock": clock, "slots": [], "last_frame": -1}
+	return band
+
+
+func _ensure_clock(sheet_key: String, anim: String, row: int, frames: int) -> UnitAnimClock:
+	if _anim != null:
+		var c: UnitAnimClock = _anim.clock_for(sheet_key, anim)
+		if c.anim != anim:
+			c.setup(anim, row, frames, UnitSkin.default_loop(anim), UnitSkin.DEFAULT_FPS)
+			c.restart()
+		elif not c.playing and c.loop:
+			c.restart()
+		return c
+	var key := sheet_key + "|" + anim
+	var own: UnitAnimClock = _own_clocks.get(key)
+	if own == null:
+		own = UnitAnimClock.new()
+		own.setup(anim, row, frames, UnitSkin.default_loop(anim), UnitSkin.DEFAULT_FPS)
+		own.restart()
+		_own_clocks[key] = own
+	return own
+
+
+func _write_unit(i: int, data: BattleUnitData, band: int, col: int) -> void:
+	var flags := 1.0 if data.flip else 0.0
+	_units_mm.set_instance_transform_2d(i,
+		Transform2D(0.0, SCALE, 0.0, data.pos + SPRITE_OFFSET))
+	_units_mm.set_instance_custom_data(i, Color(col, band, flags, data.phase))
+
+
+func _write_bars(mm: MultiMesh, i: int, data: BattleUnitData) -> void:
+	mm.set_instance_transform_2d(i,
+		Transform2D(0.0, SCALE, 0.0, data.pos + BAR_OFFSET))
+	var tier := 0.0
+	if data.stats != null:
+		tier = float(clampi(data.stats.tier, 1, 4) - 1) / 3.0
+	mm.set_instance_custom_data(i,
+		Color(data.hp_ratio(), data.mp_ratio(), data.stamina_ratio(), tier))
+
+
+func _prune_bands() -> void:
+	for key in _bands.keys():
+		var b: Dictionary = _bands[key]
+		if (b["slots"] as Array).size() > 0:
+			continue
+		_release_clock(b["clock"] as UnitAnimClock, key)
+		_bands.erase(key)
+
+
+func _release_clock(c: UnitAnimClock, key: String) -> void:
+	if c == null:
+		return
+	if _anim != null:
+		_anim.release(c, self)
+	_own_clocks.erase(key)

@@ -124,6 +124,21 @@ func _setup_game_state() -> void:
 	var mover := parent.get_node_or_null("UnitMover") as UnitMover
 	if mover != null:
 		mover.game_state = game_state
+	_setup_battle_handler(parent)
+
+
+## Tao BattleHandler runtime (khong sua arena.tscn). Handler tu tao BattleField
+## va lang nghe GameState; UnitSpawner chi noi day du cac tham chieu.
+func _setup_battle_handler(parent: Node) -> void:
+	if parent == null or get_node_or_null("BattleHandler") != null:
+		return
+	var handler := BattleHandler.new()
+	handler.name = "BattleHandler"
+	handler.game_state = game_state
+	handler.arena = game_area
+	# Gan vao chinh spawner: luc _ready, node cha (Units) dang ban them con nen
+	# khong the add_child vao parent ngay duoc.
+	add_child(handler)
 
 
 func _is_battling() -> bool:
@@ -165,9 +180,26 @@ func spawn_unit(stats: UnitStats, anim := "") -> UnitRec:
 	var pick := _resolve_placement(UnitPlacement.Area.AUTO, Vector2i(-1, -1), Callable(self, "_grid_occupied"))
 	if pick.is_empty():
 		# TODO: thay bang popup bao nguoi choi het cho.
-		push_warning("UnitSpawner: het cho (bench lan arena deu day) -> khong sinh unit.")
+		if _is_battling():
+			push_warning("UnitSpawner: bench day, arena dang khoa trong tran -> khong sinh unit.")
+		else:
+			push_warning("UnitSpawner: het cho (bench lan arena deu day) -> khong sinh unit.")
 		return null
 	return _place(stats, pick[0], pick[1], anim, false)
+
+
+## Mua tu shop. Bench day nhung mua con nay se du bo 3 -> gop ngay nhu TFT,
+## khong can o trong. Cac truong hop khac giu nguyen spawn_unit().
+func buy_unit(stats: UnitStats) -> UnitRec:
+	if stats == null:
+		push_warning("UnitSpawner: UnitStats = null, khong mua duoc unit.")
+		return null
+	if bench != null and bench.grid != null and bench.grid.is_grid_full() \
+			and _combiner != null and _combiner.can_purchase_combine(stats):
+		var merged := _combiner.purchase_combine(stats)
+		if merged != null:
+			return merged
+	return spawn_unit(stats)
 
 
 ## Thu hoi 1 record (ban, gop, bi giet...): bo khoi luoi -> khong con duoc ve.

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="UnitStats" load_steps=2 format=3 uid="uid://c0gdg1d6v1drn"]
+
+[ext_resource type="Script" uid="uid://fafauto4nd4o" path="res://data/units/unit_stats.gd" id="1_uh664"]
+
+[resource]
+script = ExtResource("1_uh664")
+name = "Zombie"
+rarity = 0
+gold_cost = 1
+pool_count = 5
+skin_path = "res://assets/monsters/demon.png"
+team = 1
+metadata/_custom_type_script = "uid://fafauto4nd4o"
