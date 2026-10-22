@@ -40,6 +40,7 @@ static func count(arena: PlayArea) -> int:
 
 
 ## Du lieu enemy dat theo cac o co dinh (thuong la 5 zombie test cua ep3).
+## `tiles` la toa do LOCAL cua `area` (san phai), khong phai toa do san trai.
 static func build_enemy(stats: UnitStats, area: PlayArea,
 		tiles: Array[Vector2i], team: UnitStats.Team = UnitStats.Team.ENEMY) -> Array[BattleUnitData]:
 	var out: Array[BattleUnitData] = []
@@ -51,6 +52,8 @@ static func build_enemy(stats: UnitStats, area: PlayArea,
 		var data := BattleUnitData.new(stats, team)
 		data.pos = area.get_global_from_tile(tile)
 		data.anim = "idle"
+		# Enemy o san phai quay sang trai de doi dien voi player.
+		data.flip = team == UnitStats.Team.ENEMY
 		out.append(data)
 	return out
 

@@ -136,6 +136,7 @@ func _setup_battle_handler(parent: Node) -> void:
 	handler.name = "BattleHandler"
 	handler.game_state = game_state
 	handler.arena = game_area
+	handler.enemy_area = get_node_or_null("../../Fields/EnemyPlayArea") as PlayArea
 	# Gan vao chinh spawner: luc _ready, node cha (Units) dang ban them con nen
 	# khong the add_child vao parent ngay duoc.
 	add_child(handler)
