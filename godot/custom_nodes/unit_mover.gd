@@ -28,6 +28,9 @@ extends Node
 
 ## Cac vung luoi do mover quan ly (arena, bench...).
 @export var play_areas: Array[PlayArea] = []
+## Phase cua van. Dang BATTLE thi khong cho keo unit tu bench vao arena.
+## UnitSpawner tu tao va gan resource nay luc chay (xem _setup_game_state).
+@export var game_state: GameState
 
 ## Am khi dat unit xuong o / tra ve cho cu. Tam dung touch_ground.
 @export var unit_place_sound: AudioStream = AudioCues.UNIT_PLACE
@@ -107,9 +110,15 @@ func drop_record(rec: UnitRec, starting_position: Vector2) -> void:
 
 	var drop_area := play_areas[drop_index]
 	var drop_tile := drop_area.get_tile_from_global(rec.pos)
+	var origin_index := get_play_area_index_for_position(starting_position)
+
+	# Dang danh: bench -> arena bi chan (phai xep quan o phase chuan bi).
+	# Arena -> bench van cho phep, giong bai giang.
+	if _is_battling() and origin_index == 1 and drop_index == 0:
+		reset_record_to_starting_position(starting_position, rec)
+		return
 
 	# DOI CHO: o dich da co unit khac VA biet cho xuat phat -> day no ve cho cu.
-	var origin_index := get_play_area_index_for_position(starting_position)
 	if origin_index != NO_AREA:
 		var origin_area := play_areas[origin_index]
 		var origin_tile := origin_area.get_tile_from_global(starting_position)
@@ -119,6 +128,10 @@ func drop_record(rec: UnitRec, starting_position: Vector2) -> void:
 
 	_move_record(rec, drop_area, drop_tile, starting_position)
 	SFXPlayer.play(unit_place_sound)
+
+
+func _is_battling() -> bool:
+	return game_state != null and game_state.current_phase == GameState.Phase.BATTLE
 
 
 ## CHI SO vung luoi chua 1 diem the gioi (giong ep5):

@@ -3,6 +3,9 @@ class_name UnitStats
 extends Resource
 
 enum Rarity {COMMON, UNCOMMON, RARE, LEGENDARY}
+## Phe cua unit. Truoc tran chi co y nghia voi du lieu; tran dau se dung de
+## phan biet doi hinh va chon muc tieu. File .tres cu mac dinh PLAYER.
+enum Team {PLAYER, ENEMY}
 
 const RARITY_COLORS := {
 	Rarity.COMMON: Color("124a2e"),
@@ -15,6 +18,7 @@ const RARITY_COLORS := {
 
 @export_category("Data")
 @export var rarity: Rarity 
+@export var team: Team = Team.PLAYER
 @export var gold_cost := 1
 ## Toc he / he cua unit — hien toi da 2 dong o goc trai the (vd ["Human", "Fighter"]).
 ## De trong -> the hien placeholder "Human" / "Elf" de giu cho.

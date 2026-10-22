@@ -6,8 +6,8 @@ extends Node2D
 ##
 ## Sinh ra la 1 UnitRec (DU LIEU), khong phai node: components/unit_field.gd ve
 ## bang MultiMesh, custom_nodes/unit_mover.gd lo keo/tha. Xem components/unit_rec.gd.
-## (Node that scenes/unit/unit.tscn + UnitPool de danh cho giai doan TRAN DAU —
-## luc do ghi node vao `rec.unit` thi field tu nhuong phan ve cho node.)
+## Du lieu TRAN DAU la BattleUnitData (data/battle/battle_unit_data.gd) — cung la
+## RefCounted, khong tao node. `rec.unit` + UnitPool la duong cu, giu lai de test.
 ##
 ## [XEP LEVEL BANG TAY]
 ## Ban bai giang (season1_episode_06) dat unit bang cach keo PREFAB Unit vao scene
@@ -36,6 +36,10 @@ extends Node2D
 
 signal unit_spawned(rec: UnitRec)
 
+## Resource mac dinh de tao GameState runtime. Moi arena nhan 1 ban sao rieng,
+## tranh 2 scene dung chung phase.
+const DEFAULT_GAME_STATE := preload("res://data/battle/game_state.tres")
+
 @export_group("Vung")
 ## Xep vao day truoc (bench).
 @export var bench: PlayArea
@@ -58,7 +62,10 @@ signal unit_spawned(rec: UnitRec)
 ## Do cao bat dau roi xuong (pixel), chi co tac dung khi spawn_duration > 0.
 @export_range(0.0, 64.0, 1.0, "suffix:px") var spawn_drop_height := 12.0
 
-@export_group("Tran dau (chua dung)")
+@export_group("Tran dau")
+## Phase dung chung voi UnitMover. De trong = UnitSpawner tu tao 1 ban sao luc
+## chay va gan cho UnitMover (khong can sua arena.tscn).
+@export var game_state: GameState
 ## Noi chua THUC THE that khi tran dau bat dau. De trong = cha cua node nay.
 @export var unit_parent: Node
 ## Pool thuc the that (xem components/unit_pool.gd). Hien tai chua dung.
@@ -95,6 +102,7 @@ var _combiner: UnitCombiner
 func _ready() -> void:
 	if Engine.is_editor_hint():
 		return  # trong editor: chi ve xem truoc, KHONG sinh unit
+	_setup_game_state()
 	if unit_parent == null:
 		unit_parent = get_parent()
 	_setup_combiner()
@@ -103,6 +111,23 @@ func _ready() -> void:
 	for stats: UnitStats in initial_units:
 		spawn_unit(stats)
 	set_process(force_preview)
+
+
+## Tao GameState neu scene chua gan, roi chia se cung resource cho UnitMover.
+## Nho vay khong phai sua arena.tscn (scene dang duoc bao ve).
+func _setup_game_state() -> void:
+	if game_state == null:
+		game_state = DEFAULT_GAME_STATE.duplicate() as GameState
+	var parent := get_parent()
+	if parent == null:
+		return
+	var mover := parent.get_node_or_null("UnitMover") as UnitMover
+	if mover != null:
+		mover.game_state = game_state
+
+
+func _is_battling() -> bool:
+	return game_state != null and game_state.current_phase == GameState.Phase.BATTLE
 
 
 ## Bat `force_preview` tu test = bat luon _process de ve lai (xem _draw).
@@ -168,6 +193,10 @@ func despawn(rec: UnitRec) -> void:
 ## gia lap (xem _simulate) — nho vay 2 duong luon giong nhau, sua 1 cho la du.
 func _resolve_placement(area_mode: int, tile: Vector2i, occupied: Callable) -> Array:
 	for area: PlayArea in _areas_for_mode(area_mode):
+		# Dang danh thi khong sinh them unit vao arena. Bench van nhan (shop mua
+		# trong tran se xep vao bench, giong bai giang).
+		if _is_battling() and game_area != null and area == game_area:
+			continue
 		if not _has_grid(area):
 			continue
 		var t := tile

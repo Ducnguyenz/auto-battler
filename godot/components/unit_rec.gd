@@ -7,8 +7,8 @@ extends RefCounted
 ## _process rieng cho tung con). Moi thu hien thi do components/unit_field.gd ve
 ## bang MultiMeshInstance2D; con vi tri / o / trang thai nam o day.
 ##
-## Node that (scenes/unit/unit.tscn) de danh cho giai doan TRAN DAU (unit co
-## HP/mana/trang thai chien dau that) — xem `unit` o duoi.
+## Du lieu TRAN DAU la BattleUnitData (data/battle/battle_unit_data.gd): cung la
+## RefCounted, khong tao node. `unit` o duoi la duong cu, giu lai cho test ep10.
 ##
 ## Vong doi 1 record:
 ##   UnitSpawner.spawn_unit(stats)  -> tao record + xep vao o trong (PlayArea)
