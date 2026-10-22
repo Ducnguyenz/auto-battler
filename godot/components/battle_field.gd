@@ -35,6 +35,9 @@ var _atlas: UnitMeshAtlas
 var _bands := {}
 var _data: Array[BattleUnitData] = []
 var _dirty := true
+## data -> "_band_key" cua lan rebuild gan nhat. Dung de phat hien anim doi
+## (vi du idle -> run) ma khong phai rebuild moi frame.
+var _last_anim_keys := {}
 
 var _units_mm: MultiMesh
 var _bars_mm: MultiMesh
@@ -118,9 +121,32 @@ func set_units(units: Array[BattleUnitData]) -> void:
 	_dirty = true
 
 
+## Goi moi frame sau khi BattleSim tick. Chi ghi lai transform / thanh bar;
+## neu animation cua unit doi thi danh dau de _rebuild() chay o frame sau.
+func sync_positions() -> void:
+	if _dirty or _data.is_empty() or _units_mm == null:
+		return
+	for data: BattleUnitData in _data:
+		if _last_anim_keys.get(data, "") != _band_key(data):
+			_dirty = true
+			return
+	for i in _data.size():
+		var data := _data[i]
+		if data.slot != i:
+			continue
+		var key := _band_key(data)
+		if not _bands.has(key):
+			_dirty = true
+			return
+		var band := int(_bands[key]["band"])
+		_write_unit(i, data, band, _clock_frame(key))
+		_write_bars(_bars_mm, i * 2, data)
+
+
 ## Xoa sach lop tran (khi ket thuc tran).
 func clear() -> void:
 	_data.clear()
+	_last_anim_keys.clear()
 	if _units_mm != null:
 		_units_mm.instance_count = 0
 	if _bars_mm != null:
@@ -136,6 +162,7 @@ func _exit_tree() -> void:
 	for key in _bands.keys():
 		_release_clock(_bands[key]["clock"] as UnitAnimClock, key)
 	_bands.clear()
+	_last_anim_keys.clear()
 
 
 func _process(delta: float) -> void:
@@ -175,12 +202,14 @@ func _rebuild() -> void:
 
 	for key in _bands:
 		(_bands[key]["slots"] as Array).clear()
+	_last_anim_keys.clear()
 
 	for i in n:
 		var data := _data[i]
 		var key := _band_key(data)
 		var band := _band_for(data)
 		data.slot = i
+		_last_anim_keys[data] = key
 		_write_unit(i, data, band, _clock_frame(key))
 		_write_bars(_bars_mm, i * 2, data)
 		(_bands[key]["slots"] as Array).append(i)

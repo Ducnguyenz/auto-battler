@@ -3,7 +3,7 @@ extends Button
 ## Nut bat dau tran. Chi doi GameState sang BATTLE; BattleHandler lo phan con lai.
 ##
 ## Duoc HudBootstrap gan vao HUD luc chay (khong sua arena.tscn). So unit tinh
-## theo cung luat voi BattleRoster: chi tinh arena, bench khong tham gia tran.
+## theo arena; neu con cho, BattleHandler se keo them tu bench luc bat dau tran.
 
 @export var game_state: GameState
 @export var player_stats: PlayerStats

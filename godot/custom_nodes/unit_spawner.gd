@@ -136,7 +136,12 @@ func _setup_battle_handler(parent: Node) -> void:
 	handler.name = "BattleHandler"
 	handler.game_state = game_state
 	handler.arena = game_area
+	handler.bench_area = bench
 	handler.enemy_area = get_node_or_null("../../Fields/EnemyPlayArea") as PlayArea
+	# Shop nam tren HUD cung scene; lay cung resource de gioi han unit khop level.
+	var shop := get_node_or_null("../../HUD/Shop") as Shop
+	if shop != null:
+		handler.player_stats = shop.player_stats
 	# Gan vao chinh spawner: luc _ready, node cha (Units) dang ban them con nen
 	# khong the add_child vao parent ngay duoc.
 	add_child(handler)

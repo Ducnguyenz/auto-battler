@@ -8,10 +8,16 @@ extends Node
 ##   - arena      = san TRAI, 8x14, unit cua nguoi choi.
 ##   - enemy_area = san PHAI, 8x14, chi de lay vi tri cho enemy test.
 ## Enemy KHONG BAO GIO dat vao arena cua nguoi choi. Cac ham get_field_* ben
-## duoi la API chung de lay kich thuoc / rect / vi tri o cho giai doan sau.
+## duoi la API chung de lay kich thuoc / rect / vi tri o.
 ##
-## Pham vi ep3: chi dung tran (hien quan + 5 enemy test), chua co di chuyen /
-## tan cong / HP that. Cac buoc sau chi can sua BattleField/BattleUnitData.
+## Truoc khi vao tran, arena duoc keo day tu bench toi gioi han level (neu con
+## cho). Cac unit da keo se duoc tra lai arena sau tran nhu unit arena binh thuong.
+##
+## Ep4 (data-only):
+##   - BattleGrid ghep 2 san thanh luoi chung 16x14 (player x 0..7, enemy x 8..15).
+##   - BattleNavigation A* tren luoi chung, occupancy lay tu BattleUnitData.
+##   - BattleSim tick chon target / tim duong / di chuyen, chua tru HP.
+##   - BattleLog la sidecar JSONL, mac dinh TAT, dung de train AI sau nay.
 
 const ZOMBIE := preload("res://data/enemies/zombie.tres")
 ## 5 o enemy test, tinh theo luoi LOCAL cua EnemyPlayArea (8x14).
@@ -26,14 +32,28 @@ const ENEMY_TILES: Array[Vector2i] = [
 
 signal player_won
 signal enemy_won
+## So unit cua doi hinh thay doi (vao tran / unit chet / ket thuc tran).
+signal units_changed
+
+## So unit toi da khi khong tim thay PlayerStats (level 9 = 9 unit).
+const DEFAULT_MAX_TEAM_SIZE := 9
 
 @export var game_state: GameState
 ## San trai cua nguoi choi.
 @export var arena: PlayArea
 ## San phai cua enemy. De trong thi handler thu tim Fields/EnemyPlayArea.
 @export var enemy_area: PlayArea
+## Bench de tu dong keo unit vao arena truoc tran.
+@export var bench_area: PlayArea
+## Gioi han unit = level hien tai cua nguoi choi.
+@export var player_stats: PlayerStats
 
 var battle_field: BattleField
+var battle_grid: BattleGrid
+var battle_nav: BattleNavigation
+var battle_sim: BattleSim
+var battle_log: BattleLog
+var battle_nav_debug: BattleNavigationDebug
 var player_units: Array[BattleUnitData] = []
 var enemy_units: Array[BattleUnitData] = []
 var _active := false
@@ -51,15 +71,82 @@ func _ready() -> void:
 	if game_state != null and not game_state.changed.is_connected(_on_game_state_changed):
 		game_state.changed.connect(_on_game_state_changed)
 	_clean_up_fight()
+	set_process(true)
+	battle_nav_debug = BattleNavigationDebug.new()
+	battle_nav_debug.name = "BattleNavigationDebug"
+	battle_nav_debug.handler = self
+	add_child(battle_nav_debug)
+	battle_nav_debug.set_debug_visible(_nav_debug_enabled())
 
 
-## So unit se vao tran (chi tinh arena).
+## So unit cua doi hinh. Luc chuan bi tinh theo arena; trong tran lay tu
+## player_units vi arena da bi tam go khoi luoi (tranh HUD hien 0).
 func player_count() -> int:
+	if _active:
+		return player_units.size()
 	return BattleRoster.count(arena)
 
 
+## Gioi han unit theo level hien tai (level 9 = 9 unit).
+func max_team_size() -> int:
+	if player_stats != null:
+		return maxi(player_stats.level, 1)
+	return DEFAULT_MAX_TEAM_SIZE
+
+
+## Keo unit tu bench vao arena toi khi du gioi han hoac bench het unit.
+## Tra ve so unit da chuyen. Dung truoc khi copy roster vao tran.
+func fill_arena_from_bench() -> int:
+	if arena == null or arena.grid == null:
+		return 0
+	var bench := bench_area
+	if bench == null:
+		var spawner := get_parent() as UnitSpawner
+		if spawner != null:
+			bench = spawner.bench
+	if bench == null or bench.grid == null:
+		return 0
+
+	var limit := max_team_size()
+	var used := arena.grid.get_all_units().size()
+	if used >= limit:
+		return 0
+
+	var candidates := bench.grid.get_all_units()
+	# Uu tien trai sang phai / tren xuong duoi cho on dinh, de test va AI de doc.
+	candidates.sort_custom(func(a: UnitRec, b: UnitRec) -> bool:
+		if a.tile.y != b.tile.y:
+			return a.tile.y < b.tile.y
+		return a.tile.x < b.tile.x)
+
+	var moved := 0
+	for rec: UnitRec in candidates:
+		if used >= limit:
+			break
+		if rec == null or rec.stats == null:
+			continue
+		var tile := arena.grid.get_first_empty_tile()
+		if tile.x < 0:
+			break
+		bench.grid.remove_unit(rec)
+		arena.grid.add_unit(tile, rec)
+		rec.area = arena
+		rec.slide_to(arena.get_global_from_tile(tile), 0.0, 0.0)
+		used += 1
+		moved += 1
+
+	if moved > 0:
+		units_changed.emit()
+	return moved
+
+
+func _nav_debug_enabled() -> bool:
+	var value := OS.get_environment("AUTOBATTLER_NAV_DEBUG").strip_edges().to_lower()
+	return value in ["1", "true", "yes", "on"]
+
+
 # ---------------------------------------------------------------------------
-# API san trai / san phai
+# API san trai / san phai (toa do LOCAL cua tung san)
 # ---------------------------------------------------------------------------
 ## PlayArea cua 1 phe. PLAYER = san trai, ENEMY = san phai (null neu thieu).
 func get_field_area(team: UnitStats.Team) -> PlayArea:
@@ -100,6 +187,51 @@ func get_field_tile(team: UnitStats.Team, world_pos: Vector2) -> Vector2i:
 	return tile if area.is_tile_in_bounds(tile) else PlayArea.NO_TILE
 
 
+# ---------------------------------------------------------------------------
+# API luoi CHUNG 16x14 (dung cho navigation / train AI)
+# ---------------------------------------------------------------------------
+func get_battle_grid() -> BattleGrid:
+	return battle_grid
+
+
+func get_battle_size() -> Vector2i:
+	return battle_grid.size if battle_grid != null else Vector2i.ZERO
+
+
+func get_battle_rect() -> Rect2:
+	if battle_grid == null or not battle_grid.is_valid():
+		return Rect2()
+	return Rect2(battle_grid.origin,
+		Vector2(battle_grid.size) * battle_grid.cell_size)
+
+
+func get_battle_position(tile: Vector2i) -> Vector2:
+	if battle_grid == null or not battle_grid.is_in_bounds(tile):
+		return Vector2.ZERO
+	return battle_grid.to_world(tile)
+
+
+func get_battle_tile(world_pos: Vector2) -> Vector2i:
+	if battle_grid == null:
+		return PlayArea.NO_TILE
+	var tile := battle_grid.to_tile(world_pos)
+	return tile if battle_grid.is_in_bounds(tile) else PlayArea.NO_TILE
+
+
+## O local cua 1 san -> o luoi chung.
+func get_battle_tile_for(team: UnitStats.Team, local_tile: Vector2i) -> Vector2i:
+	if battle_grid == null:
+		return PlayArea.NO_TILE
+	return battle_grid.from_local(team, local_tile)
+
+
+## O luoi chung -> o local cua 1 san.
+func get_field_tile_from_battle(team: UnitStats.Team, battle_tile: Vector2i) -> Vector2i:
+	if battle_grid == null:
+		return PlayArea.NO_TILE
+	return battle_grid.to_local(team, battle_tile)
+
+
 ## Vi tri cac unit cua 1 phe. Trong tran lay tu BattleUnitData; luc chuan bi
 ## lay tu record dang nam tren san tuong ung.
 func get_unit_positions(team: UnitStats.Team) -> Array[Vector2]:
@@ -116,7 +248,9 @@ func get_unit_positions(team: UnitStats.Team) -> Array[Vector2]:
 	return out
 
 
-## O cua cac unit cua 1 phe (cung quy uoc voi get_unit_positions).
+## O cua cac unit cua 1 phe theo toa do LOCAL cua san do.
+## Luu y: unit da di sang san ben kia thi get_field_tile() tra NO_TILE; dung
+## get_battle_unit_tiles() neu can toa do luoi chung.
 func get_unit_tiles(team: UnitStats.Team) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
 	if _active:
@@ -130,8 +264,35 @@ func get_unit_tiles(team: UnitStats.Team) -> Array[Vector2i]:
 	return out
 
 
-## Debug nhanh giong ep3: Q loai player, E loai enemy.
+## O luoi CHUNG cua cac unit cua 1 phe (on dinh ca khi unit da di sang san kia).
+func get_battle_unit_tiles(team: UnitStats.Team) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	if not _active:
+		return out
+	for data: BattleUnitData in (enemy_units if team == UnitStats.Team.ENEMY else player_units):
+		out.append(data.tile)
+	return out
+
+
+func get_battle_unit_positions(team: UnitStats.Team) -> Array[Vector2]:
+	return get_unit_positions(team)
+
+
+## Duong dan file log cua tran hien tai / gan nhat ("" neu log dang tat).
+func get_battle_log_path() -> String:
+	return battle_log.path if battle_log != null else ""
+
+
+# ---------------------------------------------------------------------------
+# Vong doi tran
+# ---------------------------------------------------------------------------
+## Debug nhanh: B bat/tat path, Q loai player, E loai enemy.
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.physical_keycode == KEY_B:
+			if battle_nav_debug != null:
+				battle_nav_debug.toggle()
+			return
 	if not _active:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
@@ -150,7 +311,21 @@ func _on_game_state_changed() -> void:
 		_clean_up_fight()
 
 
+func _process(delta: float) -> void:
+	if not _active or battle_sim == null:
+		return
+	battle_sim.tick(delta)
+	if battle_field != null:
+		battle_field.sync_positions()
+	if battle_log != null:
+		battle_log.record_tick(
+			battle_sim.time, _all_units(), battle_sim.consume_actions())
+
+
 func _prepare_fight() -> void:
+	# Neu arena chua day gioi han thi keo them tu bench. Lam TRUOC khi copy
+	# roster de cac unit nay vao tran va duoc tra lai arena sau tran.
+	fill_arena_from_bench()
 	var players := BattleRoster.build(arena)
 	if players.is_empty():
 		# Chua co thong bao UI; chi debug theo yeu cau.
@@ -160,22 +335,57 @@ func _prepare_fight() -> void:
 
 	# Copy xong moi tam go arena khoi luoi: field/combiner khong con thay cac
 	# record nay, nen mua / gop unit tren bench khong dinh vao quan dang danh.
-	_arena_snapshot = arena.detach_units()
+	# Bat _active TRUOC khi detach: HUD se doc player_units thay vi thay arena
+	# vua trong va hien 0.
 	player_units = players
+	_active = true
+	_arena_snapshot = arena.detach_units()
 	if enemy_area != null:
 		enemy_units = BattleRoster.build_enemy(ZOMBIE, enemy_area, ENEMY_TILES)
 	else:
 		# Khong fallback ve san trai: thieu san phai thi khong dat enemy.
 		push_warning("BattleHandler: thieu EnemyPlayArea -> tran khong co enemy.")
 		enemy_units.clear()
-	_active = true
+
+	battle_grid = BattleGrid.from_areas(arena, enemy_area)
+	_assign_battle_tiles()
 	if battle_field != null:
 		battle_field.set_units(_all_units())
 		battle_field.visible = true
 
+	battle_sim = BattleSim.new()
+	battle_sim.setup(battle_grid, _all_units())
+	battle_nav = battle_sim.nav
+	_start_battle_log()
+	units_changed.emit()
+
+
+func _assign_battle_tiles() -> void:
+	if battle_grid == null or not battle_grid.is_valid():
+		return
+	for data: BattleUnitData in _all_units():
+		var tile := battle_grid.to_tile(data.pos)
+		if not battle_grid.is_in_bounds(tile):
+			tile = Vector2i.ZERO
+		data.tile = tile
+		data.home_tile = tile
+
+
+func _start_battle_log() -> void:
+	battle_log = BattleLog.new(BattleLog.logging_enabled())
+	if not battle_log.enabled:
+		return
+	var battle_id := "%d_%d" % [
+		int(Time.get_unix_time_from_system()), Time.get_ticks_msec()]
+	battle_log.begin(battle_id, battle_grid, _all_units())
+
 
 func _clean_up_fight() -> void:
+	if _active and battle_sim != null and battle_log != null and battle_log.is_open():
+		battle_log.end("aborted", battle_sim.time, _all_units())
 	_active = false
+	battle_sim = null
+	battle_nav = null
 	player_units.clear()
 	enemy_units.clear()
 	if battle_field != null:
@@ -183,6 +393,7 @@ func _clean_up_fight() -> void:
 	if arena != null and not _arena_snapshot.is_empty():
 		arena.restore_units(_arena_snapshot)
 		_arena_snapshot.clear()
+	units_changed.emit()
 
 
 func _all_units() -> Array[BattleUnitData]:
@@ -202,6 +413,13 @@ func remove_team(team: UnitStats.Team) -> void:
 		enemy_units.clear()
 	if battle_field != null:
 		battle_field.set_units(_all_units())
+	if battle_sim != null:
+		battle_sim.set_units(_all_units())
+	if battle_log != null:
+		battle_log.record_tick(
+			battle_sim.time if battle_sim != null else 0.0,
+			_all_units(), [], true)
+	units_changed.emit()
 	_check_end()
 
 
@@ -215,6 +433,9 @@ func _check_end() -> void:
 
 
 func _finish(player_is_winner: bool) -> void:
+	if battle_log != null and battle_log.is_open():
+		battle_log.end("player" if player_is_winner else "enemy",
+			battle_sim.time if battle_sim != null else 0.0, _all_units())
 	if game_state != null and game_state.current_phase == GameState.Phase.BATTLE:
 		game_state.current_phase = GameState.Phase.PREPARATION
 	if player_is_winner:

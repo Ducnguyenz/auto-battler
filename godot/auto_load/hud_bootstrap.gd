@@ -50,13 +50,26 @@ func _attach_to_hud(hud: CanvasLayer) -> bool:
 		return false
 
 	var stats := _get_player_stats(hud)
+	var handler := _get_battle_handler(arena)
 	if hud.get_node_or_null(TEAM_SIZE_NODE) == null:
-		_add_team_size(hud, grid, stats)
+		_add_team_size(hud, grid, stats, handler)
 	if hud.get_node_or_null(TRAITS_NODE) == null:
 		_add_traits(hud, grid)
 	if hud.get_node_or_null(START_BATTLE_NODE) == null:
 		_add_start_battle(hud, arena, grid, stats)
 	return true
+
+
+## Handler duoc UnitSpawner tao luc ready; co the chua co trong scene test.
+func _get_battle_handler(arena: Node) -> BattleHandler:
+	if arena == null:
+		return null
+	var spawner := arena.get_node_or_null("Units/UnitSpawner") as UnitSpawner
+	if spawner == null:
+		spawner = arena.find_child("UnitSpawner", true, false) as UnitSpawner
+	if spawner == null:
+		return null
+	return spawner.get_node_or_null("BattleHandler") as BattleHandler
 
 
 ## Uu tien stats cua Shop de TeamSizeUI luon khop voi vang/level dang dung.
@@ -67,11 +80,13 @@ func _get_player_stats(hud: CanvasLayer) -> PlayerStats:
 	return PLAYER_STATS
 
 
-func _add_team_size(hud: CanvasLayer, grid: UnitGrid, stats: PlayerStats) -> void:
+func _add_team_size(hud: CanvasLayer, grid: UnitGrid, stats: PlayerStats,
+		handler: BattleHandler) -> void:
 	var team_size := TEAM_SIZE_SCENE.instantiate() as TeamSizeUI
 	team_size.name = TEAM_SIZE_NODE
 	team_size.player_stats = stats
 	team_size.arena_grid = grid
+	team_size.battle_handler = handler
 	hud.add_child(team_size)
 	team_size.anchor_left = 0.5
 	team_size.anchor_right = 0.5

@@ -2,9 +2,10 @@ class_name BattleRoster
 extends RefCounted
 ## Gom du lieu unit tu ARENA de dua vao tran, KHONG tao node.
 ##
-## Bench la vung rieng: khong tham gia tran, khong fallback. Arena trong thi
-## khong co roster -> nut FIGHT bi khoa. Du lieu arena duoc copy ra
-## BattleUnitData truoc khi arena bi tam go khoi luoi (xem BattleHandler).
+## Bench la vung rieng, khong tu dong fallback. Truoc khi build, BattleHandler
+## co the keo unit tu bench vao arena neu arena chua day gioi han level; luc do
+## chung da nam trong arena va duoc tinh nhu unit chien dau. Du lieu arena duoc
+## copy ra BattleUnitData truoc khi arena bi tam go khoi luoi.
 
 
 ## Tra ve danh sach BattleUnitData. Rong = arena khong co unit nao.
@@ -20,6 +21,7 @@ static func build(arena: PlayArea,
 		if rec == null or rec.stats == null:
 			continue
 		var data := BattleUnitData.new(rec.stats, team)
+		data.id = rec.id
 		data.pos = rec.pos
 		data.anim = rec.anim
 		data.flip = rec.flip
@@ -50,6 +52,7 @@ static func build_enemy(stats: UnitStats, area: PlayArea,
 		if not area.is_tile_in_bounds(tile):
 			continue
 		var data := BattleUnitData.new(stats, team)
+		data.id = 100000 + out.size()
 		data.pos = area.get_global_from_tile(tile)
 		data.anim = "idle"
 		# Enemy o san phai quay sang trai de doi dien voi player.

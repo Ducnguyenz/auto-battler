@@ -22,6 +22,13 @@ HudBootstrap="*res://auto_load/hud_bootstrap.gd"
 MusicPlayer="*res://scenes/audio_player/music_player.tscn"
 SFXPlayer="*res://scenes/audio_player/sfx_player.tscn"
 
+[autobattler]
+
+; Sidecar xuat log tran dau de train AI. Mac dinh tat, khong anh huong gameplay.
+; Co the bat bang bien moi truong AUTOBATTLER_LOG=1 thay vi sua file nay.
+battle_log=false
+battle_log_dir="user://battle_logs"
+
 [display]
 
 window/size/viewport_width=1080
