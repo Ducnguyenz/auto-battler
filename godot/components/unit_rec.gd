@@ -39,7 +39,8 @@ var hovering := false
 ## Lech thoi gian cho hieu ung vien (nhu `phase` ngau nhien cua OutlineHighlighter).
 var phase := 0.0
 
-## Thanh HP/mana/stamina (don vi giong ProgressBar cu: 0..100).
+## Thanh HP/mana/stamina. HP/mana lay tu UnitStats (max_health theo tier,
+## starting_mana) — cung bo gia tri voi tran dau (ep6), stamina tam giu 100.
 var hp := 67.0
 var hp_max := 100.0
 var mp := 45.0
@@ -75,6 +76,19 @@ func _init(p_stats: UnitStats = null) -> void:
 	stats = p_stats.duplicate() as UnitStats if p_stats != null else null
 	if stats != null:
 		_grab_sheet_key()
+		reset_battle_stats()
+
+
+## Nap lai HP/mana tu stats (max_health theo tier, starting_mana). Goi khi tao
+## record va sau khi len tier: ngoai tran chua bi tru HP nen luon day.
+## (Tran dau reset lan nua khi vao tran — xem BattleRoster.build.)
+func reset_battle_stats() -> void:
+	if stats == null:
+		return
+	hp_max = float(stats.get_max_health())
+	hp = hp_max
+	mp_max = float(stats.max_mana)
+	mp = float(stats.starting_mana)
 
 
 ## Gan/go node that -> nho luoi noi lai signal `tree_exited` cho dung o hien tai.

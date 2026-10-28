@@ -14,10 +14,12 @@ extends RefCounted
 ##   {"type":"battle_end", "winner":"player", ...}
 ##
 ## Du lieu du de train navigation sau nay: grid, unit id/team/tile/pos/hp,
-## target, state AI, va action move / arrive / state / attack. Khi tat log thi
-## chi co 1 phep kiem tra boolean trong BattleHandler, khong anh huong logic tran.
+## target, state AI, va action move / arrive / state / attack. Ep6 them chi so
+## tran (attack_range / attack_speed / attack_damage / hp_max / mp_max) va 2
+## action "hurt" / "death" (dau nhan sat thuong). Khi tat log thi chi co 1 phep
+## kiem tra boolean trong BattleHandler, khong anh huong logic tran.
 
-const SCHEMA_VERSION := 2
+const SCHEMA_VERSION := 3
 const DEFAULT_DIR := "user://battle_logs"
 ## Tan so lay mau tick (giay). Action van duoc ghi ngay khi co.
 const SAMPLE_SECONDS := 0.1
@@ -174,9 +176,15 @@ func _units_list(p_units: Array[BattleUnitData]) -> Array:
 func _unit_dict(data: BattleUnitData) -> Dictionary:
 	var name := ""
 	var tier := 0
+	var attack_range := 0
+	var attack_speed := 0.0
+	var attack_damage := 0
 	if data.stats != null:
 		name = str(data.stats.name)
 		tier = data.stats.tier
+		attack_range = data.stats.attack_range
+		attack_speed = snappedf(data.stats.attack_speed, 0.001)
+		attack_damage = data.stats.get_attack_damage()
 	return {
 		"id": data.id,
 		"team": "enemy" if data.team == UnitStats.Team.ENEMY else "player",
@@ -188,7 +196,12 @@ func _unit_dict(data: BattleUnitData) -> Dictionary:
 		"hp": snappedf(data.hp, 0.01),
 		"hp_max": snappedf(data.hp_max, 0.01),
 		"mp": snappedf(data.mp, 0.01),
+		"mp_max": snappedf(data.mp_max, 0.01),
 		"stamina": snappedf(data.stamina, 0.01),
+		"dead": data.dead,
+		"attack_range": attack_range,
+		"attack_speed": attack_speed,
+		"attack_damage": attack_damage,
 		"anim": data.anim,
 		"flip": data.flip,
 		"target": data.target.id if data.target != null else -1,

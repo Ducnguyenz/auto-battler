@@ -11,6 +11,19 @@ extends RefCounted
 ## "state" vao log. AUTO_ATTACK moi la placeholder: dem + log "attack", CHUA tru
 ## HP (damage se lam o episode sau).
 ##
+## Ep6 (data-only): bo chi so tran cua UnitStats (max_health / max_mana /
+## starting_mana / attack_damage / attack_speed / attack_range) duoc dua vao sim:
+##   - DetectRange (Area2D ban kinh = attack_range) -> attack_range_of(): tam
+##     danh tinh theo O, BattleNavigation dung no de chon slot dung danh.
+##   - TargetFinder (chon target gan nhat trong group doi phuong) -> plan BFS
+##     chon target gan nhat theo chi phi duong di; _enemy_in_range() chon target
+##     gan nhat trong tam danh.
+##   - attack_speed -> attack_interval_of(): thoi gian giua 2 don.
+##   - attack_damage -> di kem action "attack" (HitBox.damage cua khoa hoc).
+##   - HitBox/HurtBox: apply_damage() la dau nhan sat thuong (BattleUnitData.
+##     take_damage), ghi action "hurt"/"death". Ep6 CHUA noi don danh vao
+##     apply_damage (ep7 moi noi), nen HP chua bi tru khi danh.
+##
 ## Cac action (move / target / arrive / state / attack) duoc gom vao
 ## pending_actions de BattleLog ghi ra JSONL. Khi log tat, mang nay van duoc day
 ## nhung khong ghi file.
@@ -29,9 +42,11 @@ const MOVE_TILES_PER_SEC := 3.0
 const BLOCKED_REPLAN_SECONDS := 0.25
 ## Khong co duong toi ai: bao lau thu lai.
 const NO_PATH_RETRY_SECONDS := 0.4
-## Tam danh (so o). Sau nay doc tu stats cua tung unit qua _range_of().
+## Tam danh mac dinh (so o) khi unit khong co stats. Unit binh thuong lay tu
+## UnitStats.attack_range (xem attack_range_of()).
 const ATTACK_RANGE := 1
-## Attack placeholder: bao lau danh 1 lan (giay). Chua tru HP.
+## Nhip danh mac dinh (giay) khi unit khong co stats. Unit binh thuong lay tu
+## UnitStats.attack_speed (xem attack_interval_of()).
 const ATTACK_INTERVAL := 0.8
 ## Ten animation danh (ten goi tat; UnitSkin.ALIASES doi ra anim that cua sheet).
 const ATTACK_ANIM := "attack"
@@ -186,11 +201,43 @@ func consume_actions() -> Array[Dictionary]:
 	return out
 
 
+## Ep6: dau nhan sat thuong (HitBox -> HurtBox, data-only). Tru HP target qua
+## BattleUnitData.take_damage() va ghi action "hurt" / "death" ra log.
+##
+## Don danh ep6 CHUA goi ham nay (ep7 moi noi HitBox vao attack), nhung API da
+## san de episode sau chi phai them 1 dong trong _hold().
+func apply_damage(source: BattleUnitData, target: BattleUnitData,
+		amount: float) -> float:
+	if target == null or not _alive.has(target) or target.is_dead():
+		return 0.0
+	var dealt := target.take_damage(amount)
+	if dealt <= 0.0:
+		return 0.0
+	pending_actions.append({
+		"type": "hurt",
+		"t": snappedf(time, 0.001),
+		"unit": source.id if source != null else -1,
+		"target": target.id,
+		"damage": snappedf(dealt, 0.01),
+		"hp": snappedf(target.hp, 0.01),
+		"hp_max": target.hp_max,
+	})
+	if target.is_dead():
+		pending_actions.append({
+			"type": "death",
+			"t": snappedf(time, 0.001),
+			"unit": target.id,
+			"target": target.id,
+			"tile": [target.tile.x, target.tile.y],
+		})
+	return dealt
+
+
 # ---------------------------------------------------------------------------
 # Quyet dinh cua 1 unit dang dung yen
 # ---------------------------------------------------------------------------
 func _update_idle_unit(data: BattleUnitData) -> void:
-	var rng := _range_of(data)
+	var rng := attack_range_of(data)
 
 	# 1) Da trong tam danh cua target hien tai -> dung lai va danh.
 	if _is_valid_target(data, data.target) \
@@ -321,7 +368,8 @@ func _face_move(data: BattleUnitData, next_tile: Vector2i) -> void:
 
 
 ## Dung yen o cho hien tai de danh: nha slot da claim, bo path, danh neu het
-## cooldown. Attack la placeholder (ep5): chi dem + ghi log, chua tru HP.
+## cooldown. Ep6: nhip danh + damage lay tu UnitStats; damage chi nam trong
+## action "attack" (HitBox.damage), CHUA tru HP target (ep7 moi noi HurtBox).
 func _hold(data: BattleUnitData) -> void:
 	_release(data)
 	_blocked_since.erase(data)
@@ -333,12 +381,15 @@ func _hold(data: BattleUnitData) -> void:
 	_enter_state(data, BattleUnitData.State.AUTO_ATTACK)
 	if data.attack_cooldown > 0.0:
 		return
-	data.attack_cooldown = ATTACK_INTERVAL
+	data.attack_cooldown = attack_interval_of(data)
 	data.attack_count += 1
 	data.attack_anim_left = attack_anim_seconds()
 	data.anim = ATTACK_ANIM
 	_add_action("attack", data, data.tile,
-		data.target.tile if data.target != null else data.tile)
+		data.target.tile if data.target != null else data.tile, {
+			"damage": attack_damage_of(data),
+			"range": attack_range_of(data),
+		})
 
 
 ## Do dai animation danh (giay): so frame cua anim trong sheet / fps mac dinh.
@@ -383,16 +434,32 @@ func _is_valid_target(data: BattleUnitData, target: BattleUnitData) -> bool:
 	return target != null and _alive.has(target) and target.team != data.team
 
 
+## Target gan nhat (theo so o) dang o trong tam danh. Tuong duong
+## TargetFinder._set_target cua khoa hoc (nearest), nhung tinh tren luoi va
+## khong can group/Area2D. Hoa thi lay id nho hon de on dinh.
 func _enemy_in_range(data: BattleUnitData, rng: int) -> BattleUnitData:
 	var best: BattleUnitData = null
+	var best_dist := 0
 	for other: BattleUnitData in units:
 		if other == null or other == data or other.team == data.team:
 			continue
 		if not nav.in_attack_range(data.tile, other.tile, rng):
 			continue
-		if best == null or other.id < best.id:
+		var d := _tile_distance(data.tile, other.tile)
+		if best == null or d < best_dist \
+				or (d == best_dist and other.id < best.id):
 			best = other
+			best_dist = d
 	return best
+
+
+## Khoang cach tren luoi theo cung cach BattleNavigation.in_attack_range do.
+func _tile_distance(a: Vector2i, b: Vector2i) -> int:
+	var dx := absi(a.x - b.x)
+	var dy := absi(a.y - b.y)
+	if ATTACK_DIAGONAL:
+		return maxi(dx, dy)
+	return dx + dy
 
 
 ## O target dang huong toi: dang di thi la o dich, khong thi la o hien tai.
@@ -410,8 +477,30 @@ func _release(data: BattleUnitData) -> void:
 		_goal.erase(data)
 
 
-func _range_of(_data: BattleUnitData) -> int:
-	return ATTACK_RANGE
+# ---------------------------------------------------------------------------
+# Chi so tran cua 1 unit (DetectRange / attack_speed / HitBox.damage = ep6)
+# ---------------------------------------------------------------------------
+## Tam danh theo so O (DetectRange cua khoa hoc co ban kinh
+## base_range_size * stats.attack_range). Unit khong co stats -> ATTACK_RANGE.
+func attack_range_of(data: BattleUnitData) -> int:
+	if data == null or data.stats == null:
+		return ATTACK_RANGE
+	return clampi(data.stats.attack_range, 1, UnitStats.MAX_ATTACK_RANGE)
+
+
+## Thoi gian giua 2 don (giay) = 1 / attack_speed. Unit khong co stats ->
+## ATTACK_INTERVAL.
+func attack_interval_of(data: BattleUnitData) -> float:
+	if data == null or data.stats == null:
+		return ATTACK_INTERVAL
+	return maxf(data.stats.get_time_between_attacks(), 0.01)
+
+
+## Sat thuong 1 don theo tier (HitBox.damage cua khoa hoc). 0 khi thieu stats.
+func attack_damage_of(data: BattleUnitData) -> int:
+	if data == null or data.stats == null:
+		return 0
+	return data.stats.get_attack_damage()
 
 
 # ---------------------------------------------------------------------------
@@ -451,14 +540,16 @@ func _clear_plans() -> void:
 
 
 func _add_action(kind: String, data: BattleUnitData, from_tile: Vector2i,
-		to_tile: Vector2i) -> void:
+		to_tile: Vector2i, extra: Dictionary = {}) -> void:
 	if data == null:
 		return
-	pending_actions.append({
+	var action := {
 		"type": kind,
 		"t": snappedf(time, 0.001),
 		"unit": data.id,
 		"from": [from_tile.x, from_tile.y],
 		"to": [to_tile.x, to_tile.y],
 		"target": data.target.id if data.target != null else -1,
-	})
+	}
+	action.merge(extra, true)
+	pending_actions.append(action)

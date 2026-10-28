@@ -14,6 +14,22 @@ extends RefCounted
 ##
 ## Chuyen trang thai do BattleSim quyet dinh. Moi lan doi state deu ghi 1 action
 ## "state" vao log nen sau nay co the train / debug tu JSONL.
+##
+## Ep6 (HitBox / HurtBox, data-only):
+## Khoa hoc gan HitBox (Area2D, co `damage`) vao don danh va HurtBox (Area2D) vao
+## tung unit:
+##   HitBox.area_entered -> HurtBox.hurt(damage) -> stats.health -= damage
+##   (stats.health ve 0 -> health_reached_zero -> unit bi xoa)
+## Ban data-only thay cap Area2D do bang 2 dau:
+##   - `damage` di kem action "attack" (BattleSim.attack_damage_of())
+##   - take_damage() la dau nhan sat thuong (thay HurtBox.hurt), add_mana() thay
+##     stats.mana += MANA_PER_ATTACK.
+## Ep6 moi mo phong dau nhan + thanh HP/mana; don danh CHUA goi take_damage
+## (ep7 moi noi HitBox vao don danh).
+signal hurt(dealt: float)
+signal health_reached_zero
+signal mana_bar_filled
+
 enum State {
 	IDLE,
 	CHASE,
@@ -57,13 +73,16 @@ var anim_frame := 0
 var flip := false
 var phase := 0.0
 
-## Thanh HP/mana/stamina (cung don vi 0..100 voi UnitRec).
+## Thanh HP/mana/stamina (don vi thuc: HP/mana tu UnitStats, stamina 0..100).
 var hp := 67.0
 var hp_max := 100.0
 var mp := 45.0
 var mp_max := 100.0
 var stamina := 100.0
 var stamina_max := 100.0
+## HP da ve 0. Van nam trong danh sach cho toi khi BattleHandler go ra (ep7);
+## take_damage() khong tru them khi da chet.
+var dead := false
 
 ## Chi so instance trong mesh cua BattleField (field cap nhat khi ve).
 var slot := -1
@@ -85,6 +104,13 @@ func _init(p_stats: UnitStats = null, p_team: UnitStats.Team = UnitStats.Team.PL
 	# (cung ly do UnitRec duplicate stats).
 	stats = p_stats.duplicate() as UnitStats if p_stats != null else null
 	team = p_team
+	if stats != null:
+		# Bat dau tran voi HP/mana day du (giong reset_health/reset_mana cua
+		# khoa hoc ep6). Enemy cung di qua day nen khong can set tay o roster.
+		hp_max = float(stats.get_max_health())
+		hp = hp_max
+		mp_max = float(stats.max_mana)
+		mp = float(stats.starting_mana)
 
 
 func hp_ratio() -> float:
@@ -97,6 +123,39 @@ func mp_ratio() -> float:
 
 func stamina_ratio() -> float:
 	return clampf(stamina / maxf(stamina_max, 0.001), 0.0, 1.0)
+
+
+## Da chet (HP ve 0) hay chua. BattleHandler dung de go unit khoi tran.
+func is_dead() -> bool:
+	return dead
+
+
+## Nhan sat thuong (thay HurtBox.hurt cua khoa hoc). Tra ve luong HP thuc su bi
+## tru: 0 khi da chet / damage <= 0, khong bao gio tru qua 0.
+##
+## Thanh HP tren man hinh doc thang hp_ratio() nen khong can signal de ve lai.
+func take_damage(amount: float) -> float:
+	if dead or amount <= 0.0:
+		return 0.0
+	var dealt := minf(hp, amount)
+	hp -= dealt
+	hurt.emit(dealt)
+	if hp <= 0.0:
+		hp = 0.0
+		dead = true
+		health_reached_zero.emit()
+	return dealt
+
+
+## Cong mana (thay stats.mana += MANA_PER_ATTACK cua khoa hoc). Bao
+## mana_bar_filled dung 1 lan khi vua day, giong UnitStats._set_mana.
+func add_mana(amount: int) -> void:
+	if dead or amount == 0:
+		return
+	var before := mp
+	mp = clampf(mp + float(amount), 0.0, mp_max)
+	if before < mp_max and mp >= mp_max:
+		mana_bar_filled.emit()
 
 
 ## Ten trang thai de ghi log / hien debug ("IDLE", "CHASE", ...).

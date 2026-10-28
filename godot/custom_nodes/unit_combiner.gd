@@ -199,6 +199,8 @@ func _combine(survivor: UnitRec, victim_a: UnitRec, victim_b: UnitRec) -> bool:
 		spawner.despawn(rec)
 
 	survivor.stats.tier = mini(survivor.stats.tier + 1, MAX_TIER)
+	# HP/mana toi da doi theo tier -> nap lai de thanh bar o bench dung tier moi.
+	survivor.reset_battle_stats()
 	if field != null and is_instance_valid(field):
 		field.mark_dirty()
 		_play_effect(from_positions, field.to_local(survivor.pos + UnitField.SPRITE_OFFSET),

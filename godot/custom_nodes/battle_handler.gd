@@ -24,6 +24,18 @@ extends Node
 ##     BattleUnitData: IDLE / CHASE / STUCK / AUTO_ATTACK. Moi lan doi state ghi
 ##     action "state".
 ##   - AUTO_ATTACK la placeholder: dem + log action "attack", chua tru HP.
+##
+## Ep6 (data-only):
+##   - UnitStats co bo chi so tran (max_health/mana/attack_damage/attack_speed/
+##     attack_range/...); HP/mana cua unit lay theo tier khi vao tran (thay
+##     reset_health/reset_mana cua khoa hoc).
+##   - DetectRange -> attack_range (so o) trong BattleSim; TargetFinder -> chon
+##     target gan nhat theo BFS / trong tam danh.
+##   - attack_speed -> nhip danh, attack_damage -> action "attack".
+##   - HitBox/HurtBox -> BattleUnitData.take_damage() + BattleSim.apply_damage()
+##     ghi action "hurt"/"death". Don danh CHUA goi apply_damage (ep7 moi noi),
+##     nen HP chua bi tru trong tran.
+##   - Thanh HP/mana tren unit (BattleField) doc truc tiep tu BattleUnitData.
 
 const ZOMBIE := preload("res://data/enemies/zombie.tres")
 ## 5 o enemy test, tinh theo luoi LOCAL cua EnemyPlayArea (8x14).

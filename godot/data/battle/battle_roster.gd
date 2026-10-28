@@ -26,10 +26,9 @@ static func build(arena: PlayArea,
 		data.anim = rec.anim
 		data.flip = rec.flip
 		data.phase = rec.phase
-		data.hp = rec.hp
-		data.hp_max = rec.hp_max
-		data.mp = rec.mp
-		data.mp_max = rec.mp_max
+		# Ep6: HP/mana KHONG copy tu bench ma reset theo stats khi vao tran
+		# (giong stats.reset_health() / reset_mana() cua khoa hoc). Nho vay unit
+		# vua len tier cung co HP dung tier moi, va moi tran bat dau voi HP day.
 		data.stamina = rec.stamina
 		data.stamina_max = rec.stamina_max
 		out.append(data)

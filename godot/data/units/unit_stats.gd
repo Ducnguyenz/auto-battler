@@ -1,7 +1,16 @@
 
 class_name UnitStats
 extends Resource
-
+## Du lieu TINH cua 1 unit: chi so, he toc he, duong dan sheet.
+##
+## Ep6 (khoa hoc) them bo chi so tran: max_health (theo tier), max_mana,
+## starting_mana, attack_damage (theo tier), ability_power, attack_speed, armor,
+## magic_resist, attack_range.
+##
+## Ban data-only KHONG giu `health` / `mana` o day: HP/mana doi tung frame nam
+## trong BattleUnitData (tran khong sua resource goc). Vi vay cac signal
+## health_reached_zero / mana_bar_filled cua khoa hoc duoc thay bang signal cua
+## BattleUnitData.
 enum Rarity {COMMON, UNCOMMON, RARE, LEGENDARY}
 ## Phe cua unit. Truoc tran chi co y nghia voi du lieu; tran dau se dung de
 ## phan biet doi hinh va chon muc tieu. File .tres cu mac dinh PLAYER.
@@ -13,6 +22,12 @@ const RARITY_COLORS := {
 	Rarity.RARE: Color("ab0979"),
 	Rarity.LEGENDARY: Color("ea940b"),
 }
+
+## Tam danh toi da (so o). Tran dau tinh khoang cach bang O (thay Area2D
+## DetectRange cua khoa hoc), nen attack_range chinh la ban kinh theo o.
+const MAX_ATTACK_RANGE := 5
+## Mana nhan moi lan danh (ep6 dat san cho ability o cac tap sau).
+const MANA_PER_ATTACK := 10
 
 @export var name: String
 
@@ -43,6 +58,48 @@ const RARITY_COLORS := {
 ## Đường dẫn ảnh sprite sheet của unit (vd "res://assets/kight/knight.png").
 ## SpriteAnimator dùng ANIMS để cắt frame theo hàng, không cần tọa độ atlas.
 @export_file("*.png") var skin_path := ""
+
+@export_category("Battle")
+## Mau toi da theo tier: phan tu 0 = tier 1, 1 = tier 2, ... Thieu tier thi
+## dung phan tu cuoi (giong get_max_health() cua khoa hoc nhung an toan hon).
+@export var max_health: Array[int] = [100, 120, 145, 175]
+## Mana toi da / mana luc bat dau tran.
+@export var max_mana := 100
+@export var starting_mana := 0
+## Sat thuong moi don theo tier (phan tu 0 = tier 1).
+@export var attack_damage: Array[int] = [10, 15, 20, 26]
+## Sat thuong ky nang (chua dung o ep6, de san cho ability).
+@export var ability_power := 0
+## So don / giay. Thoi gian giua 2 don = 1 / attack_speed.
+@export var attack_speed := 1.0
+@export var armor := 0
+@export var magic_resist := 0
+## Tam danh (so o). 1 = canh melee, > 1 = danh xa.
+@export_range(1, MAX_ATTACK_RANGE) var attack_range := 1
+
+
+## Gia tri cua 1 mang theo tier hien tai (tier 4 ma mang chi co 3 phan tu thi
+## dung phan tu cuoi, khong crash).
+func _value_for_tier(values: Array[int]) -> int:
+	if values.is_empty():
+		return 0
+	return values[clampi(tier - 1, 0, values.size() - 1)]
+
+
+func get_max_health() -> int:
+	return _value_for_tier(max_health)
+
+
+func get_attack_damage() -> int:
+	return _value_for_tier(attack_damage)
+
+
+func get_time_between_attacks() -> float:
+	return 1.0 / maxf(attack_speed, 0.01)
+
+
+func is_melee() -> bool:
+	return attack_range <= 1
 
 
 func get_combined_unit_count() -> int:
