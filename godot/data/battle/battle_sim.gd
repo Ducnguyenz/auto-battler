@@ -31,12 +31,22 @@ extends RefCounted
 ##   - Vet chan melee (attack_smear_effect.tscn cua khoa hoc) duoc mo ta bang
 ##     attack_fx_* tren BattleUnitData de BattleField ve bang MultiMesh, khong
 ##     spawn scene / Area2D nao.
-##   - Danh xa: khoa hoc ep7 con TODO projectile. Ban data-only cho don xa tru
-##     HP ngay khi trung moc (chua co hieu ung bay); vet chan chi ve cho melee.
+##   - Danh xa: khoa hoc ep7 con TODO projectile; ep8 moi co dan bay.
 ##
-## Cac action (move / target / arrive / state / attack / hurt / death) duoc gom
-## vao pending_actions de BattleLog ghi ra JSONL. Khi log tat, mang nay van duoc
-## day nhung khong ghi file.
+## Ep8 (dan xa, data-only):
+##   - Don danh xa KHONG hen moc trung nhu melee: ban ngay 1 vien dan
+##     (BattleProjectile) tu `_spawn_projectile()`, sat thuong chi tinh khi dan
+##     toi diem nham (`_resolve_projectile` -> apply_damage + add_mana).
+##   - Projectile cua khoa hoc la Node2D + HitBox + VisibleOnScreenNotifier2D;
+##     ban data-only giu nguyen du lieu (from/to/dir/speed/damage/texture) va de
+##     BattleField ve bang MultiMesh. Khong co va cham: dan chi trung target da
+##     nham, target chet truoc khi dan toi noi thi truot.
+##   - attack_anim lay tu UnitStats (vd "shoot" cho cung, "cast" cho phep) nen
+##     animation khop voi loai dan; sound moi don cung lay tu UnitStats.
+##
+## Cac action (move / target / arrive / state / attack / shoot / projectile_hit /
+## projectile_miss / hurt / death) duoc gom vao pending_actions de BattleLog ghi
+## ra JSONL. Khi log tat, mang nay van duoc day nhung khong ghi file.
 ##
 ## CHONG DI LOAN (di tien-lui, doi huong lien tuc):
 ##   - Moi unit "cam" 1 plan: (target, slot, path). Chi tim lai khi plan hong
@@ -68,6 +78,10 @@ const ATTACK_HIT_MIN := 0.05
 const ATTACK_HIT_MAX := 0.4
 ## Do dai vet chan melee (giay) khi ve bang MultiMesh.
 const ATTACK_FX_SECONDS := 0.22
+## Vi tri ban dan so voi chan unit (pixel man hinh), giong AttackMarker cua khoa
+## hoc (ngang nguc). Day them 1 doan ve phia truoc de dan khong bat dau trong nguoi.
+const PROJECTILE_SPAWN_OFFSET := Vector2(0, -20)
+const PROJECTILE_SPAWN_FORWARD := 10.0
 
 ## false = di 4 huong; true = di 8 huong (khong cat goc).
 const MOVE_DIAGONAL := false
@@ -81,6 +95,11 @@ var running := false
 var time := 0.0
 ## Cac action phat sinh tu lan consume_actions() truoc.
 var pending_actions: Array[Dictionary] = []
+
+## Ep8: vien dan dang bay (data-only). BattleField ve MultiMesh, BattleHandler
+## truyen mang nay sang field moi frame. Dan da trung / truot bi go ngay.
+var projectiles: Array[BattleProjectile] = []
+var _projectile_seq := 0
 
 ## o -> unit dang chiem (gom o hien tai + o dang di toi). Dung lai moi tick.
 var _occ: Dictionary = {}
@@ -106,6 +125,8 @@ func setup(p_grid: BattleGrid, p_units: Array[BattleUnitData]) -> void:
 	units.append_array(p_units)
 	time = 0.0
 	pending_actions.clear()
+	projectiles.clear()
+	_projectile_seq = 0
 	_clear_plans()
 	if grid == null or not grid.is_valid():
 		running = false
@@ -217,6 +238,10 @@ func tick(delta: float) -> void:
 				data.path.remove_at(0)
 			data.anim = "idle"
 			_add_action("arrive", data, data.move_from_tile, data.move_tile)
+
+	# 1b) Vien dan (ep8): bay toi diem nham, toi noi thi tru HP target. Lam sau
+	#     buoc di chuyen de vi tri unit trong tick nay da cap nhat.
+	_tick_projectiles(delta)
 
 	# 2) Chiem cho lai tu dau tick (unit vua toi noi da doi o).
 	_rebuild_occupancy()
@@ -430,19 +455,26 @@ func _hold(data: BattleUnitData) -> void:
 	if data.attack_cooldown > 0.0:
 		return
 	var target := data.target
+	var rng := attack_range_of(data)
 	data.attack_cooldown = attack_interval_of(data)
 	data.attack_count += 1
-	data.attack_anim_left = attack_anim_seconds()
-	data.attack_hit_left = attack_hit_delay_of(data)
-	data.anim = ATTACK_ANIM
+	data.attack_anim_left = attack_anim_seconds(data.stats)
+	data.anim = attack_anim_of(data)
 	if target != null:
-		var anchor := _anchor_of(target)
-		_face_tile(data, anchor)
+		_face_tile(data, _anchor_of(target))
+	if rng > 1:
+		# Ep8: danh xa ban dan ngay dau animation (Attack.attack cua khoa hoc).
+		# Sat thuong tinh khi dan toi noi, khong hen moc trung nhu melee.
+		data.attack_hit_left = 0.0
+		_spawn_projectile(data, target)
+	else:
+		data.attack_hit_left = attack_hit_delay_of(data)
 		_start_attack_fx(data, target)
 	_add_action("attack", data, data.tile,
 		target.tile if target != null else data.tile, {
 			"damage": attack_damage_of(data),
-			"range": attack_range_of(data),
+			"range": rng,
+			"anim": data.anim,
 		})
 
 
@@ -450,7 +482,7 @@ func _hold(data: BattleUnitData) -> void:
 func attack_hit_delay_of(data: BattleUnitData) -> float:
 	if data == null:
 		return ATTACK_HIT_MIN
-	var seconds := attack_anim_seconds()
+	var seconds := attack_anim_seconds(data.stats)
 	if seconds <= 0.0:
 		return ATTACK_HIT_MIN
 	return clampf(seconds * ATTACK_HIT_RATIO, ATTACK_HIT_MIN, ATTACK_HIT_MAX)
@@ -469,8 +501,8 @@ func _resolve_attack_hit(data: BattleUnitData) -> void:
 	data.add_mana(UnitStats.MANA_PER_ATTACK)
 
 
-## Bat vet chan melee ve phia target. Chi melee moi ve: don danh xa cua khoa
-## hoc sinh projectile (ep7 con TODO), ban data-only chua co hieu ung rieng.
+## Bat vet chan melee ve phia target. Chi melee moi ve: danh xa ban
+## BattleProjectile (xem _spawn_projectile) chu khong co vet chan.
 func _start_attack_fx(data: BattleUnitData, target: BattleUnitData) -> void:
 	if data == null or target == null or attack_range_of(data) > 1:
 		return
@@ -482,10 +514,101 @@ func _start_attack_fx(data: BattleUnitData, target: BattleUnitData) -> void:
 	data.attack_fx_left = ATTACK_FX_SECONDS
 
 
+## Ep8: ban 1 vien dan toi VI TRI target LUC BAN (khong homing), giong
+## Projectile.direction = global_position.direction_to(target) cua khoa hoc.
+## Hinh anh / goc xoay / toc do lay tu UnitStats de doi dan chi can doi .tres.
+func _spawn_projectile(data: BattleUnitData, target: BattleUnitData) -> BattleProjectile:
+	if data == null or target == null or data.stats == null:
+		return null
+	var aim := grid.to_world(_anchor_of(target)) + PROJECTILE_SPAWN_OFFSET
+	var from := data.pos + PROJECTILE_SPAWN_OFFSET
+	var dir := (aim - from).normalized()
+	if dir == Vector2.ZERO:
+		dir = Vector2.LEFT if data.flip else Vector2.RIGHT
+	from += dir * PROJECTILE_SPAWN_FORWARD
+
+	_projectile_seq += 1
+	var p := BattleProjectile.new()
+	p.setup(_projectile_seq, data, target, data.team, from, aim,
+		data.stats.get_projectile_speed_tiles() * grid.cell_size.x,
+		float(attack_damage_of(data)))
+	p.texture = data.stats.get_projectile_texture()
+	p.angle_offset = data.stats.get_projectile_angle()
+	p.rotates = data.stats.get_projectile_rotates()
+	p.visual_scale = data.stats.projectile_scale
+	projectiles.append(p)
+
+	_add_action("shoot", data, data.tile, _anchor_of(target), {
+		"damage": attack_damage_of(data),
+		"range": attack_range_of(data),
+		"projectile": p.id,
+		"style": data.stats.get_projectile_style_name(),
+		"speed": snappedf(p.speed, 0.1),
+	})
+	return p
+
+
+## Bay tat ca vien dan, go vien nao vua toi diem nham (sau khi resolve).
+func _tick_projectiles(delta: float) -> void:
+	if projectiles.is_empty():
+		return
+	for i in range(projectiles.size() - 1, -1, -1):
+		var p := projectiles[i]
+		if p == null:
+			projectiles.remove_at(i)
+			continue
+		if p.tick(delta):
+			_resolve_projectile(p)
+			projectiles.remove_at(i)
+
+
+## Dan toi noi: trung target neu con song (HitBox cham HurtBox -> damage), cong
+## mana cho nguoi ban; target chet / mat truoc do thi truot (khong mana), giong
+## hitbox khong bao gio cham cua khoa hoc.
+func _resolve_projectile(p: BattleProjectile) -> void:
+	if p == null:
+		return
+	var target := p.target
+	var source := p.source
+	if target != null and source != null and _is_valid_target(source, target):
+		var dealt := apply_damage(source, target, p.damage)
+		if dealt > 0.0:
+			p.hit = true
+			source.add_mana(UnitStats.MANA_PER_ATTACK)
+			pending_actions.append({
+				"type": "projectile_hit",
+				"t": snappedf(time, 0.001),
+				"unit": source.id,
+				"target": target.id,
+				"projectile": p.id,
+				"damage": snappedf(dealt, 0.01),
+			})
+			return
+	pending_actions.append({
+		"type": "projectile_miss",
+		"t": snappedf(time, 0.001),
+		"unit": source.id if source != null else -1,
+		"target": p.target.id if p.target != null else -1,
+		"projectile": p.id,
+	})
+
+
+## Ten animation danh cua unit (ep8): lay tu UnitStats.attack_anim de cung thay
+## bang "shoot", phep thay bang "cast"...; thieu stats thi dung ATTACK_ANIM.
+func attack_anim_of(data: BattleUnitData) -> String:
+	if data == null or data.stats == null or data.stats.attack_anim == "":
+		return ATTACK_ANIM
+	return data.stats.attack_anim
+
+
 ## Do dai animation danh (giay): so frame cua anim trong sheet / fps mac dinh.
 ## Dung de biet khi nao tra unit ve "idle" (nen animation danh la one-shot).
-static func attack_anim_seconds() -> float:
-	var anim := UnitSkin.resolve_anim(ATTACK_ANIM)
+## Truyen `stats` de lay dung anim rieng cua unit (ep8); bo trong = ATTACK_ANIM.
+static func attack_anim_seconds(stats: UnitStats = null) -> float:
+	var anim_name := ATTACK_ANIM
+	if stats != null and stats.attack_anim != "":
+		anim_name = stats.attack_anim
+	var anim := UnitSkin.resolve_anim(anim_name)
 	if not UnitSkin.ANIMS.has(anim):
 		return 0.0
 	return float(UnitSkin.ANIMS[anim][1]) / UnitSkin.DEFAULT_FPS

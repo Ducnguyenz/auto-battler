@@ -7,6 +7,7 @@ extends Node2D
 ##   Units : 1 instance / unit
 ##   Bars  : 2 instance / unit (HP + stamina + mana trong 1 quad, giong UnitField)
 ##   Fx    : 1 instance / unit = vet chan melee (ep7), ve bang shader thu tuc
+##   Proj  : 1 instance / vien dan (ep8), 1 MultiMeshInstance2D / 1 texture
 ##
 ## Dung lai shader/atlas cua UnitField de giao dien tran va man chuan bi giong nhau.
 ## Khong co hover/keo: unit trong tran khong phai doi tuong drag.
@@ -16,6 +17,9 @@ const BAR_SHADER := preload("res://shader/unit_bar.gdshader")
 ## Vet chan melee cua khoa hoc la attack_smear_effect.tscn (Area2D + Sprite2D +
 ## AnimationPlayer). Ban data-only ve bang 1 quad + shader thu tuc, khong node.
 const FX_SHADER := preload("res://shader/battle_attack_fx.gdshader")
+## Vien dan (ep8): Projectile cua khoa hoc la Node2D + Sprite2D + HitBox; o day
+## chi con du lieu BattleProjectile va 1 quad texture / texture (MultiMesh).
+const PROJECTILE_SHADER := preload("res://shader/battle_projectile.gdshader")
 
 ## Cung he so voi UnitField (1 pixel sheet = 2 pixel man hinh).
 const SCALE := Vector2(2, 2)
@@ -25,6 +29,9 @@ const BAR_QUAD := Vector2(16, 6)
 ## Vet chan: quad vuong quanh than unit (pixel man hinh).
 const FX_QUAD := 72.0
 const FX_OFFSET := Vector2(0, -24)
+## Vien dan: 1 pixel texture = 2 pixel man hinh, giong ti le unit.
+const PROJECTILE_SCALE := 2.0
+const PROJECTILE_Z := 2
 
 const TIER_BORDER_COLORS := [
 	Color("84451c"),
@@ -52,6 +59,11 @@ var _fx_mm: MultiMesh
 var _units_mat: ShaderMaterial
 var _bar_mats: Array[ShaderMaterial] = []
 var _fx_mat: ShaderMaterial
+
+## texture path -> { "mm": MultiMesh, "node": MultiMeshInstance2D }. Moi texture
+## dan 1 lop rieng vi MultiMesh chi dung duoc 1 texture / material.
+var _proj_layers := {}
+var _proj_seq := 0
 
 ## Autoload UnitAnim; null khi chay test bang --script.
 var _anim: Node
@@ -182,6 +194,64 @@ func _restart_one_shot(key: String) -> void:
 	c.restart()
 
 
+## Ep8: ve dan dang bay. Gom dan theo texture, moi texture 1 lop
+## MultiMeshInstance2D (tao lan dau) vi 1 MultiMesh chi dung 1 texture. Dan
+## nhieu hay it deu khong rebuild unit: chi doi instance_count cua lop dan.
+func set_projectiles(projectiles: Array[BattleProjectile]) -> void:
+	if _proj_layers.is_empty() and projectiles.is_empty():
+		return
+	var groups := {}
+	for p: BattleProjectile in projectiles:
+		if p == null or p.texture == null:
+			continue
+		var key := _projectile_key(p.texture)
+		if not groups.has(key):
+			groups[key] = []
+		(groups[key] as Array).append(p)
+
+	for key: String in groups:
+		if not _proj_layers.has(key):
+			_create_projectile_layer(key, (groups[key] as Array)[0].texture)
+
+	for key: String in _proj_layers:
+		var mm: MultiMesh = _proj_layers[key]["mm"]
+		var list: Array = groups.get(key, [])
+		mm.instance_count = list.size()
+		for i in list.size():
+			_write_projectile(mm, i, list[i] as BattleProjectile)
+
+
+func _projectile_key(tex: Texture2D) -> String:
+	if tex.resource_path != "":
+		return tex.resource_path
+	return "instance:%d" % tex.get_instance_id()
+
+
+## 1 lop dan = 1 MultiMeshInstance2D + quad dung kich thuoc texture goc.
+func _create_projectile_layer(key: String, tex: Texture2D) -> void:
+	var size := tex.get_size()
+	var mm := _make_multimesh(maxi(int(size.x), 1), maxi(int(size.y), 1))
+	var mat := ShaderMaterial.new()
+	mat.shader = PROJECTILE_SHADER
+	mat.set_shader_parameter("tex", tex)
+	_proj_seq += 1
+	var layer := MultiMeshInstance2D.new()
+	layer.name = "Projectiles%d" % _proj_seq
+	layer.multimesh = mm
+	layer.material = mat
+	layer.z_index = PROJECTILE_Z
+	layer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	add_child(layer)
+	_proj_layers[key] = {"mm": mm, "node": layer}
+
+
+## Transform da chua vi tri + goc xoay (mui ten) + ti le; shader chi lay mau.
+func _write_projectile(mm: MultiMesh, i: int, p: BattleProjectile) -> void:
+	var s := PROJECTILE_SCALE * p.visual_scale
+	mm.set_instance_transform_2d(i,
+		Transform2D(p.visual_rotation(), Vector2(s, s), 0.0, p.pos))
+
+
 ## Xoa sach lop tran (khi ket thuc tran).
 func clear() -> void:
 	_data.clear()
@@ -192,6 +262,11 @@ func clear() -> void:
 		_bars_mm.instance_count = 0
 	if _fx_mm != null:
 		_fx_mm.instance_count = 0
+	for key in _proj_layers:
+		var layer: Node = _proj_layers[key]["node"]
+		if is_instance_valid(layer):
+			layer.queue_free()
+	_proj_layers.clear()
 	for key in _bands.keys():
 		_release_clock(_bands[key]["clock"] as UnitAnimClock, key)
 	_bands.clear()
@@ -204,6 +279,7 @@ func _exit_tree() -> void:
 		_release_clock(_bands[key]["clock"] as UnitAnimClock, key)
 	_bands.clear()
 	_last_anim_keys.clear()
+	_proj_layers.clear()
 
 
 func _process(delta: float) -> void:

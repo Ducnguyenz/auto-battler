@@ -30,6 +30,10 @@ extends RefCounted
 ## health_reached_zero -> BattleHandler go unit khoi tran. Mana cong sau moi
 ## don (MANA_PER_ATTACK). Vet chan melee duoc ve bang MultiMesh (xem
 ## `attack_fx_*`), khong spawn scene nhu attack_smear_effect.tscn cua khoa hoc.
+##
+## Ep8 (dan xa): vien dan KHONG nam tren BattleUnitData ma la BattleProjectile
+## rieng trong BattleSim.projectiles (co the nhieu vien dang bay cua cung 1
+## unit). Unit chi can `attack_anim` / projectile config tu UnitStats.
 signal hurt(dealt: float)
 signal health_reached_zero
 signal mana_bar_filled

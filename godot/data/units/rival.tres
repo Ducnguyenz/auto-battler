@@ -19,4 +19,5 @@ attack_speed = 1.0
 armor = 0
 magic_resist = 0
 attack_range = 3
+attack_anim = "shoot"
 metadata/_custom_type_script = "uid://fafauto4nd4o"

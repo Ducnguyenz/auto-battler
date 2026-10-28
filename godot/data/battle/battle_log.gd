@@ -19,6 +19,8 @@ extends RefCounted
 ## mp_max). Ep7 don danh tru HP that nen "hurt"/"death" duoc ghi khi don trung
 ## (unit chet bi go khoi danh sach ngay trong tick do). Khi tat log thi chi co 1
 ## phep kiem tra boolean trong BattleHandler, khong anh huong logic tran.
+## Ep8 them action "shoot" (ban dan) va "projectile_hit"/"projectile_miss" (dan
+## toi noi); "hurt"/"death" cua danh xa den sau "shoot" 1 khoang bay.
 
 const SCHEMA_VERSION := 3
 const DEFAULT_DIR := "user://battle_logs"

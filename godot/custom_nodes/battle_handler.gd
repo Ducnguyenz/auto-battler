@@ -45,6 +45,14 @@ extends Node
 ##   - Vet chan melee ve bang MultiMesh (BattleField), khong spawn effect scene.
 ##   - Am danh melee: SFXPlayer.play(AudioCues.SLASH) dung luc don bat dau (khop
 ##     vet chan). Danh xa chua co tieng rieng (khoa hoc con TODO projectile).
+##
+## Ep8 (dan xa, data-only):
+##   - Danh xa ban BattleProjectile (BattleSim.projectiles), sat thuong + mana chi
+##     tinh khi dan toi noi (thay Projectile + HitBox cua khoa hoc).
+##   - Moi frame truyen dan sang BattleField de ve MultiMesh (1 lop / texture),
+##     khong tao Node2D / Area2D cho vien dan.
+##   - Am moi don: UnitStats.attack_sound neu co; khong thi melee dung SLASH con
+##     danh xa im lang (chua co tieng ban rieng).
 
 const ZOMBIE := preload("res://data/enemies/zombie.tres")
 ## 5 o enemy test, tinh theo luoi LOCAL cua EnemyPlayArea (8x14).
@@ -74,7 +82,8 @@ const DEFAULT_MAX_TEAM_SIZE := 9
 @export var bench_area: PlayArea
 ## Gioi han unit = level hien tai cua nguoi choi.
 @export var player_stats: PlayerStats
-## Am don danh melee (ep7). Gan AudioCues.SLASH; de trong = khong phat tieng.
+## Am don danh MELEE mac dinh (ep7). Gan AudioCues.SLASH; de trong = khong phat
+## tieng. Tu ep8, unit nao co UnitStats.attack_sound rieng thi dung am do.
 @export var attack_sound: AudioStream = AudioCues.SLASH
 
 var battle_field: BattleField
@@ -351,6 +360,7 @@ func _process(delta: float) -> void:
 	if not _active:
 		return
 	if battle_field != null:
+		battle_field.set_projectiles(battle_sim.projectiles)
 		battle_field.sync_positions()
 	# Khi co unit chet, action cua tick nay da duoc ghi (force) trong
 	# _collect_dead_units, khong ghi lai de khoi trung.
@@ -358,19 +368,36 @@ func _process(delta: float) -> void:
 		battle_log.record_tick(battle_sim.time, _all_units(), actions)
 
 
-## Ep7: tieng chem cho don danh MELEE. Action "attack" mang "range" theo o nen
-## chi phat khi range <= 1, khop voi vet chan MultiMesh (danh xa cua khoa hoc
-## sinh projectile, ep7 con TODO). Nhieu unit danh cung tick -> nhieu tieng, pool
-## SFXPlayer tu lo (bo qua khi het player ranh, khong cat tieng dang phat).
+## Am moi don danh (ep8: `auto_attack_sound` cua khoa hoc, gom ca danh xa).
+## Action "attack" mang "unit" + "range": uu tien UnitStats.attack_sound cua
+## unit do, khong co thi melee dung `attack_sound` (slash) con danh xa im lang.
+## Nhieu unit danh cung tick -> nhieu tieng; pool SFXPlayer tu lo (bo qua khi het
+## player ranh, khong cat tieng dang phat).
 func _play_attack_sfx(actions: Array[Dictionary]) -> void:
-	if attack_sound == null:
-		return
 	for action: Dictionary in actions:
 		if String(action.get("type", "")) != "attack":
 			continue
-		if int(action.get("range", 1)) > 1:
-			continue
-		SFXPlayer.play(attack_sound)
+		var sound := attack_sound
+		var data := _find_unit(int(action.get("unit", -1)))
+		if data != null and data.stats != null and data.stats.attack_sound != null:
+			sound = data.stats.attack_sound
+		elif int(action.get("range", 1)) > 1:
+			sound = null
+		if sound != null:
+			SFXPlayer.play(sound)
+
+
+## Tim BattleUnitData dang song theo id (de lay am danh rieng cua unit).
+func _find_unit(unit_id: int) -> BattleUnitData:
+	if unit_id < 0:
+		return null
+	for data: BattleUnitData in player_units:
+		if data != null and data.id == unit_id:
+			return data
+	for data: BattleUnitData in enemy_units:
+		if data != null and data.id == unit_id:
+			return data
+	return null
 
 
 ## Ep7: go cac unit HP ve 0 khoi tran (thay queue_free cua khoa hoc). Tra ve so

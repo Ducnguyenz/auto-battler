@@ -19,4 +19,6 @@ attack_speed = 0.85
 armor = 0
 magic_resist = 1
 attack_range = 3
+attack_anim = "cast"
+projectile_speed = 8.0
 metadata/_custom_type_script = "uid://fafauto4nd4o"

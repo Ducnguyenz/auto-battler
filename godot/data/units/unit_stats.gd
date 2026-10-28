@@ -7,6 +7,11 @@ extends Resource
 ## starting_mana, attack_damage (theo tier), ability_power, attack_speed, armor,
 ## magic_resist, attack_range.
 ##
+## Ep8 them cau hinh dan xa: attack_anim (bow/cast), projectile_style,
+## projectile_texture + goc xoay, projectile_speed, projectile_scale va
+## attack_sound rieng cho tung unit. BattleSim/BattleProjectile doc cac field nay
+## de ban dan; doi hinh dan = doi texture / style, khong phai sua logic.
+##
 ## Ban data-only KHONG giu `health` / `mana` o day: HP/mana doi tung frame nam
 ## trong BattleUnitData (tran khong sua resource goc). Vi vay cac signal
 ## health_reached_zero / mana_bar_filled cua khoa hoc duoc thay bang signal cua
@@ -15,6 +20,11 @@ enum Rarity {COMMON, UNCOMMON, RARE, LEGENDARY}
 ## Phe cua unit. Truoc tran chi co y nghia voi du lieu; tran dau se dung de
 ## phan biet doi hinh va chon muc tieu. File .tres cu mac dinh PLAYER.
 enum Team {PLAYER, ENEMY}
+## Kieu hinh cua vien dan (ep8). AUTO = do theo animation danh:
+##   bow / shoot / arrow          -> ARROW (mui ten)
+##   cast / staff / wand / spell  -> ORB   (cau phep)
+## Dat tay ARROW/ORB khi muon khac animation, hoac gan `projectile_texture`.
+enum ProjectileStyle {AUTO, ARROW, ORB}
 
 const RARITY_COLORS := {
 	Rarity.COMMON: Color("124a2e"),
@@ -78,6 +88,41 @@ const MANA_PER_ATTACK := 10
 ## Tam danh (so o). 1 = canh melee, > 1 = danh xa.
 @export_range(1, MAX_ATTACK_RANGE) var attack_range := 1
 
+@export_category("Ranged (ep8)")
+## Ten animation danh: alias cua UnitSkin ("attack" kiem, "shoot" cung, "cast"
+## phep). BattleSim dung ten nay de lay so frame + thoi diem trung don.
+@export var attack_anim := "attack"
+## Kieu dan mac dinh. AUTO = do theo `attack_anim` (xem ProjectileStyle).
+@export var projectile_style: ProjectileStyle = ProjectileStyle.AUTO
+## Anh vien dan rieng. De trong = dung PROJECTILE_TEXTURES[projectile_style].
+## Gan anh khac (giao bang, dao giam, cau bang...) la doi duoc ngay, khong sua code.
+@export var projectile_texture: Texture2D
+## Huong goc cua `projectile_texture` (do) so voi huong bay. Chi dung khi co
+## texture rieng: anh chi sang phai = 0, cheo len phai = -45 (nhu 28.png).
+@export_range(-180.0, 180.0) var projectile_texture_angle := -45.0
+## Xoay `projectile_texture` theo huong bay (mui ten = true, qua cau = false).
+@export var projectile_rotate := true
+## Toc do vien dan (o / giay). 12 o/giay voi o 32 px = 384 px/giay.
+@export_range(1.0, 60.0) var projectile_speed := 12.0
+## Phong to them cho vien dan (1.0 = cung ti le pixel voi unit).
+@export_range(0.25, 4.0) var projectile_scale := 1.0
+## Am moi don danh (ep8 `auto_attack_sound`). De trong: melee dung
+## AudioCues.SLASH, danh xa im lang (chua co tieng ban rieng).
+@export var attack_sound: AudioStream
+
+## Anh mac dinh cho tung kieu dan. Doi o day la doi toan bo unit cung kieu.
+const PROJECTILE_TEXTURES := {
+	ProjectileStyle.ARROW: preload(
+		"res://assets/Pixel Swords Assets 16x16/Pixel Swords Assets 16x16/Assets/28.png"),
+	ProjectileStyle.ORB: preload(
+		"res://assets/rpg_8x8/rpg_8x8/individual_8x8/orb_blue.png"),
+}
+## Huong goc cua anh mac dinh (radian). 28.png ve cheo len phai = -45 do.
+const PROJECTILE_ANGLES := {
+	ProjectileStyle.ARROW: -PI / 4.0,
+	ProjectileStyle.ORB: 0.0,
+}
+
 
 ## Gia tri cua 1 mang theo tier hien tai (tier 4 ma mang chi co 3 phan tu thi
 ## dung phan tu cuoi, khong crash).
@@ -101,6 +146,58 @@ func get_time_between_attacks() -> float:
 
 func is_melee() -> bool:
 	return attack_range <= 1
+
+
+# ---------------------------------------------------------------------------
+# Vien dan (ep8) — BattleSim tao BattleProjectile, BattleField ve MultiMesh
+# ---------------------------------------------------------------------------
+## Kieu dan thuc te: AUTO -> do theo ten animation danh.
+func get_projectile_style() -> int:
+	if projectile_style != ProjectileStyle.AUTO:
+		return projectile_style
+	return style_for_anim(attack_anim)
+
+
+## Doan kieu dan tu ten animation (alias hoac ten that trong UnitSkin.ANIMS).
+static func style_for_anim(anim_name: String) -> int:
+	var n := anim_name.to_lower()
+	if n.contains("bow") or n.contains("arrow") or n.contains("shoot"):
+		return ProjectileStyle.ARROW
+	if n.contains("cast") or n.contains("staff") or n.contains("wand") \
+			or n.contains("spell") or n.contains("magic"):
+		return ProjectileStyle.ORB
+	return ProjectileStyle.ARROW
+
+
+## Anh vien dan: texture rieng neu co, khong thi theo kieu dan.
+func get_projectile_texture() -> Texture2D:
+	if projectile_texture != null:
+		return projectile_texture
+	return PROJECTILE_TEXTURES.get(get_projectile_style(),
+		PROJECTILE_TEXTURES[ProjectileStyle.ARROW])
+
+
+## Huong goc cua anh (radian) de BattleProjectile.visual_rotation() tinh xoay.
+func get_projectile_angle() -> float:
+	if projectile_texture != null:
+		return deg_to_rad(projectile_texture_angle)
+	return float(PROJECTILE_ANGLES.get(get_projectile_style(), 0.0))
+
+
+## Co xoay anh theo huong bay khong (mui ten co, qua cau khong).
+func get_projectile_rotates() -> bool:
+	if projectile_texture != null:
+		return projectile_rotate
+	return get_projectile_style() == ProjectileStyle.ARROW
+
+
+func get_projectile_speed_tiles() -> float:
+	return maxf(projectile_speed, 0.1)
+
+
+## Ten kieu dan de ghi log ("ARROW" / "ORB").
+func get_projectile_style_name() -> String:
+	return ProjectileStyle.keys()[get_projectile_style()]
 
 
 func get_combined_unit_count() -> int:
