@@ -126,10 +126,18 @@ func set_units(units: Array[BattleUnitData]) -> void:
 func sync_positions() -> void:
 	if _dirty or _data.is_empty() or _units_mm == null:
 		return
+	var anim_changed := false
 	for data: BattleUnitData in _data:
-		if _last_anim_keys.get(data, "") != _band_key(data):
-			_dirty = true
-			return
+		var key := _band_key(data)
+		if _last_anim_keys.get(data, "") == key:
+			continue
+		anim_changed = true
+		# Animation one-shot (vd danh) da chay xong -> quay lai frame 0 cho don
+		# danh sau, neu khong clock dung mai o frame cuoi.
+		_restart_one_shot(key)
+	if anim_changed:
+		_dirty = true
+		return
 	for i in _data.size():
 		var data := _data[i]
 		if data.slot != i:
@@ -141,6 +149,16 @@ func sync_positions() -> void:
 		var band := int(_bands[key]["band"])
 		_write_unit(i, data, band, _clock_frame(key))
 		_write_bars(_bars_mm, i * 2, data)
+
+
+## Chay lai dong ho one-shot neu no da dung o frame cuoi.
+func _restart_one_shot(key: String) -> void:
+	if not _bands.has(key):
+		return
+	var c: UnitAnimClock = _bands[key]["clock"]
+	if c == null or c.loop or c.playing:
+		return
+	c.restart()
 
 
 ## Xoa sach lop tran (khi ket thuc tran).
@@ -219,7 +237,7 @@ func _rebuild() -> void:
 
 func _band_key(data: BattleUnitData) -> String:
 	var path := data.stats.skin_path if data.stats != null else ""
-	return CLOCK_PREFIX + path + "|" + data.anim
+	return CLOCK_PREFIX + path + "|" + UnitSkin.resolve_anim(data.anim)
 
 
 func _clock_frame(key: String) -> int:
@@ -234,7 +252,7 @@ func _band_for(data: BattleUnitData) -> int:
 	if _bands.has(key):
 		return int(_bands[key]["band"])
 
-	var anim := data.anim
+	var anim := UnitSkin.resolve_anim(data.anim)
 	if not UnitSkin.ANIMS.has(anim):
 		anim = "idle"
 	var info: Array = UnitSkin.ANIMS[anim]

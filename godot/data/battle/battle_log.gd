@@ -14,10 +14,10 @@ extends RefCounted
 ##   {"type":"battle_end", "winner":"player", ...}
 ##
 ## Du lieu du de train navigation sau nay: grid, unit id/team/tile/pos/hp,
-## target, va action move / arrive. Khi tat log thi chi co 1 phep kiem tra
-## boolean trong BattleHandler, khong anh huong logic tran.
+## target, state AI, va action move / arrive / state / attack. Khi tat log thi
+## chi co 1 phep kiem tra boolean trong BattleHandler, khong anh huong logic tran.
 
-const SCHEMA_VERSION := 1
+const SCHEMA_VERSION := 2
 const DEFAULT_DIR := "user://battle_logs"
 ## Tan so lay mau tick (giay). Action van duoc ghi ngay khi co.
 const SAMPLE_SECONDS := 0.1
@@ -192,4 +192,6 @@ func _unit_dict(data: BattleUnitData) -> Dictionary:
 		"anim": data.anim,
 		"flip": data.flip,
 		"target": data.target.id if data.target != null else -1,
+		"state": data.state_name(),
+		"attacks": data.attack_count,
 	}

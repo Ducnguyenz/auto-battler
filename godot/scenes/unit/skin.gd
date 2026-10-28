@@ -269,8 +269,14 @@ func _editor_restart() -> void:
 	_preview(autoplay)
 
 
-func _resolve(anim_name: String) -> String:
+## Doi ten goi tat -> ten that trong ANIMS ("attack" -> "weapon_attack_sword").
+## `static` de UnitField / BattleField (ve mesh, khong co node skin) dung chung.
+static func resolve_anim(anim_name: String) -> String:
 	return ALIASES.get(anim_name, anim_name)
+
+
+func _resolve(anim_name: String) -> String:
+	return resolve_anim(anim_name)
 
 
 func has_anim(anim_name: String) -> bool:

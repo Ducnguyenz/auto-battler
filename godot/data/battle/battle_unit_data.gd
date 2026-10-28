@@ -6,9 +6,20 @@ extends RefCounted
 ## copy du lieu can thiet sang day; BattleSim tick tat ca cung luc,
 ## con BattleField ve tat ca bang MultiMesh/shader.
 ##
-## Cac field chien dau that (attack, cooldown, damage...) se duoc them o buoc
-## sau. Hien tai co: dinh danh, o tren battle grid, vi tri, target, path,
-## animation va trang thai di chuyen noi suy.
+## Trang thai AI (thay cho FiniteStateMachine + State node cua khoa hoc ep5):
+##   IDLE        : chua co target / dang cho thu lai
+##   CHASE       : dang co plan va dang di toi slot quanh target
+##   STUCK       : co plan nhung buoc ke tiep bi unit khac chan
+##   AUTO_ATTACK : dang dung trong tam danh (attack la placeholder, chua tru HP)
+##
+## Chuyen trang thai do BattleSim quyet dinh. Moi lan doi state deu ghi 1 action
+## "state" vao log nen sau nay co the train / debug tu JSONL.
+enum State {
+	IDLE,
+	CHASE,
+	STUCK,
+	AUTO_ATTACK,
+}
 
 var stats: UnitStats
 var team: UnitStats.Team = UnitStats.Team.PLAYER
@@ -25,7 +36,8 @@ var home_tile := Vector2i(-1, -1)
 
 ## Target hien tai (data-only). Null = chua co target.
 var target: BattleUnitData
-## Path A* gan nhat, phan tu dau la o hien tai. Chu yeu de debug / log.
+## Path BFS toi slot dang dung de danh (slot quanh target). Phan tu dau la o
+## hien tai. Chu yeu de debug / log.
 var path: Array[Vector2i] = []
 
 ## Trang thai di chuyen noi suy giua 2 tam o.
@@ -56,6 +68,17 @@ var stamina_max := 100.0
 ## Chi so instance trong mesh cua BattleField (field cap nhat khi ve).
 var slot := -1
 
+## Trang thai AI hien tai + thoi gian da o trang thai do (giay).
+var state: State = State.IDLE
+var state_time := 0.0
+
+## Attack placeholder (ep5): chi dem + ghi log, chua tru HP cua target.
+## BattleSim tru attack_cooldown moi tick; het cooldown thi danh 1 lan.
+var attack_cooldown := 0.0
+var attack_count := 0
+## Thoi gian con lai cua animation danh (giay). > 0 = dang o anim "attack".
+var attack_anim_left := 0.0
+
 
 func _init(p_stats: UnitStats = null, p_team: UnitStats.Team = UnitStats.Team.PLAYER) -> void:
 	# Moi unit trong tran co ban sao stats rieng de tran khong sua resource goc
@@ -76,8 +99,18 @@ func stamina_ratio() -> float:
 	return clampf(stamina / maxf(stamina_max, 0.001), 0.0, 1.0)
 
 
+## Ten trang thai de ghi log / hien debug ("IDLE", "CHASE", ...).
+func state_name() -> String:
+	return State.keys()[state]
+
+
+## Dang trong tam danh (dung yen de danh) hay khong.
+func is_attacking() -> bool:
+	return state == State.AUTO_ATTACK
+
+
 ## Bat dau di tu `pos` hien tai toi tam o `next_tile`.
-## Khong doi `tile` ngay: chi doi khi tick_move() toi noi, de occupancy / A*
+## Khong doi `tile` ngay: chi doi khi tick_move() toi noi, de occupancy / BFS
 ## van thay unit o o cu trong luc dang di.
 func start_move(next_tile: Vector2i, world_to: Vector2, duration: float) -> void:
 	move_from = pos

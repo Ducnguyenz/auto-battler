@@ -15,19 +15,17 @@ run/main_scene="res://scenes/arena/arena.tscn"
 config/features=PackedStringArray("4.7")
 config/icon="res://icon.svg"
 
+[autobattler]
+
+battle_log=false
+battle_log_dir="user://battle_logs"
+
 [autoload]
 
 UnitAnim="*res://auto_load/unit_anim.gd"
 HudBootstrap="*res://auto_load/hud_bootstrap.gd"
 MusicPlayer="*res://scenes/audio_player/music_player.tscn"
 SFXPlayer="*res://scenes/audio_player/sfx_player.tscn"
-
-[autobattler]
-
-; Sidecar xuat log tran dau de train AI. Mac dinh tat, khong anh huong gameplay.
-; Co the bat bang bien moi truong AUTOBATTLER_LOG=1 thay vi sua file nay.
-battle_log=false
-battle_log_dir="user://battle_logs"
 
 [display]
 

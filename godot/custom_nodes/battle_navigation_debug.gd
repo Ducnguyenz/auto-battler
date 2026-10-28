@@ -1,6 +1,6 @@
 class_name BattleNavigationDebug
 extends Node2D
-## Debug A* / occupancy cua tran (tuong tu UnitNavigationDebug cua ep4 goc).
+## Debug BFS / slot / occupancy cua tran (tuong tu UnitNavigationDebug cua ep4 goc).
 ##
 ## BattleHandler luon tao node nay o trang thai an; bam B de bat/tat. Node
 ## khong tao node con cho tung unit nen khong anh huong mo hinh data-only.
@@ -12,11 +12,14 @@ extends Node2D
 ##   - o dang bi chan (solid) mau do mo
 ##   - o cua TAT CA unit (ke ca cung phe): player xanh, enemy cam
 ##   - path hien tai cua tung unit
+##   - mau o unit theo state ep5: STUCK do dam, AUTO_ATTACK vang
 
 const GRID_COLOR := Color(1, 1, 1, 0.08)
 const SOLID_COLOR := Color(1, 0.2, 0.2, 0.18)
 const PLAYER_BLOCK := Color(0.2, 0.8, 1.0, 0.22)
 const ENEMY_BLOCK := Color(1.0, 0.55, 0.2, 0.22)
+const STUCK_BLOCK := Color(1.0, 0.15, 0.15, 0.4)
+const ATTACK_BLOCK := Color(1.0, 0.95, 0.2, 0.35)
 const PLAYER_PATH := Color(0.4, 0.9, 1.0, 0.9)
 const ENEMY_PATH := Color(1.0, 0.45, 0.35, 0.9)
 
@@ -76,13 +79,17 @@ func _draw() -> void:
 
 	if handler.battle_sim == null:
 		return
-	# Hien TAT CA unit dang dung, ke ca cung phe. A* coi moi unit khac la
+	# Hien TAT CA unit dang dung, ke ca cung phe. BFS coi moi unit khac la
 	# vat can, nhung trang thai astar cua lan tim duong cuoi co the da bo o
 	# cua unit dang tim / target; lop nay giup nhin ro vat can that.
 	for data: BattleUnitData in handler.battle_sim.units:
 		if data == null:
 			continue
 		var block_color := ENEMY_BLOCK if data.team == UnitStats.Team.ENEMY else PLAYER_BLOCK
+		if data.state == BattleUnitData.State.STUCK:
+			block_color = STUCK_BLOCK
+		elif data.state == BattleUnitData.State.AUTO_ATTACK:
+			block_color = ATTACK_BLOCK
 		var block_rect := Rect2(offset + Vector2(data.tile) * cell, cell)
 		draw_rect(block_rect, block_color, true)
 		draw_rect(block_rect, block_color.lightened(0.35), false, 1.0)

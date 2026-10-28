@@ -3,11 +3,17 @@ extends RefCounted
 ## Tick tran o muc DU LIEU: chon target, chon slot dung danh, di chuyen, doi anim.
 ##
 ## KHONG tao node cho unit. Moi thu nam trong BattleUnitData; BattleField chi
-## doc lai pos/anim de ve MultiMesh. Pham vi hien tai: moi co di chuyen, chua tru
-## HP / chua danh that. Khi unit da o trong tam danh cua target thi dung lai.
+## doc lai pos/anim de ve MultiMesh.
 ##
-## Cac action (move / target / arrive) duoc gom vao pending_actions de BattleLog
-## ghi ra JSONL. Khi log tat, mang nay van duoc day nhung khong ghi file.
+## Ep5 (data-only): thay FiniteStateMachine + State node cua khoa hoc bang field
+## `state` tren BattleUnitData voi 4 trang thai IDLE / CHASE / STUCK /
+## AUTO_ATTACK. Chuyen trang thai do sim quyet dinh, moi lan doi deu ghi action
+## "state" vao log. AUTO_ATTACK moi la placeholder: dem + log "attack", CHUA tru
+## HP (damage se lam o episode sau).
+##
+## Cac action (move / target / arrive / state / attack) duoc gom vao
+## pending_actions de BattleLog ghi ra JSONL. Khi log tat, mang nay van duoc day
+## nhung khong ghi file.
 ##
 ## CHONG DI LOAN (di tien-lui, doi huong lien tuc):
 ##   - Moi unit "cam" 1 plan: (target, slot, path). Chi tim lai khi plan hong
@@ -25,6 +31,11 @@ const BLOCKED_REPLAN_SECONDS := 0.25
 const NO_PATH_RETRY_SECONDS := 0.4
 ## Tam danh (so o). Sau nay doc tu stats cua tung unit qua _range_of().
 const ATTACK_RANGE := 1
+## Attack placeholder: bao lau danh 1 lan (giay). Chua tru HP.
+const ATTACK_INTERVAL := 0.8
+## Ten animation danh (ten goi tat; UnitSkin.ALIASES doi ra anim that cua sheet).
+const ATTACK_ANIM := "attack"
+
 ## false = di 4 huong; true = di 8 huong (khong cat goc).
 const MOVE_DIAGONAL := false
 ## false = chi danh o ke (tren/duoi/trai/phai), cheo KHONG danh; true = ca 8 o.
@@ -80,6 +91,11 @@ func setup(p_grid: BattleGrid, p_units: Array[BattleUnitData]) -> void:
 		data.path.clear()
 		data.target = null
 		data.anim = "idle"
+		data.state = BattleUnitData.State.IDLE
+		data.state_time = 0.0
+		data.attack_cooldown = 0.0
+		data.attack_count = 0
+		data.attack_anim_left = 0.0
 		if data.speed_tiles <= 0.0:
 			data.speed_tiles = MOVE_TILES_PER_SEC
 	_rebuild_alive()
@@ -116,12 +132,25 @@ func stop() -> void:
 		if data != null:
 			data.moving = false
 			data.anim = "idle"
+			data.attack_anim_left = 0.0
 
 
 func tick(delta: float) -> void:
 	if not running or grid == null or not grid.is_valid():
 		return
 	time += delta
+
+	# 0) Dong ho trang thai + cooldown danh + animation danh (attack placeholder).
+	for data: BattleUnitData in units:
+		if data == null:
+			continue
+		data.state_time += delta
+		if data.attack_cooldown > 0.0:
+			data.attack_cooldown = maxf(0.0, data.attack_cooldown - delta)
+		if data.attack_anim_left > 0.0:
+			data.attack_anim_left = maxf(0.0, data.attack_anim_left - delta)
+			if data.attack_anim_left <= 0.0 and data.anim == ATTACK_ANIM:
+				data.anim = "idle"
 
 	# 1) Tien cac unit dang di. Chi doi tile khi toi noi.
 	for data: BattleUnitData in units:
@@ -163,7 +192,7 @@ func consume_actions() -> Array[Dictionary]:
 func _update_idle_unit(data: BattleUnitData) -> void:
 	var rng := _range_of(data)
 
-	# 1) Da trong tam danh cua target hien tai -> dung lai (sau nay: danh).
+	# 1) Da trong tam danh cua target hien tai -> dung lai va danh.
 	if _is_valid_target(data, data.target) \
 			and nav.in_attack_range(data.tile, data.target.tile, rng):
 		_hold(data)
@@ -182,6 +211,7 @@ func _update_idle_unit(data: BattleUnitData) -> void:
 
 	# 4) Plan hong / chua co -> tim lai (co gian cach khi khong co duong).
 	if time < float(_retry_at.get(data, 0.0)):
+		_enter_state(data, BattleUnitData.State.IDLE)
 		data.anim = "idle"
 		return
 	_replan(data, rng)
@@ -197,6 +227,7 @@ func _replan(data: BattleUnitData, rng: int) -> void:
 	if plan.is_empty():
 		data.path.clear()
 		data.anim = "idle"
+		_enter_state(data, BattleUnitData.State.IDLE)
 		_retry_at[data] = time + NO_PATH_RETRY_SECONDS
 		return
 
@@ -207,7 +238,10 @@ func _replan(data: BattleUnitData, rng: int) -> void:
 	_claims[slot] = data
 	_goal[data] = slot
 	data.path = plan["path"]
+	_enter_state(data, BattleUnitData.State.CHASE)
 	if not _follow_plan(data, rng):
+		if data.state == BattleUnitData.State.CHASE:
+			_enter_state(data, BattleUnitData.State.IDLE)
 		data.anim = "idle"
 
 
@@ -222,7 +256,12 @@ func _follow_plan(data: BattleUnitData, rng: int) -> bool:
 	# Target da di xa khoi slot -> slot khong con danh duoc target nua.
 	if not nav.in_attack_range(slot, _anchor_of(target), rng):
 		return false
-	if data.path.size() < 2 or data.path[0] != data.tile:
+	if data.path.size() < 2:
+		# Dang dung ngay tai slot, doi target toi (target co the dang di toi o
+		# do). Khong coi la plan hong de khoi BFS lai moi tick.
+		data.anim = "idle"
+		return not data.path.is_empty() and data.path[0] == data.tile
+	if data.path[0] != data.tile:
 		return false
 
 	var next_tile := data.path[1]
@@ -231,7 +270,9 @@ func _follow_plan(data: BattleUnitData, rng: int) -> bool:
 			_blocked_since[data] = time
 		if time - float(_blocked_since[data]) >= BLOCKED_REPLAN_SECONDS:
 			_blocked_since.erase(data)
+			_enter_state(data, BattleUnitData.State.STUCK)
 			return false
+		_enter_state(data, BattleUnitData.State.STUCK)
 		data.anim = "idle"
 		return true   # doi 1 chut, chua tim duong vong
 
@@ -258,22 +299,55 @@ func _step_blocked(data: BattleUnitData, next_tile: Vector2i) -> bool:
 
 func _start_move(data: BattleUnitData, next_tile: Vector2i) -> void:
 	var speed := maxf(data.speed_tiles, 0.1)
+	data.attack_anim_left = 0.0
 	data.start_move(next_tile, grid.to_world(next_tile), 1.0 / speed)
-	if next_tile.x < data.tile.x:
-		data.flip = true
-	elif next_tile.x > data.tile.x:
-		data.flip = false
+	_face_move(data, next_tile)
 	data.anim = "run"
+	_enter_state(data, BattleUnitData.State.CHASE)
 	_occ[next_tile] = data
 	_add_action("move", data, data.tile, next_tile)
 
 
-## Dung yen o cho hien tai de danh: nha slot da claim, bo path.
+## Huong mat: uu tien quay ve phia target de khong quay lung khi phai vong
+## duong; khong co target thi quay theo huong buoc di.
+func _face_move(data: BattleUnitData, next_tile: Vector2i) -> void:
+	if data.target != null and data.target.tile.x != data.tile.x:
+		data.flip = data.target.tile.x < data.tile.x
+		return
+	if next_tile.x < data.tile.x:
+		data.flip = true
+	elif next_tile.x > data.tile.x:
+		data.flip = false
+
+
+## Dung yen o cho hien tai de danh: nha slot da claim, bo path, danh neu het
+## cooldown. Attack la placeholder (ep5): chi dem + ghi log, chua tru HP.
 func _hold(data: BattleUnitData) -> void:
 	_release(data)
 	_blocked_since.erase(data)
+	_last_tile.erase(data)
 	data.path.clear()
-	data.anim = "idle"
+	# Dang giua don danh thi giu nguyen anim "attack"; con lai thi ve idle.
+	if data.attack_anim_left <= 0.0:
+		data.anim = "idle"
+	_enter_state(data, BattleUnitData.State.AUTO_ATTACK)
+	if data.attack_cooldown > 0.0:
+		return
+	data.attack_cooldown = ATTACK_INTERVAL
+	data.attack_count += 1
+	data.attack_anim_left = attack_anim_seconds()
+	data.anim = ATTACK_ANIM
+	_add_action("attack", data, data.tile,
+		data.target.tile if data.target != null else data.tile)
+
+
+## Do dai animation danh (giay): so frame cua anim trong sheet / fps mac dinh.
+## Dung de biet khi nao tra unit ve "idle" (nen animation danh la one-shot).
+static func attack_anim_seconds() -> float:
+	var anim := UnitSkin.resolve_anim(ATTACK_ANIM)
+	if not UnitSkin.ANIMS.has(anim):
+		return 0.0
+	return float(UnitSkin.ANIMS[anim][1]) / UnitSkin.DEFAULT_FPS
 
 
 # ---------------------------------------------------------------------------
@@ -285,6 +359,24 @@ func _set_target(data: BattleUnitData, target: BattleUnitData) -> void:
 	data.target = target
 	if target != null:
 		_add_action("target", data, data.tile, target.tile)
+
+
+## Doi trang thai AI (data-only). Moi lan doi ghi 1 action "state" de debug /
+## train tu log, thay cho FiniteStateMachine node cua khoa hoc ep5.
+func _enter_state(data: BattleUnitData, new_state: int) -> void:
+	if data == null or data.state == new_state:
+		return
+	var from_name := data.state_name()
+	data.state = new_state
+	data.state_time = 0.0
+	pending_actions.append({
+		"type": "state",
+		"t": snappedf(time, 0.001),
+		"unit": data.id,
+		"from": from_name,
+		"to": data.state_name(),
+		"target": data.target.id if data.target != null else -1,
+	})
 
 
 func _is_valid_target(data: BattleUnitData, target: BattleUnitData) -> bool:
@@ -304,6 +396,8 @@ func _enemy_in_range(data: BattleUnitData, rng: int) -> BattleUnitData:
 
 
 ## O target dang huong toi: dang di thi la o dich, khong thi la o hien tai.
+## Dung o dich (khong phai o hien tai) de 2 unit doi dau khong duoi vong tron
+## quanh nhau; unit se don vao cho target sap toi.
 func _anchor_of(unit: BattleUnitData) -> Vector2i:
 	return unit.move_tile if unit.moving else unit.tile
 
@@ -338,6 +432,11 @@ func _rebuild_alive() -> void:
 	for data: BattleUnitData in units:
 		if data != null:
 			_alive[data] = true
+	# Unit da bi go khoi tran (chet / doi phe) khong duoc giu slot nua, neu khong
+	# cac unit khac se khong bao gio chon duoc slot do.
+	for slot: Vector2i in _claims.keys():
+		if not _alive.has(_claims[slot]):
+			_claims.erase(slot)
 
 
 func _clear_plans() -> void:

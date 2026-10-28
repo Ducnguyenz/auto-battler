@@ -7,7 +7,7 @@ extends RefCounted
 ##   player local (0..7, 0..13) -> battle tile (0..7, 0..13)
 ##   enemy  local (0..7, 0..13) -> battle tile (8..15, 0..13)
 ##
-## Nho vay A* chi can 1 luoi 16x14, khong phai ghep 2 A* rieng. Khi can tra ve
+## Nho vay BFS chi can 1 luoi 16x14, khong phai ghep 2 luoi rieng. Khi can tra ve
 ## API cua tung san thi doi local <-> battle qua to_local() / from_local().
 ##
 ## Class nay chi tinh toan, khong tao node, khong giu UnitRec.

@@ -15,9 +15,15 @@ extends Node
 ##
 ## Ep4 (data-only):
 ##   - BattleGrid ghep 2 san thanh luoi chung 16x14 (player x 0..7, enemy x 8..15).
-##   - BattleNavigation A* tren luoi chung, occupancy lay tu BattleUnitData.
+##   - BattleNavigation BFS + slot/claim tren luoi chung, occupancy lay tu BattleUnitData.
 ##   - BattleSim tick chon target / tim duong / di chuyen, chua tru HP.
 ##   - BattleLog la sidecar JSONL, mac dinh TAT, dung de train AI sau nay.
+##
+## Ep5 (data-only):
+##   - Thay FiniteStateMachine / State / UnitAI node bang field `state` tren
+##     BattleUnitData: IDLE / CHASE / STUCK / AUTO_ATTACK. Moi lan doi state ghi
+##     action "state".
+##   - AUTO_ATTACK la placeholder: dem + log action "attack", chua tru HP.
 
 const ZOMBIE := preload("res://data/enemies/zombie.tres")
 ## 5 o enemy test, tinh theo luoi LOCAL cua EnemyPlayArea (8x14).
