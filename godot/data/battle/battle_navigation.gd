@@ -147,6 +147,10 @@ func _plan_once(data: BattleUnitData, units: Array[BattleUnitData], claims: Dict
 	for other: BattleUnitData in units:
 		if other == null or other == data or other.team == data.team:
 			continue
+		# Ep7: unit da chet khong con la target (BattleHandler se go no khoi
+		# danh sach ngay sau tick, nhung sim van phai bo qua cho an toan).
+		if other.is_dead():
+			continue
 		var anchor: Vector2i = anchor_of.call(other)
 		var penalty := 0 if other == sticky else STICKY_COST
 		for slot: Vector2i in attack_slots(anchor, attack_range):

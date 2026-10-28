@@ -14,10 +14,11 @@ extends RefCounted
 ##   {"type":"battle_end", "winner":"player", ...}
 ##
 ## Du lieu du de train navigation sau nay: grid, unit id/team/tile/pos/hp,
-## target, state AI, va action move / arrive / state / attack. Ep6 them chi so
-## tran (attack_range / attack_speed / attack_damage / hp_max / mp_max) va 2
-## action "hurt" / "death" (dau nhan sat thuong). Khi tat log thi chi co 1 phep
-## kiem tra boolean trong BattleHandler, khong anh huong logic tran.
+## target, state AI, va action move / arrive / state / attack / hurt / death.
+## Ep6 them chi so tran (attack_range / attack_speed / attack_damage / hp_max /
+## mp_max). Ep7 don danh tru HP that nen "hurt"/"death" duoc ghi khi don trung
+## (unit chet bi go khoi danh sach ngay trong tick do). Khi tat log thi chi co 1
+## phep kiem tra boolean trong BattleHandler, khong anh huong logic tran.
 
 const SCHEMA_VERSION := 3
 const DEFAULT_DIR := "user://battle_logs"

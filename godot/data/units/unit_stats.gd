@@ -26,7 +26,8 @@ const RARITY_COLORS := {
 ## Tam danh toi da (so o). Tran dau tinh khoang cach bang O (thay Area2D
 ## DetectRange cua khoa hoc), nen attack_range chinh la ban kinh theo o.
 const MAX_ATTACK_RANGE := 5
-## Mana nhan moi lan danh (ep6 dat san cho ability o cac tap sau).
+## Mana nhan moi don danh trung (ep7; khoa hoc: stats.mana += MANA_PER_ATTACK).
+## Ban data-only cong qua BattleUnitData.add_mana() khi animation danh ket thuc.
 const MANA_PER_ATTACK := 10
 
 @export var name: String

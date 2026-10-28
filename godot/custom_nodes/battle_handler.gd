@@ -36,6 +36,13 @@ extends Node
 ##     ghi action "hurt"/"death". Don danh CHUA goi apply_damage (ep7 moi noi),
 ##     nen HP chua bi tru trong tran.
 ##   - Thanh HP/mana tren unit (BattleField) doc truc tiep tu BattleUnitData.
+##
+## Ep7 (danh that, data-only):
+##   - Don danh tru HP that (BattleSim._resolve_attack_hit -> apply_damage).
+##   - HP ve 0 -> dead; _collect_dead_units() go unit khoi tran ngay sau tick
+##     (thay queue_free cua khoa hoc), cap nhat BattleField/BattleSim/BattleLog
+##     va ket thuc tran khi 1 phe het unit song.
+##   - Vet chan melee ve bang MultiMesh (BattleField), khong spawn effect scene.
 
 const ZOMBIE := preload("res://data/enemies/zombie.tres")
 ## 5 o enemy test, tinh theo luoi LOCAL cua EnemyPlayArea (8x14).
@@ -333,11 +340,48 @@ func _process(delta: float) -> void:
 	if not _active or battle_sim == null:
 		return
 	battle_sim.tick(delta)
+	var actions := battle_sim.consume_actions()
+	var deaths := _collect_dead_units(actions)
+	# Tran vua ket thuc trong _collect_dead_units -> _clean_up_fight da don dep.
+	if not _active:
+		return
 	if battle_field != null:
 		battle_field.sync_positions()
-	if battle_log != null:
-		battle_log.record_tick(
-			battle_sim.time, _all_units(), battle_sim.consume_actions())
+	# Khi co unit chet, action cua tick nay da duoc ghi (force) trong
+	# _collect_dead_units, khong ghi lai de khoi trung.
+	if battle_log != null and deaths == 0:
+		battle_log.record_tick(battle_sim.time, _all_units(), actions)
+
+
+## Ep7: go cac unit HP ve 0 khoi tran (thay queue_free cua khoa hoc). Tra ve so
+## unit bi go. Go ngay trong tick de unit chet khong con chiem o / danh tiep.
+func _collect_dead_units(actions: Array[Dictionary]) -> int:
+	if not _active:
+		return 0
+	var removed := _remove_dead(player_units)
+	removed += _remove_dead(enemy_units)
+	if removed == 0:
+		return 0
+	if battle_sim != null:
+		battle_sim.prune_dead()
+	if battle_field != null:
+		battle_field.set_units(_all_units())
+	if battle_log != null and battle_sim != null:
+		# force = true: ghi ngay action hurt/death cua tick vua roi.
+		battle_log.record_tick(battle_sim.time, _all_units(), actions, true)
+	units_changed.emit()
+	_check_end()
+	return removed
+
+
+static func _remove_dead(list: Array[BattleUnitData]) -> int:
+	var removed := 0
+	for i in range(list.size() - 1, -1, -1):
+		var data := list[i]
+		if data != null and data.is_dead():
+			list.remove_at(i)
+			removed += 1
+	return removed
 
 
 func _prepare_fight() -> void:

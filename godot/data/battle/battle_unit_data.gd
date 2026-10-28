@@ -10,7 +10,7 @@ extends RefCounted
 ##   IDLE        : chua co target / dang cho thu lai
 ##   CHASE       : dang co plan va dang di toi slot quanh target
 ##   STUCK       : co plan nhung buoc ke tiep bi unit khac chan
-##   AUTO_ATTACK : dang dung trong tam danh (attack la placeholder, chua tru HP)
+##   AUTO_ATTACK : dang dung trong tam danh (ep7: danh that, tru HP target)
 ##
 ## Chuyen trang thai do BattleSim quyet dinh. Moi lan doi state deu ghi 1 action
 ## "state" vao log nen sau nay co the train / debug tu JSONL.
@@ -24,8 +24,12 @@ extends RefCounted
 ##   - `damage` di kem action "attack" (BattleSim.attack_damage_of())
 ##   - take_damage() la dau nhan sat thuong (thay HurtBox.hurt), add_mana() thay
 ##     stats.mana += MANA_PER_ATTACK.
-## Ep6 moi mo phong dau nhan + thanh HP/mana; don danh CHUA goi take_damage
-## (ep7 moi noi HitBox vao don danh).
+##
+## Ep7 (danh that, data-only): don danh gio tru HP qua BattleSim.apply_damage()
+## dung luc animation danh vua trung (`attack_hit_left` ve 0). HP ve 0 ->
+## health_reached_zero -> BattleHandler go unit khoi tran. Mana cong sau moi
+## don (MANA_PER_ATTACK). Vet chan melee duoc ve bang MultiMesh (xem
+## `attack_fx_*`), khong spawn scene nhu attack_smear_effect.tscn cua khoa hoc.
 signal hurt(dealt: float)
 signal health_reached_zero
 signal mana_bar_filled
@@ -80,7 +84,7 @@ var mp := 45.0
 var mp_max := 100.0
 var stamina := 100.0
 var stamina_max := 100.0
-## HP da ve 0. Van nam trong danh sach cho toi khi BattleHandler go ra (ep7);
+## HP da ve 0. BattleHandler go unit khoi tran ngay sau tick phat hien dead;
 ## take_damage() khong tru them khi da chet.
 var dead := false
 
@@ -91,12 +95,21 @@ var slot := -1
 var state: State = State.IDLE
 var state_time := 0.0
 
-## Attack placeholder (ep5): chi dem + ghi log, chua tru HP cua target.
+## Attack (ep7: don danh that).
 ## BattleSim tru attack_cooldown moi tick; het cooldown thi danh 1 lan.
 var attack_cooldown := 0.0
 var attack_count := 0
 ## Thoi gian con lai cua animation danh (giay). > 0 = dang o anim "attack".
 var attack_anim_left := 0.0
+## Thoi gian con lai toi luc don danh TRUNG (giay). Khoa hoc bat HitBox giua
+## animation; ban data-only dung moc nay de goi apply_damage().
+var attack_hit_left := 0.0
+
+## Vet chan melee (thay attack_smear_effect.tscn cua khoa hoc). BattleField ve
+## bang MultiMesh: > 0 = dang hien, attack_fx_dir = huong danh theo pixel.
+var attack_fx_left := 0.0
+var attack_fx_duration := 0.0
+var attack_fx_dir := Vector2.ZERO
 
 
 func _init(p_stats: UnitStats = null, p_team: UnitStats.Team = UnitStats.Team.PLAYER) -> void:
@@ -123,6 +136,13 @@ func mp_ratio() -> float:
 
 func stamina_ratio() -> float:
 	return clampf(stamina / maxf(stamina_max, 0.001), 0.0, 1.0)
+
+
+## Tien do vet chan melee 0..1 (0 = vua bat dau, 1 = xong / khong ve).
+func attack_fx_progress() -> float:
+	if attack_fx_left <= 0.0 or attack_fx_duration <= 0.0:
+		return 1.0
+	return clampf(1.0 - attack_fx_left / attack_fx_duration, 0.0, 1.0)
 
 
 ## Da chet (HP ve 0) hay chua. BattleHandler dung de go unit khoi tran.

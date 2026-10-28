@@ -6,18 +6,25 @@ extends Node2D
 ## danh sach do, ghep atlas theo (sheet, animation) va ve:
 ##   Units : 1 instance / unit
 ##   Bars  : 2 instance / unit (HP + stamina + mana trong 1 quad, giong UnitField)
+##   Fx    : 1 instance / unit = vet chan melee (ep7), ve bang shader thu tuc
 ##
 ## Dung lai shader/atlas cua UnitField de giao dien tran va man chuan bi giong nhau.
 ## Khong co hover/keo: unit trong tran khong phai doi tuong drag.
 
 const UNIT_SHADER := preload("res://shader/unit_mesh.gdshader")
 const BAR_SHADER := preload("res://shader/unit_bar.gdshader")
+## Vet chan melee cua khoa hoc la attack_smear_effect.tscn (Area2D + Sprite2D +
+## AnimationPlayer). Ban data-only ve bang 1 quad + shader thu tuc, khong node.
+const FX_SHADER := preload("res://shader/battle_attack_fx.gdshader")
 
 ## Cung he so voi UnitField (1 pixel sheet = 2 pixel man hinh).
 const SCALE := Vector2(2, 2)
 const SPRITE_OFFSET := Vector2(0, -24)
 const BAR_OFFSET := Vector2(0, -50)
 const BAR_QUAD := Vector2(16, 6)
+## Vet chan: quad vuong quanh than unit (pixel man hinh).
+const FX_QUAD := 72.0
+const FX_OFFSET := Vector2(0, -24)
 
 const TIER_BORDER_COLORS := [
 	Color("84451c"),
@@ -41,8 +48,10 @@ var _last_anim_keys := {}
 
 var _units_mm: MultiMesh
 var _bars_mm: MultiMesh
+var _fx_mm: MultiMesh
 var _units_mat: ShaderMaterial
 var _bar_mats: Array[ShaderMaterial] = []
+var _fx_mat: ShaderMaterial
 
 ## Autoload UnitAnim; null khi chay test bang --script.
 var _anim: Node
@@ -76,6 +85,17 @@ func _build_layers() -> void:
 	bars.material = _bar_mats[0]
 	bars.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	add_child(bars)
+
+	_fx_mm = _make_multimesh(int(FX_QUAD), int(FX_QUAD))
+	_fx_mat = ShaderMaterial.new()
+	_fx_mat.shader = FX_SHADER
+	var fx := MultiMeshInstance2D.new()
+	fx.name = "Fx"
+	fx.multimesh = _fx_mm
+	fx.material = _fx_mat
+	fx.z_index = 1
+	fx.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	add_child(fx)
 
 
 func _make_multimesh(w: int, h: int) -> MultiMesh:
@@ -149,6 +169,7 @@ func sync_positions() -> void:
 		var band := int(_bands[key]["band"])
 		_write_unit(i, data, band, _clock_frame(key))
 		_write_bars(_bars_mm, i * 2, data)
+		_write_fx(i, data)
 
 
 ## Chay lai dong ho one-shot neu no da dung o frame cuoi.
@@ -169,6 +190,8 @@ func clear() -> void:
 		_units_mm.instance_count = 0
 	if _bars_mm != null:
 		_bars_mm.instance_count = 0
+	if _fx_mm != null:
+		_fx_mm.instance_count = 0
 	for key in _bands.keys():
 		_release_clock(_bands[key]["clock"] as UnitAnimClock, key)
 	_bands.clear()
@@ -217,6 +240,8 @@ func _rebuild() -> void:
 		_units_mm.instance_count = n
 	if _bars_mm.instance_count != n * 2:
 		_bars_mm.instance_count = n * 2
+	if _fx_mm.instance_count != n:
+		_fx_mm.instance_count = n
 
 	for key in _bands:
 		(_bands[key]["slots"] as Array).clear()
@@ -230,6 +255,7 @@ func _rebuild() -> void:
 		_last_anim_keys[data] = key
 		_write_unit(i, data, band, _clock_frame(key))
 		_write_bars(_bars_mm, i * 2, data)
+		_write_fx(i, data)
 		(_bands[key]["slots"] as Array).append(i)
 
 	_prune_bands()
@@ -303,6 +329,22 @@ func _write_bars(mm: MultiMesh, i: int, data: BattleUnitData) -> void:
 		tier = float(clampi(data.stats.tier, 1, 4) - 1) / 3.0
 	mm.set_instance_custom_data(i,
 		Color(data.hp_ratio(), data.mp_ratio(), data.stamina_ratio(), tier))
+
+
+## Vet chan melee (ep7). INSTANCE_CUSTOM = (dir_x, dir_y, progress, active):
+## huong duoc ma hoa 0..1 (dir * 0.5 + 0.5), active = 0 khi unit khong danh nen
+## shader tra ve trong suot. Khong doi instance_count khi bat/tat -> khong rebuild.
+func _write_fx(i: int, data: BattleUnitData) -> void:
+	var active := 0.0
+	var progress := 1.0
+	if data.attack_fx_left > 0.0:
+		active = 1.0
+		progress = data.attack_fx_progress()
+	var dir := data.attack_fx_dir
+	_fx_mm.set_instance_transform_2d(i,
+		Transform2D(0.0, Vector2.ONE, 0.0, data.pos + FX_OFFSET))
+	_fx_mm.set_instance_custom_data(i, Color(
+		dir.x * 0.5 + 0.5, dir.y * 0.5 + 0.5, progress, active))
 
 
 func _prune_bands() -> void:
