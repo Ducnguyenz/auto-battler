@@ -43,6 +43,8 @@ extends Node
 ##     (thay queue_free cua khoa hoc), cap nhat BattleField/BattleSim/BattleLog
 ##     va ket thuc tran khi 1 phe het unit song.
 ##   - Vet chan melee ve bang MultiMesh (BattleField), khong spawn effect scene.
+##   - Am danh melee: SFXPlayer.play(AudioCues.SLASH) dung luc don bat dau (khop
+##     vet chan). Danh xa chua co tieng rieng (khoa hoc con TODO projectile).
 
 const ZOMBIE := preload("res://data/enemies/zombie.tres")
 ## 5 o enemy test, tinh theo luoi LOCAL cua EnemyPlayArea (8x14).
@@ -72,6 +74,8 @@ const DEFAULT_MAX_TEAM_SIZE := 9
 @export var bench_area: PlayArea
 ## Gioi han unit = level hien tai cua nguoi choi.
 @export var player_stats: PlayerStats
+## Am don danh melee (ep7). Gan AudioCues.SLASH; de trong = khong phat tieng.
+@export var attack_sound: AudioStream = AudioCues.SLASH
 
 var battle_field: BattleField
 var battle_grid: BattleGrid
@@ -341,6 +345,7 @@ func _process(delta: float) -> void:
 		return
 	battle_sim.tick(delta)
 	var actions := battle_sim.consume_actions()
+	_play_attack_sfx(actions)
 	var deaths := _collect_dead_units(actions)
 	# Tran vua ket thuc trong _collect_dead_units -> _clean_up_fight da don dep.
 	if not _active:
@@ -351,6 +356,21 @@ func _process(delta: float) -> void:
 	# _collect_dead_units, khong ghi lai de khoi trung.
 	if battle_log != null and deaths == 0:
 		battle_log.record_tick(battle_sim.time, _all_units(), actions)
+
+
+## Ep7: tieng chem cho don danh MELEE. Action "attack" mang "range" theo o nen
+## chi phat khi range <= 1, khop voi vet chan MultiMesh (danh xa cua khoa hoc
+## sinh projectile, ep7 con TODO). Nhieu unit danh cung tick -> nhieu tieng, pool
+## SFXPlayer tu lo (bo qua khi het player ranh, khong cat tieng dang phat).
+func _play_attack_sfx(actions: Array[Dictionary]) -> void:
+	if attack_sound == null:
+		return
+	for action: Dictionary in actions:
+		if String(action.get("type", "")) != "attack":
+			continue
+		if int(action.get("range", 1)) > 1:
+			continue
+		SFXPlayer.play(attack_sound)
 
 
 ## Ep7: go cac unit HP ve 0 khoi tran (thay queue_free cua khoa hoc). Tra ve so
