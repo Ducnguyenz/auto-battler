@@ -41,4 +41,23 @@ func update(units: Array[UnitRec]) -> void:
 	var unit_count := trait_data.get_unique_unit_count(units)
 	active_units_label.text = str(unit_count)
 	trait_level_labels.text = trait_data.get_levels_bbcode(unit_count)
+	tooltip_text = _build_tooltip()
 	active = trait_data.is_active(unit_count)
+
+
+## Tooltip: mo ta + hieu ung tung moc (ep12). De trong neu trait chua co bonus.
+func _build_tooltip() -> String:
+	if trait_data == null:
+		return ""
+	var lines := PackedStringArray()
+	if trait_data.description != "":
+		lines.append(trait_data.description)
+	for i in mini(trait_data.unit_requirements.size(),
+			trait_data.trait_bonuses.size()):
+		var bonus: TraitBonus = trait_data.trait_bonuses[i]
+		if bonus == null:
+			continue
+		var effect := bonus.get_effect_text()
+		if effect != "":
+			lines.append("%d: %s" % [trait_data.unit_requirements[i], effect])
+	return "\n".join(lines)

@@ -475,12 +475,14 @@ func _prepare_fight() -> void:
 
 	battle_grid = BattleGrid.from_areas(arena, enemy_area)
 	_assign_battle_tiles()
+	_apply_loadout(players)
 	if battle_field != null:
 		battle_field.set_units(_all_units())
 		battle_field.visible = true
 
 	battle_sim = BattleSim.new()
 	battle_sim.setup(battle_grid, _all_units())
+	battle_sim.trigger_battle_start_items()
 	battle_nav = battle_sim.nav
 	_start_battle_log()
 	units_changed.emit()
@@ -495,6 +497,45 @@ func _assign_battle_tiles() -> void:
 			tile = Vector2i.ZERO
 		data.tile = tile
 		data.home_tile = tile
+
+
+## Ep12/13: gan trang bi + trait bonus cho unit player TRUOC khi sim chay.
+## Chi sua BattleUnitData (ban sao trong tran), khong dung UnitStats / UnitRec.
+func _apply_loadout(players: Array[BattleUnitData]) -> void:
+	# 1) Item truoc: mo rong AD/AP/HP... theo tung mon.
+	for data: BattleUnitData in players:
+		if data == null:
+			continue
+		for stack: ItemInstance in data.items:
+			if stack == null or stack.item == null:
+				continue
+			stack.item.apply_modifiers(data, stack.source_id())
+
+	# 2) Trait bonus: dem ten KHAC NHAU trong doi hinh, lay moc cao nhat.
+	var traits := Trait.get_unique_traits_for_battle_units(players)
+	for trait_data: Trait in traits:
+		var unit_count := trait_data.get_unique_unit_count_for_battle_units(players)
+		if not trait_data.is_active(unit_count):
+			continue
+		var bonus := trait_data.get_active_bonus(unit_count)
+		if bonus == null:
+			continue
+		for data: BattleUnitData in players:
+			if data == null or data.stats == null:
+				continue
+			if Trait.get_traits_for_unit(data.stats).has(trait_data):
+				bonus.apply(data)
+
+	# 3) Ap modifier vao HP/mana toi da (luc nay HP dang day).
+	for data: BattleUnitData in players:
+		if data != null:
+			data.refresh_max_stats()
+
+
+## Public cho test / debug: gan item + trait vao danh sach da build.
+func apply_loadout(players: Array[BattleUnitData]) -> void:
+	_apply_loadout(players)
+
 
 
 func _start_battle_log() -> void:

@@ -13,6 +13,8 @@ const PLAYER_STATS := preload("res://data/player/player_stats.tres")
 const TRAITS_NODE := "Traits"
 const TEAM_SIZE_NODE := "TeamSizeUI"
 const START_BATTLE_NODE := "StartBattleButton"
+const ITEM_SHOP_NODE := "ItemShopUI"
+const ITEM_FIELD_NODE := "ItemField"
 
 
 func _ready() -> void:
@@ -57,6 +59,8 @@ func _attach_to_hud(hud: CanvasLayer) -> bool:
 		_add_traits(hud, grid)
 	if hud.get_node_or_null(START_BATTLE_NODE) == null:
 		_add_start_battle(hud, arena, grid, stats)
+	if hud.get_node_or_null(ITEM_SHOP_NODE) == null:
+		_add_item_shop(hud, arena, stats, handler)
 	return true
 
 
@@ -124,3 +128,48 @@ func _add_start_battle(hud: CanvasLayer, arena: Node, grid: UnitGrid,
 	button.offset_top = 2.0
 	button.offset_bottom = 42.0
 	button.grow_horizontal = Control.GROW_DIRECTION_BOTH
+
+
+## Ep12-13: icon trang bi (MultiMesh, duoi Units) + UI item kieu shop o cot trai.
+##
+## Icon phai nam trong cay world (Units) de bam theo unit; UI nam trong HUD.
+## Khong sua arena.tscn: ca hai deu duoc gan luc chay, giong Traits/TeamSize.
+func _add_item_shop(hud: CanvasLayer, arena: Node, stats: PlayerStats,
+		handler: BattleHandler) -> void:
+	var units := arena.get_node_or_null("Units")
+	var item_field: ItemField = null
+	if units != null:
+		item_field = units.get_node_or_null(ITEM_FIELD_NODE) as ItemField
+		if item_field == null:
+			item_field = ItemField.new()
+			item_field.name = ITEM_FIELD_NODE
+			item_field.battle_handler = handler
+			item_field.play_areas = _prep_areas(arena)
+			units.add_child(item_field)
+
+	var ui := ItemShopUI.new()
+	ui.name = ITEM_SHOP_NODE
+	ui.position = Vector2(4, 292)
+	ui.size = Vector2(216, 424)
+	ui.player_stats = stats
+	ui.game_state = _get_game_state(arena)
+	ui.item_field = item_field
+	ui.play_areas = _prep_areas(arena)
+	ui.sell_area = arena.get_node_or_null(
+		"SellPlace/SellPlayArea") as PlayArea
+	hud.add_child(ui)
+
+
+## Cac san cho phep mac item: arena + bench (khong cho enemy).
+func _prep_areas(arena: Node) -> Array[PlayArea]:
+	var out: Array[PlayArea] = []
+	for path: String in ["Fields/ArenaPlayArea", "Fields/BenchPlayArea"]:
+		var area := arena.get_node_or_null(path) as PlayArea
+		if area != null:
+			out.append(area)
+	return out
+
+
+func _get_game_state(arena: Node) -> GameState:
+	var spawner := arena.get_node_or_null("Units/UnitSpawner") as UnitSpawner
+	return spawner.game_state if spawner != null else null

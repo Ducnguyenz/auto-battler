@@ -49,6 +49,11 @@ var mp_max := 100.0
 var stamina := 100.0
 var stamina_max := 100.0
 
+## Trang bi dang mac (toi da MAX_ITEMS). Item chi la du lieu; khi vao tran
+## BattleRoster copy sang BattleUnitData roi moi cong modifier.
+const MAX_ITEMS := 3
+var items: Array[ItemInstance] = []
+
 ## Thuc the that (unit.tscn). Giai doan hien tai LUON null — de danh cho tran dau.
 ## Khi gan node sau khi record da nam trong luoi, bao luoi theo doi `tree_exited`
 ## de o tu trong neu node bi xoa truc tiep (giong ep10).
@@ -134,6 +139,46 @@ func stamina_ratio() -> float:
 
 func is_valid() -> bool:
 	return stats != null
+
+
+## Ban sao danh sach item (khong cho noi khac sua mang goc).
+func get_items() -> Array[ItemInstance]:
+	var out: Array[ItemInstance] = []
+	out.append_array(items)
+	return out
+
+
+func item_count() -> int:
+	return items.size()
+
+
+func can_equip_item() -> bool:
+	return items.size() < MAX_ITEMS
+
+
+## Gan 1 item vao o cuoi. Tra false khi da du 3.
+func equip_item(stack: ItemInstance) -> bool:
+	if stack == null or not can_equip_item():
+		return false
+	items.append(stack)
+	return true
+
+
+func remove_item_at(index: int) -> ItemInstance:
+	if index < 0 or index >= items.size():
+		return null
+	return items.pop_at(index)
+
+
+## Tim item component dang mac de ghep (ItemShopUI dung ItemDB de xac nhan recipe).
+func find_item_index(item: Item) -> int:
+	if item == null:
+		return -1
+	for i in items.size():
+		var stack := items[i]
+		if stack != null and stack.item != null and stack.item.id == item.id:
+			return i
+	return -1
 
 
 ## Truot toi `target` trong `duration` giay, nhac len `arc` px giua duong

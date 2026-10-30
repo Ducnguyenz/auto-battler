@@ -31,6 +31,9 @@ static func build(arena: PlayArea,
 		# vua len tier cung co HP dung tier moi, va moi tran bat dau voi HP day.
 		data.stamina = rec.stamina
 		data.stamina_max = rec.stamina_max
+		# Trang bi: copy tham chieu ItemInstance (item + uid). Modifier se duoc
+		# BattleHandler add vao data.modifiers khi bat dau tran.
+		data.items.assign(rec.get_items())
 		out.append(data)
 	return out
 

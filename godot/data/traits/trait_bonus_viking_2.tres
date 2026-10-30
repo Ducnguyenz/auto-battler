@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="TraitBonus" format=3]
+
+[ext_resource type="Script" path="res://data/traits/trait_bonus.gd" id="1_232wn"]
+[ext_resource type="Script" path="res://components/stat_modifier.gd" id="2_q3aig"]
+[ext_resource type="Script" path="res://components/modifier_value.gd" id="3_mv1gb"]
+
+[sub_resource type="Resource" id="Resource_k8qcb"]
+script = ExtResource("3_mv1gb")
+type = 0
+percent_value = -0.7
+
+[sub_resource type="Resource" id="Resource_cpeod"]
+script = ExtResource("2_q3aig")
+type = 2
+value = SubResource("Resource_k8qcb")
+
+[sub_resource type="Resource" id="Resource_b2bo0"]
+script = ExtResource("3_mv1gb")
+flat_value = 20.0
+
+[sub_resource type="Resource" id="Resource_0o2a2"]
+script = ExtResource("2_q3aig")
+type = 5
+value = SubResource("Resource_b2bo0")
+
+[resource]
+script = ExtResource("1_232wn")
+source = "trait_bonus_viking_2"
+description = "Khi HP <= 75%: giảm 70% thời gian đánh, +20 giáp."
+stat_modifiers = Array[ExtResource("2_q3aig")]([SubResource("Resource_cpeod"), SubResource("Resource_0o2a2")])
+hp_threshold = 0.75
+tint = Color(1, 0.55, 0.42, 1)

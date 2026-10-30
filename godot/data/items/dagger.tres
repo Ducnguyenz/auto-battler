@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="Item" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/rpg_8x8/rpg_8x8/individual_8x8/dagger.png" id="1_jg3ic"]
+[ext_resource type="Script" path="res://components/stat_modifier.gd" id="2_ljeo0"]
+[ext_resource type="Script" path="res://components/modifier_value.gd" id="3_wd851"]
+[ext_resource type="Script" path="res://data/items/item.gd" id="4_3yj82"]
+
+[sub_resource type="Resource" id="Resource_puofv"]
+script = ExtResource("3_wd851")
+flat_value = 10.0
+
+[sub_resource type="Resource" id="Resource_yjrqs"]
+script = ExtResource("2_ljeo0")
+value = SubResource("Resource_puofv")
+
+[sub_resource type="Resource" id="Resource_f0cts"]
+script = ExtResource("3_wd851")
+type = 0
+percent_value = -0.1
+
+[sub_resource type="Resource" id="Resource_bjgw4"]
+script = ExtResource("2_ljeo0")
+type = 2
+value = SubResource("Resource_f0cts")
+
+[resource]
+script = ExtResource("4_3yj82")
+name = "Dagger"
+id = &"dagger"
+description = "Phi dao ngay khi vào trận."
+component = false
+icon = ExtResource("1_jg3ic")
+sell_value = 3
+modifiers = Array[ExtResource("2_ljeo0")]([SubResource("Resource_yjrqs"), SubResource("Resource_bjgw4")])
+battle_start_damage = 15

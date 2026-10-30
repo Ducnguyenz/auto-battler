@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="TraitBonus" format=3]
+
+[ext_resource type="Script" path="res://data/traits/trait_bonus.gd" id="1_mj40l"]
+[ext_resource type="Script" path="res://components/stat_modifier.gd" id="2_u4e2n"]
+[ext_resource type="Script" path="res://components/modifier_value.gd" id="3_ao6ki"]
+
+[sub_resource type="Resource" id="Resource_b7pus"]
+script = ExtResource("3_ao6ki")
+type = 0
+percent_value = -0.1
+
+[sub_resource type="Resource" id="Resource_7xtdj"]
+script = ExtResource("2_u4e2n")
+type = 2
+value = SubResource("Resource_b7pus")
+
+[resource]
+script = ExtResource("1_mj40l")
+source = "trait_bonus_elf_1"
+description = "Giảm 10% thời gian đánh."
+stat_modifiers = Array[ExtResource("2_u4e2n")]([SubResource("Resource_7xtdj")])

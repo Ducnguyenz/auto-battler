@@ -1,7 +1,42 @@
-[gd_resource type="Resource" script_class="Trait" load_steps=3 format=3]
+[gd_resource type="Resource" script_class="Trait" format=3]
 
 [ext_resource type="Script" path="res://data/traits/trait.gd" id="1_trait"]
-[ext_resource type="Texture2D" uid="uid://b38a313oxpfc3" path="res://assets/rpg_8x8/rpg_8x8/individual_8x8/coin.png" id="2_coin"]
+[ext_resource type="Texture2D" path="res://assets/rpg_8x8/rpg_8x8/individual_8x8/coin.png" id="2_coin"]
+[ext_resource type="Script" path="res://data/traits/trait_bonus.gd" id="3_lj4a4"]
+[ext_resource type="Script" path="res://components/stat_modifier.gd" id="4_13q1s"]
+[ext_resource type="Script" path="res://components/modifier_value.gd" id="5_mx165"]
+
+[sub_resource type="Resource" id="Resource_b7pus"]
+script = ExtResource("5_mx165")
+type = 0
+percent_value = -0.1
+
+[sub_resource type="Resource" id="Resource_7xtdj"]
+script = ExtResource("4_13q1s")
+type = 2
+value = SubResource("Resource_b7pus")
+
+[sub_resource type="Resource" id="Resource_wi71e"]
+script = ExtResource("3_lj4a4")
+source = "trait_bonus_elf_1"
+description = "Giảm 10% thời gian đánh."
+stat_modifiers = Array[ExtResource("4_13q1s")]([SubResource("Resource_7xtdj")])
+
+[sub_resource type="Resource" id="Resource_7eq3h"]
+script = ExtResource("5_mx165")
+type = 0
+percent_value = -0.25
+
+[sub_resource type="Resource" id="Resource_0m5s5"]
+script = ExtResource("4_13q1s")
+type = 2
+value = SubResource("Resource_7eq3h")
+
+[sub_resource type="Resource" id="Resource_1kbn3"]
+script = ExtResource("3_lj4a4")
+source = "trait_bonus_elf_2"
+description = "Giảm 25% thời gian đánh."
+stat_modifiers = Array[ExtResource("4_13q1s")]([SubResource("Resource_0m5s5")])
 
 [resource]
 script = ExtResource("1_trait")
@@ -10,3 +45,4 @@ icon = ExtResource("2_coin")
 description = "Toc tien, nhanh nhen va kheo leo."
 levels = 2
 unit_requirements = Array[int]([2, 5])
+trait_bonuses = Array[ExtResource("3_lj4a4")]([SubResource("Resource_wi71e"), SubResource("Resource_1kbn3")])

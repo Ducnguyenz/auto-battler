@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="Item" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/rpg_8x8/rpg_8x8/individual_8x8/crown_scepter.png" id="1_g88rp"]
+[ext_resource type="Script" path="res://components/stat_modifier.gd" id="2_n3qx1"]
+[ext_resource type="Script" path="res://components/modifier_value.gd" id="3_wibod"]
+[ext_resource type="Script" path="res://data/items/item.gd" id="4_jkhue"]
+
+[sub_resource type="Resource" id="Resource_n3iog"]
+script = ExtResource("3_wibod")
+flat_value = 26.0
+
+[sub_resource type="Resource" id="Resource_jls7x"]
+script = ExtResource("2_n3qx1")
+type = 4
+value = SubResource("Resource_n3iog")
+
+[resource]
+script = ExtResource("4_jkhue")
+name = "Crown Scepter"
+id = &"crown_scepter"
+description = "Vương trượng phép."
+component = false
+icon = ExtResource("1_g88rp")
+sell_value = 3
+modifiers = Array[ExtResource("2_n3qx1")]([SubResource("Resource_jls7x")])

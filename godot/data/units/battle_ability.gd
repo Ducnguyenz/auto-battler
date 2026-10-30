@@ -105,8 +105,16 @@ func cast_seconds() -> float:
 func damage_for(stats: UnitStats, base_attack: float) -> float:
 	if stats == null:
 		return 0.0
+	return damage_for_power(stats, base_attack, float(stats.ability_power))
+
+
+## Nhu damage_for nhung dung ability_power DA QUA modifier (item AP, trait...).
+func damage_for_power(stats: UnitStats, base_attack: float,
+		power: float) -> float:
+	if stats == null:
+		return 0.0
 	var base := base_attack * damage_ratio
 	if not damage_per_tier.is_empty():
 		var idx := clampi(stats.tier - 1, 0, damage_per_tier.size() - 1)
 		base = float(damage_per_tier[idx])
-	return maxf(0.0, base + float(stats.ability_power))
+	return maxf(0.0, base + power)

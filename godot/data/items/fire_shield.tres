@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="Item" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/rpg_8x8/rpg_8x8/individual_8x8/fire_resist_shield.png" id="1_5horv"]
+[ext_resource type="Script" path="res://components/stat_modifier.gd" id="2_hww8l"]
+[ext_resource type="Script" path="res://components/modifier_value.gd" id="3_6yf8x"]
+[ext_resource type="Script" path="res://data/items/item.gd" id="4_vlm87"]
+
+[sub_resource type="Resource" id="Resource_qpr6l"]
+script = ExtResource("3_6yf8x")
+flat_value = 12.0
+
+[sub_resource type="Resource" id="Resource_q4666"]
+script = ExtResource("2_hww8l")
+type = 5
+value = SubResource("Resource_qpr6l")
+
+[sub_resource type="Resource" id="Resource_fm4if"]
+script = ExtResource("3_6yf8x")
+flat_value = 12.0
+
+[sub_resource type="Resource" id="Resource_rkx0c"]
+script = ExtResource("2_hww8l")
+type = 6
+value = SubResource("Resource_fm4if")
+
+[resource]
+script = ExtResource("4_vlm87")
+name = "Fire Shield"
+id = &"fire_shield"
+description = "Khiên chống lửa."
+icon = ExtResource("1_5horv")
+modifiers = Array[ExtResource("2_hww8l")]([SubResource("Resource_q4666"), SubResource("Resource_rkx0c")])

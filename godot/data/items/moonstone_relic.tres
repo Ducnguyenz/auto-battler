@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="Item" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/rpg_8x8/rpg_8x8/individual_8x8/moonstone_relic.png" id="1_61lnd"]
+[ext_resource type="Script" path="res://components/stat_modifier.gd" id="2_i1wej"]
+[ext_resource type="Script" path="res://components/modifier_value.gd" id="3_odj5t"]
+[ext_resource type="Script" path="res://data/items/item.gd" id="4_kqqmg"]
+
+[sub_resource type="Resource" id="Resource_yvkbq"]
+script = ExtResource("3_odj5t")
+flat_value = 180.0
+
+[sub_resource type="Resource" id="Resource_t0e8n"]
+script = ExtResource("2_i1wej")
+type = 0
+value = SubResource("Resource_yvkbq")
+
+[sub_resource type="Resource" id="Resource_qq6bg"]
+script = ExtResource("3_odj5t")
+flat_value = 25.0
+
+[sub_resource type="Resource" id="Resource_i7a7i"]
+script = ExtResource("2_i1wej")
+type = 6
+value = SubResource("Resource_qq6bg")
+
+[resource]
+script = ExtResource("4_kqqmg")
+name = "Moonstone Relic"
+id = &"moonstone_relic"
+description = "Thánh vật ánh trăng."
+component = false
+icon = ExtResource("1_61lnd")
+sell_value = 3
+modifiers = Array[ExtResource("2_i1wej")]([SubResource("Resource_t0e8n"), SubResource("Resource_i7a7i")])

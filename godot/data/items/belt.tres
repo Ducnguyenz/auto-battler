@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="Item" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/rpg_8x8/rpg_8x8/individual_8x8/belt.png" id="1_be0k0"]
+[ext_resource type="Script" path="res://components/stat_modifier.gd" id="2_0m8a4"]
+[ext_resource type="Script" path="res://components/modifier_value.gd" id="3_il3l5"]
+[ext_resource type="Script" path="res://data/items/item.gd" id="4_bcomi"]
+
+[sub_resource type="Resource" id="Resource_l1vvy"]
+script = ExtResource("3_il3l5")
+flat_value = 260.0
+
+[sub_resource type="Resource" id="Resource_mhsm6"]
+script = ExtResource("2_0m8a4")
+type = 0
+value = SubResource("Resource_l1vvy")
+
+[resource]
+script = ExtResource("4_bcomi")
+name = "Belt"
+id = &"belt"
+description = "Đai lưng bền bỉ."
+component = false
+icon = ExtResource("1_be0k0")
+sell_value = 3
+modifiers = Array[ExtResource("2_0m8a4")]([SubResource("Resource_mhsm6")])

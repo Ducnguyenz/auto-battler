@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="Item" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/rpg_8x8/rpg_8x8/individual_8x8/hastened_foot.png" id="1_k44rs"]
+[ext_resource type="Script" path="res://components/stat_modifier.gd" id="2_pwuct"]
+[ext_resource type="Script" path="res://components/modifier_value.gd" id="3_e54vo"]
+[ext_resource type="Script" path="res://data/items/item.gd" id="4_8158c"]
+
+[sub_resource type="Resource" id="Resource_4w2nx"]
+script = ExtResource("3_e54vo")
+type = 0
+percent_value = -0.28
+
+[sub_resource type="Resource" id="Resource_4sofm"]
+script = ExtResource("2_pwuct")
+type = 2
+value = SubResource("Resource_4w2nx")
+
+[resource]
+script = ExtResource("4_8158c")
+name = "Hastened Foot"
+id = &"hastened_foot"
+description = "Bước chân thần tốc."
+component = false
+icon = ExtResource("1_k44rs")
+sell_value = 3
+modifiers = Array[ExtResource("2_pwuct")]([SubResource("Resource_4sofm")])

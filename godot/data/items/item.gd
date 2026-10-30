@@ -1,0 +1,96 @@
+class_name Item
+extends Resource
+## 1 vat pham (trang bi) — DU LIEU, khong phai node.
+##
+## Giong bai giang S02E13: item co the la component (mua o shop) hoac item
+## ghep (2 component). Moi unit mac toi da 3 item. Item khong tu sua UnitStats:
+## khi vao tran BattleHandler copy item sang BattleUnitData roi moi add modifier
+## theo source rieng, nho vay ban unit / doi item khong lam ban resource goc.
+##
+## `icon` lay tu assets/rpg_8x8/rpg_8x8/individual_8x8/ (anh 8x8 pixel).
+
+@export var name := ""
+@export var id: StringName
+@export_multiline var description := ""
+## true = mua duoc o shop va dung de ghep. false = ket qua ghep.
+@export var component := true
+## Anh 8x8 pixel trong individual_8x8.
+@export var icon: Texture2D
+@export var gold_cost := 3
+@export var sell_value := 1
+
+@export_category("Chi so")
+## Cac dong chi so item cong vao unit khi vao tran.
+@export var modifiers: Array[StatModifier] = []
+
+@export_category("Hieu ung khi vao tran")
+## > 0: ban 1 vien dan vao enemy gan nhat ngay dau tran (RingRing).
+@export var battle_start_damage := 0
+## Anh vien dan cua hieu ung tren. De trong = dung icon cua item.
+@export var battle_start_texture: Texture2D
+
+
+func apply_modifiers(battle_unit: BattleUnitData, source: String) -> void:
+	if battle_unit == null:
+		return
+	for stat_modifier: StatModifier in modifiers:
+		if stat_modifier == null or stat_modifier.value == null:
+			continue
+		battle_unit.modifiers.add_value(stat_modifier.type,
+			stat_modifier.value, source)
+
+
+func remove_modifiers(battle_unit: BattleUnitData, source: String) -> void:
+	if battle_unit == null:
+		return
+	battle_unit.modifiers.remove_source(source)
+
+
+func get_modifier_text() -> String:
+	var parts := PackedStringArray()
+	for stat_modifier: StatModifier in modifiers:
+		if stat_modifier != null and stat_modifier.value != null:
+			parts.append(_stat_name(stat_modifier.type) + " " \
+				+ stat_modifier.describe())
+	return ", ".join(parts)
+
+
+func get_start_effect_text() -> String:
+	if battle_start_damage <= 0:
+		return ""
+	return "Dau tran: ban %d sat thuong vao enemy gan nhat." % battle_start_damage
+
+
+func get_tooltip() -> String:
+	var lines := PackedStringArray([name])
+	if description != "":
+		lines.append(description)
+	if not modifiers.is_empty():
+		lines.append(get_modifier_text())
+	if battle_start_damage > 0:
+		lines.append(get_start_effect_text())
+	return "\n".join(lines)
+
+
+func _stat_name(type: Modifier.Type) -> String:
+	match type:
+		Modifier.Type.UNIT_MAXHEALTH:
+			return "HP"
+		Modifier.Type.UNIT_MAXMANA:
+			return "Mana"
+		Modifier.Type.UNIT_ATKSPEED:
+			return "Toc danh"
+		Modifier.Type.UNIT_AD:
+			return "AD"
+		Modifier.Type.UNIT_AP:
+			return "AP"
+		Modifier.Type.UNIT_ARMOR:
+			return "Giap"
+		Modifier.Type.UNIT_MAGICRESIST:
+			return "Khang phep"
+		_:
+			return "?"
+
+
+func _to_string() -> String:
+	return "Item(%s)" % id

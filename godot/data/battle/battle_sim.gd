@@ -305,10 +305,16 @@ func consume_actions() -> Array[Dictionary]:
 ## Ep7: dau nhan sat thuong (HitBox -> HurtBox, data-only). Tru HP target qua
 ## BattleUnitData.take_damage() va ghi action "hurt" / "death" ra log.
 ##
-## Don danh goi ham nay qua _resolve_attack_hit() khi animation danh vua trung.
+## `magic = true` (ky nang / item phep): giam theo magic_resist; con lai giam
+## theo armor. Cong thuc 100 / (100 + chi so) de +8 giap khong mien nhiem 100%.
 func apply_damage(source: BattleUnitData, target: BattleUnitData,
-		amount: float) -> float:
+		amount: float, magic := false) -> float:
 	if target == null or not _alive.has(target) or target.is_dead():
+		return 0.0
+	var mitigation := target.magic_resist_value() if magic else target.armor_value()
+	if mitigation > -99.0:
+		amount *= 100.0 / (100.0 + mitigation)
+	if amount <= 0.0:
 		return 0.0
 	var dealt := target.take_damage(amount)
 	if dealt <= 0.0:
@@ -321,6 +327,7 @@ func apply_damage(source: BattleUnitData, target: BattleUnitData,
 		"damage": snappedf(dealt, 0.01),
 		"hp": snappedf(target.hp, 0.01),
 		"hp_max": target.hp_max,
+		"magic": magic,
 	})
 	if target.is_dead():
 		pending_actions.append({
@@ -331,6 +338,46 @@ func apply_damage(source: BattleUnitData, target: BattleUnitData,
 			"tile": [target.tile.x, target.tile.y],
 		})
 	return dealt
+
+
+## Ep13: item co hieu ung "dau tran" (RingRing) ban 1 vien dan vao enemy gan
+## nhat. Goi 1 lan sau setup, truoc tick dau tien.
+func trigger_battle_start_items() -> void:
+	if not running or grid == null or not grid.is_valid():
+		return
+	for data: BattleUnitData in units:
+		if data == null or data.is_dead():
+			continue
+		for stack: ItemInstance in data.items:
+			if stack == null or stack.item == null:
+				continue
+			var item := stack.item
+			if item.battle_start_damage <= 0:
+				continue
+			var targets := _nearest_enemies(data, 1, 99)
+			if targets.is_empty():
+				continue
+			var target := targets[0]
+			var from := data.pos + PROJECTILE_SPAWN_OFFSET
+			var to := target.pos + PROJECTILE_SPAWN_OFFSET
+			_projectile_seq += 1
+			var p := BattleProjectile.new()
+			p.setup(_projectile_seq, data, target, data.team, from, to,
+				12.0 * grid.cell_size.x, float(item.battle_start_damage))
+			p.skill = true
+			p.style_name = "ITEM"
+			p.texture = item.battle_start_texture if item.battle_start_texture != null \
+				else item.icon
+			p.angle_offset = 0.0
+			p.rotates = false
+			p.visual_scale = 1.5
+			projectiles.append(p)
+			_add_action("item", data, data.tile, _anchor_of(target), {
+				"item": String(item.id),
+				"projectile": p.id,
+				"damage": item.battle_start_damage,
+			})
+
 
 
 # ---------------------------------------------------------------------------
@@ -640,7 +687,7 @@ func _pierce_hits(p: BattleProjectile) -> void:
 			center, p.prev_pos, p.pos)
 		if closest.distance_to(center) > p.hit_radius:
 			continue
-		var dealt := apply_damage(p.source, other, p.damage)
+		var dealt := apply_damage(p.source, other, p.damage, p.skill)
 		if dealt <= 0.0:
 			continue
 		p.hit_ids[other.id] = true
@@ -657,7 +704,7 @@ func _resolve_projectile(p: BattleProjectile) -> void:
 	var target := p.target
 	var source := p.source
 	if target != null and source != null and _is_valid_target(source, target):
-		var dealt := apply_damage(source, target, p.damage)
+		var dealt := apply_damage(source, target, p.damage, p.skill)
 		if dealt > 0.0:
 			p.hit = true
 			if not p.skill:
@@ -777,12 +824,14 @@ func _execute_ability(data: BattleUnitData) -> void:
 			_cast_cleave(data, ability)
 
 
-## Sat thuong 1 lan trung cua ky nang (ability_power da cong trong resource).
+## Sat thuong 1 lan trung cua ky nang. AD/AP da qua modifier cua item + trait.
 func ability_damage_of(data: BattleUnitData) -> float:
 	if data == null or data.stats == null or data.stats.ability == null:
 		return 0.0
-	return data.stats.ability.damage_for(data.stats,
-		float(attack_damage_of(data)))
+	var power := data.modifiers.get_modified_value(
+		float(data.stats.ability_power), Modifier.Type.UNIT_AP)
+	return data.stats.ability.damage_for_power(data.stats,
+		float(attack_damage_of(data)), power)
 
 
 ## Huong ban theo pixel toi target (hoac huong mat neu khong co target).
@@ -1138,19 +1187,23 @@ func attack_range_of(data: BattleUnitData) -> int:
 	return clampi(data.stats.attack_range, 1, UnitStats.MAX_ATTACK_RANGE)
 
 
-## Thoi gian giua 2 don (giay) = 1 / attack_speed. Unit khong co stats ->
-## ATTACK_INTERVAL.
+## Thoi gian giua 2 don (giay) = 1 / attack_speed, da qua modifier attack speed.
+## Item / trait giam interval (percent am) -> danh nhanh hon.
 func attack_interval_of(data: BattleUnitData) -> float:
 	if data == null or data.stats == null:
 		return ATTACK_INTERVAL
-	return maxf(data.stats.get_time_between_attacks(), 0.01)
+	var base := data.stats.get_time_between_attacks()
+	return maxf(data.modifiers.get_modified_value(
+		base, Modifier.Type.UNIT_ATKSPEED), 0.05)
 
 
-## Sat thuong 1 don theo tier (HitBox.damage cua khoa hoc). 0 khi thieu stats.
+## Sat thuong 1 don theo tier + AD modifier. 0 khi thieu stats.
 func attack_damage_of(data: BattleUnitData) -> int:
 	if data == null or data.stats == null:
 		return 0
-	return data.stats.get_attack_damage()
+	var base := float(data.stats.get_attack_damage())
+	return maxi(0, roundi(data.modifiers.get_modified_value(
+		base, Modifier.Type.UNIT_AD)))
 
 
 # ---------------------------------------------------------------------------

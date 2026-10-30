@@ -56,6 +56,17 @@ enum State {
 var stats: UnitStats
 var team: UnitStats.Team = UnitStats.Team.PLAYER
 
+## Trang bi dang mac (copy tu UnitRec khi vao tran). Toi da 3 (xem ItemBench).
+var items: Array[ItemInstance] = []
+## Modifier cua item + trait bonus. Chi song trong tran nay.
+var modifiers := UnitModifiers.new()
+## Bonus cho kich hoat khi HP xuong duoi nguong (Viking).
+var pending_trait_bonuses: Array[TraitBonus] = []
+## Source cua cac bonus da kich hoat (tranh cong 2 lan).
+var activated_trait_bonuses: Array[String] = []
+## Mau nhuom (Viking). BattleField hien chua doc, de san cho UI sau.
+var tint := Color.WHITE
+
 ## ID duy nhat trong tran (lay tu UnitRec.id, enemy duoc cap rieng).
 var id := 0
 
@@ -150,6 +161,49 @@ func hp_ratio() -> float:
 	return clampf(hp / maxf(hp_max, 0.001), 0.0, 1.0)
 
 
+## Ap modifier vao HP/mana toi da. Goi sau khi copy item + trait bonus luc vao
+## tran; giu nguyen ti le HP hien tai (luc bat dau tran luon 100%).
+func refresh_max_stats() -> void:
+	if stats == null:
+		return
+	var old_hp_max := maxf(hp_max, 0.001)
+	var old_mp_max := maxf(mp_max, 0.001)
+	var hp_ratio_before := hp / old_hp_max
+	var mp_ratio_before := mp / old_mp_max
+	hp_max = maxf(1.0, modifiers.get_modified_value(
+		float(stats.get_max_health()), Modifier.Type.UNIT_MAXHEALTH))
+	mp_max = maxf(0.0, modifiers.get_modified_value(
+		float(stats.max_mana), Modifier.Type.UNIT_MAXMANA))
+	hp = clampf(hp_max * hp_ratio_before, 0.0, hp_max)
+	mp = clampf(mp_max * mp_ratio_before, 0.0, mp_max)
+
+
+## Kich hoat cac trait bonus theo nguong HP (Viking). Goi sau khi bi tru HP.
+func try_activate_trait_bonuses() -> void:
+	if pending_trait_bonuses.is_empty():
+		return
+	var remain: Array[TraitBonus] = []
+	for bonus: TraitBonus in pending_trait_bonuses:
+		if bonus != null and bonus.should_activate(self):
+			bonus.apply_now(self)
+		elif bonus != null:
+			remain.append(bonus)
+	pending_trait_bonuses = remain
+
+
+func armor_value() -> float:
+	if stats == null:
+		return 0.0
+	return modifiers.get_modified_value(float(stats.armor), Modifier.Type.UNIT_ARMOR)
+
+
+func magic_resist_value() -> float:
+	if stats == null:
+		return 0.0
+	return modifiers.get_modified_value(float(stats.magic_resist),
+		Modifier.Type.UNIT_MAGICRESIST)
+
+
 func mp_ratio() -> float:
 	return clampf(mp / maxf(mp_max, 0.001), 0.0, 1.0)
 
@@ -184,6 +238,9 @@ func take_damage(amount: float) -> float:
 		hp = 0.0
 		dead = true
 		health_reached_zero.emit()
+	else:
+		# Viking: khi HP xuong <= nguong thi cong bonus 1 lan.
+		try_activate_trait_bonuses()
 	return dealt
 
 

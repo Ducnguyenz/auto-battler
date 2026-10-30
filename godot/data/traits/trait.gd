@@ -37,6 +37,9 @@ const DEFAULT_UNIT_TRAITS := {
 ## So moc kich hoat (vi du Human: 2/4/6 unit khac ten).
 @export_range(1, 5) var levels := 1
 @export var unit_requirements: Array[int] = []
+## Moi phan tu = 1 moc (khop unit_requirements). De trong = trait chi de hien,
+## chua co hieu ung. Xem data/traits/bonuses/.
+@export var trait_bonuses: Array[TraitBonus] = []
 
 static var _trait_cache: Dictionary = {}
 
@@ -112,10 +115,49 @@ func get_unique_unit_count(units: Array[UnitRec]) -> int:
 	return seen.size()
 
 
+## Tap trait duy nhat cua cac unit TRONG TRAN (BattleUnitData).
+static func get_unique_traits_for_battle_units(
+		units: Array[BattleUnitData]) -> Array[Trait]:
+	var out: Array[Trait] = []
+	for data: BattleUnitData in units:
+		if data == null or data.stats == null:
+			continue
+		for trait_data: Trait in get_traits_for_unit(data.stats):
+			if not out.has(trait_data):
+				out.append(trait_data)
+	return out
+
+
+## Dem unit KHAC TEN dang co trait nay trong danh sach BattleUnitData.
+func get_unique_unit_count_for_battle_units(
+		units: Array[BattleUnitData]) -> int:
+	var seen := {}
+	for data: BattleUnitData in units:
+		if data == null or data.stats == null:
+			continue
+		if not get_traits_for_unit(data.stats).has(self):
+			continue
+		seen[data.stats.name] = true
+	return seen.size()
+
+
 func is_active(unit_count: int) -> bool:
 	if unit_requirements.is_empty():
 		return false
 	return unit_count >= unit_requirements[0]
+
+
+## Bonus cua moc CAO NHAT da dat duoc. Null = chua du moc / trait chua co bonus.
+func get_active_bonus(unit_count: int) -> TraitBonus:
+	if trait_bonuses.is_empty() or unit_requirements.is_empty():
+		return null
+	var reached := -1
+	for i in mini(unit_requirements.size(), trait_bonuses.size()):
+		if unit_count >= unit_requirements[i]:
+			reached = i
+	if reached < 0:
+		return null
+	return trait_bonuses[reached]
 
 
 ## Render "2/4/6", to mau moc da dat duoc bang BBCode.

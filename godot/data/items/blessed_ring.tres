@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="Item" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/rpg_8x8/rpg_8x8/individual_8x8/blessed_ring.png" id="1_2bfy2"]
+[ext_resource type="Script" path="res://components/stat_modifier.gd" id="2_dofu6"]
+[ext_resource type="Script" path="res://components/modifier_value.gd" id="3_vqvtp"]
+[ext_resource type="Script" path="res://data/items/item.gd" id="4_y7w7u"]
+
+[sub_resource type="Resource" id="Resource_kiopk"]
+script = ExtResource("3_vqvtp")
+flat_value = 14.0
+
+[sub_resource type="Resource" id="Resource_ijqcy"]
+script = ExtResource("2_dofu6")
+type = 4
+value = SubResource("Resource_kiopk")
+
+[sub_resource type="Resource" id="Resource_iprqf"]
+script = ExtResource("3_vqvtp")
+flat_value = 40.0
+
+[sub_resource type="Resource" id="Resource_511qc"]
+script = ExtResource("2_dofu6")
+type = 1
+value = SubResource("Resource_iprqf")
+
+[resource]
+script = ExtResource("4_y7w7u")
+name = "Blessed Ring"
+id = &"blessed_ring"
+description = "Nhẫn được ban phước."
+component = false
+icon = ExtResource("1_2bfy2")
+sell_value = 3
+modifiers = Array[ExtResource("2_dofu6")]([SubResource("Resource_ijqcy"), SubResource("Resource_511qc")])
