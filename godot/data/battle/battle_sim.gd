@@ -44,9 +44,27 @@ extends RefCounted
 ##   - attack_anim lay tu UnitStats (vd "shoot" cho cung, "cast" cho phep) nen
 ##     animation khop voi loai dan; sound moi don cung lay tu UnitStats.
 ##
+## Ep9 (ky nang chu dong, data-only):
+##   - Khoa hoc: UnitStats.ability (PackedScene UnitAbility) + UnitAI lang nghe
+##     mana_bar_filled -> CastState. Ban data-only thay bang UnitStats.ability
+##     (BattleAbility) + State.CAST trong sim: mana day -> dung yen, play
+##     animation cast, het `cast_hit_left` thi _execute_ability().
+##   - 3 kieu ky nang (BattleAbility.Style):
+##       PIERCING_ARROW : 1 dan bay xuyen qua moi enemy tren duong, moi unit chi
+##                        trung 1 lan (dan khong dung o target dau tien).
+##       ORB_VOLLEY     : trieu hoi N vien bi xoay quanh nguoi ban roi ban ra
+##                        (BattleProjectile.set_orbit), moi bi nham 1 enemy.
+##       CLEAVE         : chem N o thang truoc mat, sat thuong + day lui 1 o.
+##   - Hinh anh ky nang van la du lieu: projectile dung chung lop MultiMesh cua
+##     ep8; vet chem la BattleAbilityFx (1 lop MultiMesh / texture, shader
+##     battle_ability_fx.gdshader), khong spawn Node2D / Area2D.
+##   - Action moi: "cast" (bat dau), "ability" (phat hieu ung), "ability_hit"
+##     (1 enemy trung don), "knockback" (bi day lui).
+
 ## Cac action (move / target / arrive / state / attack / shoot / projectile_hit /
-## projectile_miss / hurt / death) duoc gom vao pending_actions de BattleLog ghi
-## ra JSONL. Khi log tat, mang nay van duoc day nhung khong ghi file.
+## projectile_miss / cast / ability / ability_hit / knockback / hurt / death)
+## duoc gom vao pending_actions de BattleLog ghi ra JSONL. Khi log tat, mang nay
+## van duoc day nhung khong ghi file.
 ##
 ## CHONG DI LOAN (di tien-lui, doi huong lien tuc):
 ##   - Moi unit "cam" 1 plan: (target, slot, path). Chi tim lai khi plan hong
@@ -82,6 +100,11 @@ const ATTACK_FX_SECONDS := 0.22
 ## hoc (ngang nguc). Day them 1 doan ve phia truoc de dan khong bat dau trong nguoi.
 const PROJECTILE_SPAWN_OFFSET := Vector2(0, -20)
 const PROJECTILE_SPAWN_FORWARD := 10.0
+## Ep9: ky nang kich hoat hieu ung o moc nao cua animation cast (0..1).
+const CAST_HIT_RATIO := 0.45
+## Chan duoi / tran cho thoi gian cast (giay) de tick khong bi 0.
+const CAST_MIN := 0.25
+const CAST_MAX := 1.2
 
 ## false = di 4 huong; true = di 8 huong (khong cat goc).
 const MOVE_DIAGONAL := false
@@ -100,6 +123,11 @@ var pending_actions: Array[Dictionary] = []
 ## truyen mang nay sang field moi frame. Dan da trung / truot bi go ngay.
 var projectiles: Array[BattleProjectile] = []
 var _projectile_seq := 0
+
+## Ep9: hieu ung hinh anh cua ky nang (vet chem...). Cung data-only: sim tick,
+## BattleField ve MultiMesh, het thoi gian thi go.
+var ability_fx: Array[BattleAbilityFx] = []
+var _fx_seq := 0
 
 ## o -> unit dang chiem (gom o hien tai + o dang di toi). Dung lai moi tick.
 var _occ: Dictionary = {}
@@ -127,6 +155,8 @@ func setup(p_grid: BattleGrid, p_units: Array[BattleUnitData]) -> void:
 	pending_actions.clear()
 	projectiles.clear()
 	_projectile_seq = 0
+	ability_fx.clear()
+	_fx_seq = 0
 	_clear_plans()
 	if grid == null or not grid.is_valid():
 		running = false
@@ -154,6 +184,9 @@ func setup(p_grid: BattleGrid, p_units: Array[BattleUnitData]) -> void:
 		data.attack_fx_left = 0.0
 		data.attack_fx_duration = 0.0
 		data.attack_fx_dir = Vector2.ZERO
+		data.cast_left = 0.0
+		data.cast_hit_left = 0.0
+		data.cast_fired = false
 		if data.speed_tiles <= 0.0:
 			data.speed_tiles = MOVE_TILES_PER_SEC
 	_rebuild_alive()
@@ -226,6 +259,8 @@ func tick(delta: float) -> void:
 				_resolve_attack_hit(data)
 		if data.attack_fx_left > 0.0:
 			data.attack_fx_left = maxf(0.0, data.attack_fx_left - delta)
+		if data.cast_left > 0.0:
+			_tick_cast(data, delta)
 
 	# 1) Tien cac unit dang di. Chi doi tile khi toi noi.
 	for data: BattleUnitData in units:
@@ -242,6 +277,8 @@ func tick(delta: float) -> void:
 	# 1b) Vien dan (ep8): bay toi diem nham, toi noi thi tru HP target. Lam sau
 	#     buoc di chuyen de vi tri unit trong tick nay da cap nhat.
 	_tick_projectiles(delta)
+	# 1c) Hieu ung ky nang (ep9): vet chem quet + mo dan, het thoi gian thi go.
+	_tick_ability_fx(delta)
 
 	# 2) Chiem cho lai tu dau tick (unit vua toi noi da doi o).
 	_rebuild_occupancy()
@@ -302,11 +339,16 @@ func apply_damage(source: BattleUnitData, target: BattleUnitData,
 func _update_idle_unit(data: BattleUnitData) -> void:
 	if data == null or data.is_dead():
 		return
+	if data.state == BattleUnitData.State.CAST:
+		return
 	var rng := attack_range_of(data)
 
 	# 1) Da trong tam danh cua target hien tai -> dung lai va danh.
+	# Ep9: mana day + co ky nang -> dung ky nang truoc khi danh thuong.
 	if _is_valid_target(data, data.target) \
 			and nav.in_attack_range(data.tile, data.target.tile, rng):
+		if _try_start_cast(data):
+			return
 		_hold(data)
 		return
 
@@ -314,6 +356,8 @@ func _update_idle_unit(data: BattleUnitData) -> void:
 	var adjacent := _enemy_in_range(data, rng)
 	if adjacent != null:
 		_set_target(data, adjacent)
+		if _try_start_cast(data):
+			return
 		_hold(data)
 		return
 
@@ -409,13 +453,17 @@ func _step_blocked(data: BattleUnitData, next_tile: Vector2i) -> bool:
 	return false
 
 
-func _start_move(data: BattleUnitData, next_tile: Vector2i) -> void:
+func _start_move(data: BattleUnitData, next_tile: Vector2i,
+		duration: float = 0.0) -> void:
 	var speed := maxf(data.speed_tiles, 0.1)
+	# Dang dung ky nang ma bi day / phai chay -> huy cast (giong roi khoi tam).
+	_cancel_cast(data)
 	data.attack_anim_left = 0.0
 	# Dang giua animation ma phai chay -> don danh do bi huy (HitBox khong kip
 	# cham), giong viec roi khoi tam danh giua animation cua khoa hoc.
 	data.attack_hit_left = 0.0
-	data.start_move(next_tile, grid.to_world(next_tile), 1.0 / speed)
+	var seconds := duration if duration > 0.0 else 1.0 / speed
+	data.start_move(next_tile, grid.to_world(next_tile), seconds)
 	_face_move(data, next_tile)
 	data.anim = "run"
 	_enter_state(data, BattleUnitData.State.CHASE)
@@ -549,6 +597,8 @@ func _spawn_projectile(data: BattleUnitData, target: BattleUnitData) -> BattlePr
 
 
 ## Bay tat ca vien dan, go vien nao vua toi diem nham (sau khi resolve).
+## Ep9: dan xuyen thau khong dung o target dau tien — moi tick kiem tra cac enemy
+## tren doan bay vua roi, tru HP tung unit 1 lan, chi go khi het tam / du target.
 func _tick_projectiles(delta: float) -> void:
 	if projectiles.is_empty():
 		return
@@ -557,14 +607,50 @@ func _tick_projectiles(delta: float) -> void:
 		if p == null:
 			projectiles.remove_at(i)
 			continue
+		if p.pierce:
+			var finished := p.tick(delta)
+			_pierce_hits(p)
+			var reached_limit := p.max_targets > 0 \
+				and p.hit_ids.size() >= p.max_targets
+			if finished or reached_limit:
+				projectiles.remove_at(i)
+			continue
 		if p.tick(delta):
 			_resolve_projectile(p)
 			projectiles.remove_at(i)
 
 
+## Ep9: 1 vien dan xuyen thau bay qua doan [prev_pos, pos], enemy nao nam trong
+## ban kinh `hit_radius` quanh doan do thi trung (moi unit 1 lan). Dung hinh hoc
+## doan thang de dan bay nhanh khong "nhay qua" unit giua 2 frame.
+func _pierce_hits(p: BattleProjectile) -> void:
+	if p == null or p.source == null:
+		return
+	for other: BattleUnitData in units:
+		if other == null or other == p.source:
+			continue
+		if p.max_targets > 0 and p.hit_ids.size() >= p.max_targets:
+			return
+		if p.hit_ids.has(other.id) or not _is_valid_target(p.source, other):
+			continue
+		# Vi tri pixel thuc te cua unit (dang di chuyen thi pos da noi suy, khac
+		# voi _anchor_of = o dich) de dan khong "ban vao o dich" cua unit.
+		var center := other.pos + PROJECTILE_SPAWN_OFFSET
+		var closest := Geometry2D.get_closest_point_to_segment(
+			center, p.prev_pos, p.pos)
+		if closest.distance_to(center) > p.hit_radius:
+			continue
+		var dealt := apply_damage(p.source, other, p.damage)
+		if dealt <= 0.0:
+			continue
+		p.hit_ids[other.id] = true
+		_add_projectile_hit(p.source, other, dealt, p)
+
+
 ## Dan toi noi: trung target neu con song (HitBox cham HurtBox -> damage), cong
 ## mana cho nguoi ban; target chet / mat truoc do thi truot (khong mana), giong
 ## hitbox khong bao gio cham cua khoa hoc.
+## Ep9: dan cua ky nang (p.skill) khong cong mana; action la "ability_hit".
 func _resolve_projectile(p: BattleProjectile) -> void:
 	if p == null:
 		return
@@ -574,15 +660,9 @@ func _resolve_projectile(p: BattleProjectile) -> void:
 		var dealt := apply_damage(source, target, p.damage)
 		if dealt > 0.0:
 			p.hit = true
-			source.add_mana(UnitStats.MANA_PER_ATTACK)
-			pending_actions.append({
-				"type": "projectile_hit",
-				"t": snappedf(time, 0.001),
-				"unit": source.id,
-				"target": target.id,
-				"projectile": p.id,
-				"damage": snappedf(dealt, 0.01),
-			})
+			if not p.skill:
+				source.add_mana(UnitStats.MANA_PER_ATTACK)
+			_add_projectile_hit(source, target, dealt, p)
 			return
 	pending_actions.append({
 		"type": "projectile_miss",
@@ -591,6 +671,360 @@ func _resolve_projectile(p: BattleProjectile) -> void:
 		"target": p.target.id if p.target != null else -1,
 		"projectile": p.id,
 	})
+
+
+# ---------------------------------------------------------------------------
+# Ep9: ky nang chu dong (CastState + UnitAbility cua khoa hoc -> data-only)
+# ---------------------------------------------------------------------------
+## Mana day (hoac du mana_cost), co target, dang dung yen -> bat dau cast.
+## Tra ve true khi da vao State.CAST (unit khong danh thuong tick nay).
+func _try_start_cast(data: BattleUnitData) -> bool:
+	if data == null or data.is_dead() or data.stats == null:
+		return false
+	var ability := data.stats.ability
+	if ability == null or data.moving:
+		return false
+	# Ky nang can muc tieu (huong ban / huong chem), giong ability cua khoa hoc
+	# duoc dung khi unit dang trong combat.
+	if not _is_valid_target(data, data.target):
+		return false
+	if data.mp_max <= 0.0:
+		return false
+	if ability.mana_cost > 0:
+		if data.mp < float(ability.mana_cost):
+			return false
+	elif data.mp < data.mp_max:
+		return false
+	_begin_cast(data, ability)
+	return true
+
+
+## Bat dau dung ky nang: tru mana, play animation cast, hen moc phat hieu ung.
+## Khoa hoc: CastState.enter() dat mana = 0 va goi ability.use() sau 1 nhip.
+func _begin_cast(data: BattleUnitData, ability: BattleAbility) -> void:
+	_release(data)
+	data.path.clear()
+	data.attack_hit_left = 0.0
+	data.attack_anim_left = 0.0
+	data.attack_fx_left = 0.0
+	if ability.mana_cost > 0:
+		data.mp = maxf(0.0, data.mp - float(ability.mana_cost))
+	else:
+		data.mp = 0.0
+	var seconds := clampf(ability.cast_seconds(), CAST_MIN, CAST_MAX)
+	data.cast_left = seconds
+	data.cast_hit_left = seconds * CAST_HIT_RATIO
+	data.cast_fired = false
+	data.anim = ability.cast_anim
+	if not UnitSkin.ANIMS.has(UnitSkin.resolve_anim(data.anim)):
+		data.anim = "cast"
+	if data.target != null:
+		_face_tile(data, _anchor_of(data.target))
+	_enter_state(data, BattleUnitData.State.CAST)
+	_add_action("cast", data, data.tile,
+		_anchor_of(data.target) if data.target != null else data.tile, {
+			"ability": ability.name,
+			"style": ability.style_name(),
+			"mana_max": data.mp_max,
+		})
+
+
+## Tick 1 unit dang cast: dem lui animation + moc phat hieu ung, het thi ve IDLE.
+func _tick_cast(data: BattleUnitData, delta: float) -> void:
+	data.cast_left = maxf(0.0, data.cast_left - delta)
+	if not data.cast_fired:
+		data.cast_hit_left = maxf(0.0, data.cast_hit_left - delta)
+		if data.cast_hit_left <= 0.0:
+			data.cast_fired = true
+			_execute_ability(data)
+	if data.cast_left > 0.0:
+		return
+	data.cast_left = 0.0
+	data.cast_hit_left = 0.0
+	data.cast_fired = false
+	var cast_anim := "cast"
+	if data.stats != null and data.stats.ability != null:
+		cast_anim = data.stats.ability.cast_anim
+	if data.anim == cast_anim:
+		data.anim = "idle"
+	_enter_state(data, BattleUnitData.State.IDLE)
+
+
+## Huy cast khi phai di chuyen (bi day lui / mat vi tri).
+func _cancel_cast(data: BattleUnitData) -> void:
+	if data == null:
+		return
+	data.cast_left = 0.0
+	data.cast_hit_left = 0.0
+	data.cast_fired = false
+	if data.state == BattleUnitData.State.CAST:
+		_enter_state(data, BattleUnitData.State.IDLE)
+
+
+## Phat hieu ung ky nang theo kieu (goi 1 lan giua animation cast).
+func _execute_ability(data: BattleUnitData) -> void:
+	if data == null or data.is_dead() or data.stats == null:
+		return
+	var ability := data.stats.ability
+	if ability == null:
+		return
+	match ability.style:
+		BattleAbility.Style.PIERCING_ARROW:
+			_cast_piercing_arrow(data, ability)
+		BattleAbility.Style.ORB_VOLLEY:
+			_cast_orb_volley(data, ability)
+		BattleAbility.Style.CLEAVE:
+			_cast_cleave(data, ability)
+
+
+## Sat thuong 1 lan trung cua ky nang (ability_power da cong trong resource).
+func ability_damage_of(data: BattleUnitData) -> float:
+	if data == null or data.stats == null or data.stats.ability == null:
+		return 0.0
+	return data.stats.ability.damage_for(data.stats,
+		float(attack_damage_of(data)))
+
+
+## Huong ban theo pixel toi target (hoac huong mat neu khong co target).
+func _aim_dir(data: BattleUnitData, target: BattleUnitData) -> Vector2:
+	var to := data.pos
+	if target != null:
+		# Nham vao vi tri pixel hien tai cua target (khong phai o dich neu no dang
+		# di chuyen), giong Projectile cua khoa hoc chot huong luc ban.
+		to = target.pos + PROJECTILE_SPAWN_OFFSET
+	var dir := (to - (data.pos + PROJECTILE_SPAWN_OFFSET)).normalized()
+	if dir == Vector2.ZERO:
+		dir = Vector2.LEFT if data.flip else Vector2.RIGHT
+	return dir
+
+
+## Huong theo O (4 huong) toi target — dung cho vet chem 3 o thang hang.
+func _aim_tile_dir(data: BattleUnitData, target: BattleUnitData) -> Vector2i:
+	if target == null:
+		return Vector2i.LEFT if data.flip else Vector2i.RIGHT
+	var delta := grid.to_tile(target.pos) - data.tile
+	if delta == Vector2i.ZERO:
+		return Vector2i.LEFT if data.flip else Vector2i.RIGHT
+	if absi(delta.x) >= absi(delta.y):
+		return Vector2i(signi(delta.x), 0)
+	return Vector2i(0, signi(delta.y))
+
+
+## Tao 1 BattleProjectile cua ky nang (dung chung lop MultiMesh voi dan thuong).
+func _make_skill_projectile(data: BattleUnitData, ability: BattleAbility,
+		target: BattleUnitData, from: Vector2, to: Vector2,
+		damage: float) -> BattleProjectile:
+	_projectile_seq += 1
+	var p := BattleProjectile.new()
+	p.setup(_projectile_seq, data, target, data.team, from, to,
+		ability.speed * grid.cell_size.x, damage)
+	p.skill = true
+	p.style_name = ability.style_name()
+	p.texture = ability.texture
+	p.angle_offset = deg_to_rad(ability.texture_angle)
+	p.rotates = ability.rotate
+	p.visual_scale = ability.scale
+	return p
+
+
+## PIERCING_ARROW: 1 mui ten bay xuyen qua moi enemy tren duong, khong homing.
+func _cast_piercing_arrow(data: BattleUnitData, ability: BattleAbility) -> void:
+	var target := data.target
+	var dir := _aim_dir(data, target)
+	var from := data.pos + PROJECTILE_SPAWN_OFFSET \
+		+ dir * PROJECTILE_SPAWN_FORWARD
+	var to := from + dir * (float(ability.range_tiles) * grid.cell_size.x)
+	var damage := ability_damage_of(data)
+	var p := _make_skill_projectile(data, ability, target, from, to, damage)
+	p.pierce = true
+	p.max_targets = ability.max_targets
+	p.hit_radius = ability.hit_radius
+	projectiles.append(p)
+	_add_action("ability", data, data.tile,
+		_anchor_of(target) if target != null else data.tile, {
+			"style": ability.style_name(),
+			"projectile": p.id,
+			"damage": snappedf(damage, 0.01),
+			"range": ability.range_tiles,
+		})
+
+
+## ORB_VOLLEY: trieu hoi N vien bi dung yen quanh nguoi ban (chia deu 1 vong),
+## giu `orbit_time` roi lan luot ban thang toi enemy gan nhat. Dan giu huong chot
+## luc bay (khong homing), giong ep8.
+func _cast_orb_volley(data: BattleUnitData, ability: BattleAbility) -> void:
+	var targets := _nearest_enemies(data, ability.orb_count,
+		ability.range_tiles)
+	if targets.is_empty():
+		return
+	var damage := ability_damage_of(data)
+	var center := data.pos + PROJECTILE_SPAWN_OFFSET
+	for i in ability.orb_count:
+		var other: BattleUnitData = targets[i % targets.size()]
+		var to := other.pos + PROJECTILE_SPAWN_OFFSET
+		# Chia deu 1 vong quanh nguoi ban, bat dau tu ben phai de khong che dau.
+		var angle := TAU * float(i) / float(ability.orb_count)
+		var p := _make_skill_projectile(data, ability, other, center, to,
+			damage)
+		p.set_hold(center, ability.orbit_radius, angle,
+			ability.orbit_time + float(i) * ability.orb_interval)
+		projectiles.append(p)
+	_add_action("ability", data, data.tile,
+		_anchor_of(data.target) if data.target != null else data.tile, {
+			"style": ability.style_name(),
+			"count": ability.orb_count,
+			"damage": snappedf(damage, 0.01),
+		})
+
+
+## CLEAVE: chem N o thang truoc mat. Moi enemy trung don bi tru HP va day lui
+## (khong xuyen tuong / khong de len unit khac).
+func _cast_cleave(data: BattleUnitData, ability: BattleAbility) -> void:
+	var dir := _aim_tile_dir(data, data.target)
+	var damage := ability_damage_of(data)
+	var hit: Array[BattleUnitData] = []
+	# Kiem tra theo vi tri pixel: unit dang di chuyen van bi chem khi con trong
+	# vung quet (khong phu thuoc o dich cua no).
+	var reach := grid.cell_size.x * 0.6
+	for step in range(1, ability.cleave_tiles + 1):
+		var center := grid.to_world(data.tile + dir * step)
+		for other: BattleUnitData in units:
+			if other == null or hit.has(other):
+				continue
+			if not _is_valid_target(data, other):
+				continue
+			if other.pos.distance_to(center) <= reach:
+				hit.append(other)
+	for other: BattleUnitData in hit:
+		var dealt := apply_damage(data, other, damage)
+		if dealt <= 0.0:
+			continue
+		_add_ability_hit(data, other, dealt, ability.style_name())
+		if not other.is_dead():
+			_knockback(data, other, dir, ability)
+	_spawn_cleave_fx(data, ability, dir)
+	_add_action("ability", data, data.tile, data.tile + dir * ability.cleave_tiles, {
+		"style": ability.style_name(),
+		"damage": snappedf(damage, 0.01),
+		"hits": hit.size(),
+	})
+
+
+## Day lui 1 unit theo huong `dir` (toi da ability.knockback_tiles o trong).
+func _knockback(source: BattleUnitData, target: BattleUnitData,
+		dir: Vector2i, ability: BattleAbility) -> void:
+	if target == null or target.is_dead() or ability.knockback_tiles <= 0:
+		return
+	var last := target.tile
+	var pushed := 0
+	for _i in ability.knockback_tiles:
+		var next := last + dir
+		if not grid.is_in_bounds(next):
+			break
+		if _unit_on_tile(next, target) != null:
+			break
+		last = next
+		pushed += 1
+	if pushed <= 0:
+		return
+	var from := target.tile
+	_release(target)
+	target.path.clear()
+	_start_move(target, last, ability.knockback_seconds * float(pushed))
+	target.anim = "hurt"
+	_add_action("knockback", source, from, last, {
+		"target": target.id,
+		"tiles": pushed,
+	})
+
+
+## Unit (khac `ignore`) dang dung / dang di toi 1 o. Kiem tra ca o hien tai lan o
+## dich: unit dang roi o van chiem o do toi khi toi noi, nen khong duoc day vao.
+func _unit_on_tile(tile: Vector2i, ignore: BattleUnitData) -> BattleUnitData:
+	for other: BattleUnitData in units:
+		if other == null or other == ignore or other.is_dead():
+			continue
+		if other.tile == tile or _anchor_of(other) == tile:
+			return other
+	return null
+
+
+## Vet chem: thanh kiem nam trong tay (pivot = can kiem) va quet 1 vong cung
+## huong target, khong bay / khong xoay quanh tam anh.
+func _spawn_cleave_fx(data: BattleUnitData, ability: BattleAbility,
+		dir: Vector2i) -> void:
+	if ability.texture == null:
+		return
+	_fx_seq += 1
+	var hand := data.pos + PROJECTILE_SPAWN_OFFSET \
+		+ Vector2(dir) * 4.0
+	var base := Vector2(dir).angle() - deg_to_rad(ability.texture_angle)
+	var half := deg_to_rad(ability.cleave_sweep) * 0.5
+	var fx := BattleAbilityFx.new()
+	fx.setup(_fx_seq, data, ability.texture, hand, base - half, base + half,
+		ability.scale, ability.fx_duration)
+	fx.pivot = ability.texture_pivot
+	ability_fx.append(fx)
+
+
+## Dem lui hieu ung ky nang, go cai nao het thoi gian.
+func _tick_ability_fx(delta: float) -> void:
+	if ability_fx.is_empty():
+		return
+	for i in range(ability_fx.size() - 1, -1, -1):
+		var fx := ability_fx[i]
+		if fx == null or fx.tick(delta):
+			ability_fx.remove_at(i)
+
+
+## Danh sach `count` enemy gan nhat trong `max_tiles` o (on dinh theo id).
+func _nearest_enemies(data: BattleUnitData, count: int,
+		max_tiles: int) -> Array[BattleUnitData]:
+	var found: Array[BattleUnitData] = []
+	for other: BattleUnitData in units:
+		if not _is_valid_target(data, other):
+			continue
+		if _tile_distance(data.tile, _anchor_of(other)) > max_tiles:
+			continue
+		found.append(other)
+	found.sort_custom(func(a: BattleUnitData, b: BattleUnitData) -> bool:
+		var da := _tile_distance(data.tile, _anchor_of(a))
+		var db := _tile_distance(data.tile, _anchor_of(b))
+		if da == db:
+			return a.id < b.id
+		return da < db)
+	if found.size() > count:
+		found.resize(count)
+	return found
+
+
+## Action "ability_hit" cua 1 enemy trung don ky nang (khong phai dan thuong).
+func _add_ability_hit(source: BattleUnitData, target: BattleUnitData,
+		dealt: float, style_name: String) -> void:
+	pending_actions.append({
+		"type": "ability_hit",
+		"t": snappedf(time, 0.001),
+		"unit": source.id if source != null else -1,
+		"target": target.id if target != null else -1,
+		"damage": snappedf(dealt, 0.01),
+		"style": style_name,
+	})
+
+
+## Action khi dan (thuong hoac ky nang) trung 1 unit.
+func _add_projectile_hit(source: BattleUnitData, target: BattleUnitData,
+		dealt: float, p: BattleProjectile) -> void:
+	var action := {
+		"type": "ability_hit" if p.skill else "projectile_hit",
+		"t": snappedf(time, 0.001),
+		"unit": source.id if source != null else -1,
+		"target": target.id if target != null else -1,
+		"projectile": p.id,
+		"damage": snappedf(dealt, 0.01),
+	}
+	if p.skill:
+		action["style"] = p.style_name
+	pending_actions.append(action)
 
 
 ## Ten animation danh cua unit (ep8): lay tu UnitStats.attack_anim de cung thay

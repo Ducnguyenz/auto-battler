@@ -34,6 +34,11 @@ extends RefCounted
 ## Ep8 (dan xa): vien dan KHONG nam tren BattleUnitData ma la BattleProjectile
 ## rieng trong BattleSim.projectiles (co the nhieu vien dang bay cua cung 1
 ## unit). Unit chi can `attack_anim` / projectile config tu UnitStats.
+##
+## Ep9 (ky nang): mana day -> State.CAST, `cast_left` dem lui animation cast,
+## `cast_hit_left` la moc phat hieu ung (BattleSim._execute_ability), `cast_fired`
+## tranh phat 2 lan. Ky nang nam trong UnitStats.ability (BattleAbility), khong
+## phai node UnitAbility nhu khoa hoc.
 signal hurt(dealt: float)
 signal health_reached_zero
 signal mana_bar_filled
@@ -43,6 +48,9 @@ enum State {
 	CHASE,
 	STUCK,
 	AUTO_ATTACK,
+	## Ep9: dang dung yen dung ky nang (thay CastState cua khoa hoc). Mana bi tru
+	## luc bat dau; het animation cast thi quay lai IDLE/CHASE.
+	CAST,
 }
 
 var stats: UnitStats
@@ -114,6 +122,14 @@ var attack_hit_left := 0.0
 var attack_fx_left := 0.0
 var attack_fx_duration := 0.0
 var attack_fx_dir := Vector2.ZERO
+
+## ---- Ep9: ky nang (thay CastState + UnitAbility cua khoa hoc) --------------
+## Thoi gian con lai cua animation dung ky nang (giay). > 0 = dang CAST.
+var cast_left := 0.0
+## Thoi gian con lai toi luc ky nang phat hieu ung (sat thuong / dan).
+var cast_hit_left := 0.0
+## Ky nang da kich hoat hieu ung chua (tranh phat 2 lan khi tick nhay).
+var cast_fired := false
 
 
 func _init(p_stats: UnitStats = null, p_team: UnitStats.Team = UnitStats.Team.PLAYER) -> void:
@@ -190,6 +206,11 @@ func state_name() -> String:
 ## Dang trong tam danh (dung yen de danh) hay khong.
 func is_attacking() -> bool:
 	return state == State.AUTO_ATTACK
+
+
+## Dang dung ky nang (ep9).
+func is_casting() -> bool:
+	return state == State.CAST or cast_left > 0.0
 
 
 ## Bat dau di tu `pos` hien tai toi tam o `next_tile`.

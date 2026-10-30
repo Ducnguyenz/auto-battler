@@ -1,6 +1,7 @@
-[gd_resource type="Resource" script_class="UnitStats" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="UnitStats" load_steps=3 format=3]
 
 [ext_resource type="Script" uid="uid://fafauto4nd4o" path="res://data/units/unit_stats.gd" id="1_uh664"]
+[ext_resource type="Resource" path="res://data/abilities/orb_volley.tres" id="2_ability"]
 
 [resource]
 script = ExtResource("1_uh664")
@@ -21,4 +22,5 @@ magic_resist = 2
 attack_range = 4
 attack_anim = "cast"
 projectile_speed = 8.0
+ability = ExtResource("2_ability")
 metadata/_custom_type_script = "uid://fafauto4nd4o"

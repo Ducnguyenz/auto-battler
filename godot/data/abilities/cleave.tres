@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="BattleAbility" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://data/units/battle_ability.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/Pixel Swords Assets 16x16/Pixel Swords Assets 16x16/Assets/1.png" id="2_tex"]
+
+[resource]
+script = ExtResource("1_script")
+name = "Cleave"
+style = 2
+cast_anim = "attack"
+damage_ratio = 1.5
+texture = ExtResource("2_tex")
+texture_angle = -45.0
+rotate = true
+scale = 2.4
+texture_pivot = Vector2(-5.5, 4.5)
+cleave_tiles = 3
+cleave_sweep = 130.0
+fx_duration = 0.3
+knockback_tiles = 1
+knockback_seconds = 0.18

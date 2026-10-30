@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="BattleAbility" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://data/units/battle_ability.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/Pixel Swords Assets 16x16/Pixel Swords Assets 16x16/Assets/19.png" id="2_tex"]
+
+[resource]
+script = ExtResource("1_script")
+name = "Piercing Arrow"
+style = 0
+cast_anim = "shoot"
+damage_ratio = 1.6
+texture = ExtResource("2_tex")
+texture_angle = -45.0
+rotate = true
+scale = 1.6
+speed = 16.0
+range_tiles = 8
+max_targets = 0
+hit_radius = 13.0

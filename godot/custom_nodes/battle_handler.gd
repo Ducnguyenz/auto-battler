@@ -53,6 +53,15 @@ extends Node
 ##     khong tao Node2D / Area2D cho vien dan.
 ##   - Am moi don: UnitStats.attack_sound neu co; khong thi melee dung SLASH con
 ##     danh xa im lang (chua co tieng ban rieng).
+##
+## Ep9 (ky nang chu dong, data-only):
+##   - Mana day -> BattleSim cho unit vao State.CAST, chay BattleAbility cua
+##     UnitStats (thay CastState + UnitAbility scene cua khoa hoc): cung ten,
+##     dan xuyen thau, hoac chem 3 o + day lui.
+##   - Hieu ung van ve bang MultiMesh: dan dung lop ep8, vet chem la lop
+##     BattleAbilityFx (BattleField.set_ability_fx), khong spawn Node2D/Area2D.
+##   - Action "cast" phat UnitStats.ability.sound; "ability"/"ability_hit"/
+##     "knockback" duoc ghi ra battle log.
 
 const ZOMBIE := preload("res://data/enemies/zombie.tres")
 ## 5 o enemy test, tinh theo luoi LOCAL cua EnemyPlayArea (8x14).
@@ -361,6 +370,7 @@ func _process(delta: float) -> void:
 		return
 	if battle_field != null:
 		battle_field.set_projectiles(battle_sim.projectiles)
+		battle_field.set_ability_fx(battle_sim.ability_fx)
 		battle_field.sync_positions()
 	# Khi co unit chet, action cua tick nay da duoc ghi (force) trong
 	# _collect_dead_units, khong ghi lai de khoi trung.
@@ -371,18 +381,25 @@ func _process(delta: float) -> void:
 ## Am moi don danh (ep8: `auto_attack_sound` cua khoa hoc, gom ca danh xa).
 ## Action "attack" mang "unit" + "range": uu tien UnitStats.attack_sound cua
 ## unit do, khong co thi melee dung `attack_sound` (slash) con danh xa im lang.
+## Ep9: action "cast" phat UnitStats.ability.sound (UnitAbility.sound cua khoa hoc).
 ## Nhieu unit danh cung tick -> nhieu tieng; pool SFXPlayer tu lo (bo qua khi het
 ## player ranh, khong cat tieng dang phat).
 func _play_attack_sfx(actions: Array[Dictionary]) -> void:
 	for action: Dictionary in actions:
-		if String(action.get("type", "")) != "attack":
+		var kind := String(action.get("type", ""))
+		if kind != "attack" and kind != "cast":
 			continue
-		var sound := attack_sound
 		var data := _find_unit(int(action.get("unit", -1)))
-		if data != null and data.stats != null and data.stats.attack_sound != null:
-			sound = data.stats.attack_sound
-		elif int(action.get("range", 1)) > 1:
-			sound = null
+		var sound: AudioStream = null
+		if data != null and data.stats != null:
+			if kind == "cast":
+				if data.stats.ability != null:
+					sound = data.stats.ability.sound
+			elif data.stats.attack_sound != null:
+				sound = data.stats.attack_sound
+		if sound == null and kind == "attack" \
+				and int(action.get("range", 1)) <= 1:
+			sound = attack_sound
 		if sound != null:
 			SFXPlayer.play(sound)
 

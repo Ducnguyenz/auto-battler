@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="BattleAbility" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://data/units/battle_ability.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/rpg_8x8/rpg_8x8/individual_8x8/64bo__blue_obsidian_orb.png" id="2_tex"]
+
+[resource]
+script = ExtResource("1_script")
+name = "Orb Volley"
+style = 1
+cast_anim = "cast"
+damage_ratio = 0.9
+texture = ExtResource("2_tex")
+texture_angle = 0.0
+rotate = false
+scale = 1.2
+speed = 10.0
+range_tiles = 6
+orb_count = 3
+orb_interval = 0.12
+orbit_time = 0.4
+orbit_radius = 28.0

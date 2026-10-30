@@ -21,8 +21,11 @@ extends RefCounted
 ## phep kiem tra boolean trong BattleHandler, khong anh huong logic tran.
 ## Ep8 them action "shoot" (ban dan) va "projectile_hit"/"projectile_miss" (dan
 ## toi noi); "hurt"/"death" cua danh xa den sau "shoot" 1 khoang bay.
+## Ep9 them action "cast" (bat dau dung ky nang, mana ve 0), "ability" (phat
+## hieu ung), "ability_hit" (1 enemy trung don ky nang) va "knockback" (bi day
+## lui); tran van ghi "hurt"/"death" khi HP ve 0.
 
-const SCHEMA_VERSION := 3
+const SCHEMA_VERSION := 4
 const DEFAULT_DIR := "user://battle_logs"
 ## Tan so lay mau tick (giay). Action van duoc ghi ngay khi co.
 const SAMPLE_SECONDS := 0.1

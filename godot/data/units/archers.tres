@@ -1,6 +1,7 @@
-[gd_resource type="Resource" script_class="UnitStats" format=3 uid="uid://cco1oq8anvkrf"]
+[gd_resource type="Resource" script_class="UnitStats" load_steps=3 format=3 uid="uid://cco1oq8anvkrf"]
 
 [ext_resource type="Script" uid="uid://fafauto4nd4o" path="res://data/units/unit_stats.gd" id="1_tw204"]
+[ext_resource type="Resource" path="res://data/abilities/piercing_arrow.tres" id="2_ability"]
 
 [resource]
 script = ExtResource("1_tw204")
@@ -17,4 +18,5 @@ armor = 0
 magic_resist = 0
 attack_range = 3
 attack_anim = "shoot"
+ability = ExtResource("2_ability")
 metadata/_custom_type_script = "uid://fafauto4nd4o"

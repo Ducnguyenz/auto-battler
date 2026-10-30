@@ -8,6 +8,7 @@ extends Node2D
 ##   Bars  : 2 instance / unit (HP + stamina + mana trong 1 quad, giong UnitField)
 ##   Fx    : 1 instance / unit = vet chan melee (ep7), ve bang shader thu tuc
 ##   Proj  : 1 instance / vien dan (ep8), 1 MultiMeshInstance2D / 1 texture
+##   Skill : 1 instance / hieu ung ky nang (ep9, vet chem), 1 lop / texture
 ##
 ## Dung lai shader/atlas cua UnitField de giao dien tran va man chuan bi giong nhau.
 ## Khong co hover/keo: unit trong tran khong phai doi tuong drag.
@@ -20,6 +21,9 @@ const FX_SHADER := preload("res://shader/battle_attack_fx.gdshader")
 ## Vien dan (ep8): Projectile cua khoa hoc la Node2D + Sprite2D + HitBox; o day
 ## chi con du lieu BattleProjectile va 1 quad texture / texture (MultiMesh).
 const PROJECTILE_SHADER := preload("res://shader/battle_projectile.gdshader")
+## Hieu ung ky nang (ep9): vet chem cua khoa hoc la AnimationPlayer + Sprite2D;
+## o day chi con BattleAbilityFx va 1 quad texture / texture.
+const ABILITY_FX_SHADER := preload("res://shader/battle_ability_fx.gdshader")
 
 ## Cung he so voi UnitField (1 pixel sheet = 2 pixel man hinh).
 const SCALE := Vector2(2, 2)
@@ -64,6 +68,10 @@ var _fx_mat: ShaderMaterial
 ## dan 1 lop rieng vi MultiMesh chi dung duoc 1 texture / material.
 var _proj_layers := {}
 var _proj_seq := 0
+
+## Ep9: texture path -> { "mm", "node" } cho hieu ung ky nang (vet chem).
+var _ability_layers := {}
+var _ability_seq := 0
 
 ## Autoload UnitAnim; null khi chay test bang --script.
 var _anim: Node
@@ -252,6 +260,61 @@ func _write_projectile(mm: MultiMesh, i: int, p: BattleProjectile) -> void:
 		Transform2D(p.visual_rotation(), Vector2(s, s), 0.0, p.pos))
 
 
+## Ep9: ve hieu ung ky nang (vet chem). Cung cach gom theo texture nhu dan;
+## INSTANCE_CUSTOM.r = do dam de shader tu mo dan truoc khi BattleSim go.
+func set_ability_fx(effects: Array[BattleAbilityFx]) -> void:
+	if _ability_layers.is_empty() and effects.is_empty():
+		return
+	var groups := {}
+	for fx: BattleAbilityFx in effects:
+		if fx == null or fx.texture == null:
+			continue
+		var key := _projectile_key(fx.texture)
+		if not groups.has(key):
+			groups[key] = []
+		(groups[key] as Array).append(fx)
+
+	for key: String in groups:
+		if not _ability_layers.has(key):
+			_create_ability_layer(key, (groups[key] as Array)[0].texture)
+
+	for key: String in _ability_layers:
+		var mm: MultiMesh = _ability_layers[key]["mm"]
+		var list: Array = groups.get(key, [])
+		mm.instance_count = list.size()
+		for i in list.size():
+			_write_ability_fx(mm, i, list[i] as BattleAbilityFx)
+
+
+func _create_ability_layer(key: String, tex: Texture2D) -> void:
+	var size := tex.get_size()
+	var mm := _make_multimesh(maxi(int(size.x), 1), maxi(int(size.y), 1))
+	var mat := ShaderMaterial.new()
+	mat.shader = ABILITY_FX_SHADER
+	mat.set_shader_parameter("tex", tex)
+	_ability_seq += 1
+	var layer := MultiMeshInstance2D.new()
+	layer.name = "Abilities%d" % _ability_seq
+	layer.multimesh = mm
+	layer.material = mat
+	layer.z_index = PROJECTILE_Z + 1
+	layer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	add_child(layer)
+	_ability_layers[key] = {"mm": mm, "node": layer}
+
+
+func _write_ability_fx(mm: MultiMesh, i: int, fx: BattleAbilityFx) -> void:
+	var s := PROJECTILE_SCALE * fx.visual_scale
+	var rot := fx.rotation()
+	# Quay quanh `pivot` (vd can kiem) thay vi quanh tam anh: dich goc de diem
+	# pivot luon nam dung fx.pos.
+	var origin := fx.pos - Transform2D(rot, Vector2(s, s), 0.0, Vector2.ZERO) \
+		* fx.pivot
+	mm.set_instance_transform_2d(i,
+		Transform2D(rot, Vector2(s, s), 0.0, origin))
+	mm.set_instance_custom_data(i, Color(fx.alpha(), 1.0, 1.0, 1.0))
+
+
 ## Xoa sach lop tran (khi ket thuc tran).
 func clear() -> void:
 	_data.clear()
@@ -267,6 +330,11 @@ func clear() -> void:
 		if is_instance_valid(layer):
 			layer.queue_free()
 	_proj_layers.clear()
+	for key in _ability_layers:
+		var ability_layer: Node = _ability_layers[key]["node"]
+		if is_instance_valid(ability_layer):
+			ability_layer.queue_free()
+	_ability_layers.clear()
 	for key in _bands.keys():
 		_release_clock(_bands[key]["clock"] as UnitAnimClock, key)
 	_bands.clear()
@@ -280,6 +348,7 @@ func _exit_tree() -> void:
 	_bands.clear()
 	_last_anim_keys.clear()
 	_proj_layers.clear()
+	_ability_layers.clear()
 
 
 func _process(delta: float) -> void:

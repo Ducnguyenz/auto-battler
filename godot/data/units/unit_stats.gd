@@ -87,6 +87,9 @@ const MANA_PER_ATTACK := 10
 @export var magic_resist := 0
 ## Tam danh (so o). 1 = canh melee, > 1 = danh xa.
 @export_range(1, MAX_ATTACK_RANGE) var attack_range := 1
+## Ky nang chu dong (ep9). De trong = unit khong co ky nang.
+## Mana day -> BattleSim cho unit vao State.CAST va chay hieu ung trong resource.
+@export var ability: BattleAbility
 
 @export_category("Ranged (ep8)")
 ## Ten animation danh: alias cua UnitSkin ("attack" kiem, "shoot" cung, "cast"
