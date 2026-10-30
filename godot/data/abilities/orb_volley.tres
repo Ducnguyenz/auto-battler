@@ -1,13 +1,15 @@
-[gd_resource type="Resource" script_class="BattleAbility" load_steps=3 format=3]
+[gd_resource type="Resource" script_class="BattleAbility" load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://data/units/battle_ability.gd" id="1_script"]
 [ext_resource type="Texture2D" path="res://assets/rpg_8x8/rpg_8x8/individual_8x8/64bo__blue_obsidian_orb.png" id="2_tex"]
+[ext_resource type="AudioStream" uid="uid://cx5yhlj5e3d76" path="res://assets/sound/skill.mp3" id="3_sound"]
 
 [resource]
 script = ExtResource("1_script")
 name = "Orb Volley"
 style = 1
 cast_anim = "cast"
+sound = ExtResource("3_sound")
 damage_ratio = 0.9
 texture = ExtResource("2_tex")
 texture_angle = 0.0
