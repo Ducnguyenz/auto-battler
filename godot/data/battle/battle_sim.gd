@@ -627,7 +627,7 @@ func _set_target(data: BattleUnitData, target: BattleUnitData) -> void:
 
 ## Doi trang thai AI (data-only). Moi lan doi ghi 1 action "state" de debug /
 ## train tu log, thay cho FiniteStateMachine node cua khoa hoc ep5.
-func _enter_state(data: BattleUnitData, new_state: int) -> void:
+func _enter_state(data: BattleUnitData, new_state: BattleUnitData.State) -> void:
 	if data == null or data.state == new_state:
 		return
 	var from_name := data.state_name()

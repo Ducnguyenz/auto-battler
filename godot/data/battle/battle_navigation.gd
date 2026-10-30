@@ -176,7 +176,6 @@ func _plan_once(data: BattleUnitData, units: Array[BattleUnitData], claims: Dict
 # ---------------------------------------------------------------------------
 # BFS
 # ---------------------------------------------------------------------------
-@warning_ignore("integer_division")
 func _flood(from: Vector2i) -> void:
 	_dist.fill(-1)
 	var head := 0
@@ -190,7 +189,7 @@ func _flood(from: Vector2i) -> void:
 		var cur := _queue[head]
 		head += 1
 		var cx := cur % _w
-		var cy := cur / _w
+		var cy := int(cur / float(_w))
 		for dir: Vector2i in _dirs:
 			var nx := cx + dir.x
 			var ny := cy + dir.y
@@ -209,12 +208,11 @@ func _flood(from: Vector2i) -> void:
 			tail += 1
 
 
-@warning_ignore("integer_division")
 func _path_to(tile: Vector2i) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
 	var cur := _id(tile)
 	while cur >= 0:
-		out.append(Vector2i(cur % _w, cur / _w))
+		out.append(Vector2i(cur % _w, int(cur / float(_w))))
 		cur = _prev[cur]
 	out.reverse()
 	return out

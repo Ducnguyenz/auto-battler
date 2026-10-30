@@ -82,7 +82,7 @@ func _build() -> void:
 	_right = _label("Level", HORIZONTAL_ALIGNMENT_RIGHT, LEVEL_COLOR)
 
 
-func _label(node_name: String, align: int, color: Color) -> Label:
+func _label(node_name: String, align: HorizontalAlignment, color: Color) -> Label:
 	var label := Label.new()
 	label.name = node_name
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
