@@ -107,9 +107,9 @@ const CAST_MIN := 0.25
 const CAST_MAX := 1.2
 
 ## false = di 4 huong; true = di 8 huong (khong cat goc).
-const MOVE_DIAGONAL := false
+const MOVE_DIAGONAL := true
 ## false = chi danh o ke (tren/duoi/trai/phai), cheo KHONG danh; true = ca 8 o.
-const ATTACK_DIAGONAL := false
+const ATTACK_DIAGONAL := true
 
 var grid: BattleGrid
 var nav := BattleNavigation.new()
