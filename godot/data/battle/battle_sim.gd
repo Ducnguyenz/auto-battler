@@ -847,16 +847,15 @@ func _aim_dir(data: BattleUnitData, target: BattleUnitData) -> Vector2:
 	return dir
 
 
-## Huong theo O (4 huong) toi target — dung cho vet chem 3 o thang hang.
+## Huong theo O toi target (8 huong, gom ca cheo) — dung cho vet chem 3 o
+## thang hang. Phai giu ca 2 truc de target dung cheo nam dung tren duong chem.
 func _aim_tile_dir(data: BattleUnitData, target: BattleUnitData) -> Vector2i:
 	if target == null:
 		return Vector2i.LEFT if data.flip else Vector2i.RIGHT
 	var delta := grid.to_tile(target.pos) - data.tile
 	if delta == Vector2i.ZERO:
 		return Vector2i.LEFT if data.flip else Vector2i.RIGHT
-	if absi(delta.x) >= absi(delta.y):
-		return Vector2i(signi(delta.x), 0)
-	return Vector2i(0, signi(delta.y))
+	return Vector2i(signi(delta.x), signi(delta.y))
 
 
 ## Tao 1 BattleProjectile cua ky nang (dung chung lop MultiMesh voi dan thuong).
@@ -934,7 +933,9 @@ func _cast_cleave(data: BattleUnitData, ability: BattleAbility) -> void:
 	var hit: Array[BattleUnitData] = []
 	# Kiem tra theo vi tri pixel: unit dang di chuyen van bi chem khi con trong
 	# vung quet (khong phu thuoc o dich cua no).
-	var reach := grid.cell_size.x * 0.6
+	# 0.75 o: du de bat unit dang di chuyen giua 2 o (cheo ~0.71 o) nhung van
+	# khong cham sang o ke ben (1 o).
+	var reach := maxf(grid.cell_size.x, grid.cell_size.y) * 0.75
 	for step in range(1, ability.cleave_tiles + 1):
 		var center := grid.to_world(data.tile + dir * step)
 		for other: BattleUnitData in units:
