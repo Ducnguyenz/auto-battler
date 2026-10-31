@@ -45,8 +45,9 @@ const BAR_QUAD := Vector2(16, 6)
 const DRAG_Z := 99
 ## Vung nhan chuot = AABB cua CapsuleShape2D cu (radius 5.5, height 18, o (0,-9),
 ## Unit scale 2) -> 22x36, tam (0,-18). Dung tam de chuot vao dau nhan vat van bat.
-const PICK_SIZE := Vector2(22, 36)
-const PICK_OFFSET := Vector2(0, -18)
+## Lay tu UnitRec de keo unit / hover / tha item dung CUNG 1 vung.
+const PICK_SIZE := UnitRec.PICK_SIZE
+const PICK_OFFSET := UnitRec.PICK_OFFSET
 ## Cuong do vien khi hover (giong OutlineHighlighter.highlight_boost).
 const HOVER_BOOST := 1.8
 

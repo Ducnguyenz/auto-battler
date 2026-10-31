@@ -22,6 +22,7 @@ static func build(arena: PlayArea,
 			continue
 		var data := BattleUnitData.new(rec.stats, team)
 		data.id = rec.id
+		data.source_rec = rec
 		data.pos = rec.pos
 		data.anim = rec.anim
 		data.flip = rec.flip

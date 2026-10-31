@@ -1194,14 +1194,17 @@ func attack_range_of(data: BattleUnitData) -> int:
 	return clampi(data.stats.attack_range, 1, UnitStats.MAX_ATTACK_RANGE)
 
 
-## Thoi gian giua 2 don (giay) = 1 / attack_speed, da qua modifier attack speed.
-## Item / trait giam interval (percent am) -> danh nhanh hon.
+## Thoi gian giua 2 don (giay) = base_interval / attack_speed, da qua modifier.
+## Item / trait cong attack speed (percent DUONG = danh nhanh hon).
+## Vi du base 1.0 giay, +12% + 10% -> 1 / 1.22 = 0.82 giay.
 func attack_interval_of(data: BattleUnitData) -> float:
 	if data == null or data.stats == null:
 		return ATTACK_INTERVAL
 	var base := data.stats.get_time_between_attacks()
-	return maxf(data.modifiers.get_modified_value(
-		base, Modifier.Type.UNIT_ATKSPEED), 0.05)
+	# get_modified_value(1.0) = 1 + tong percent (+ flat neu co) -> he so toc do.
+	var speed := maxf(data.modifiers.get_modified_value(
+		1.0, Modifier.Type.UNIT_ATTACK_SPEED), 0.1)
+	return maxf(base / speed, 0.05)
 
 
 ## Sat thuong 1 don theo tier + AD modifier. 0 khi thieu stats.

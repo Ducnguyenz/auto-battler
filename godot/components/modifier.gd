@@ -3,20 +3,28 @@ extends RefCounted
 ## Gom nhieu ModifierValue cho CUNG 1 loai chi so, moi nguon 1 gia tri.
 ##
 ## Thu tu tinh (giong bai giang): ZERO thang -> cong FLAT -> nhan PERCENT.
-## Vi du attack interval goc 1.0, Elf -10% va Boots -12%:
-##   1.0 * (1 - 0.10 - 0.12) = 0.78 giay.
+## Vi du attack speed goc 1.0, Elf +10% va Gauntlet +12%:
+##   1.0 * (1 + 0.10 + 0.12) = 1.22 -> interval = 1 / 1.22 = 0.82 giay.
+##
+## Quy uoc dau (quan trong khi viet item / trait moi):
+##   - UNIT_ATTACK_SPEED : percent DUONG = danh NHANH hon (giong TFT).
+##   - UNIT_START_MANA   : mana CO SAN luc bat dau tran (khong phai max mana).
 
 signal changed
 
 enum Type {
 	UNIT_MAXHEALTH,
 	UNIT_MAXMANA,
-	## Thoi gian GIUA 2 don (giay). Percent am = danh nhanh hon.
-	UNIT_ATKSPEED,
+	## Toc do danh (he so nhan). Percent duong = danh nhanh hon.
+	## BattleSim doi sang thoi gian giua 2 don: base_interval / (1 + percent).
+	UNIT_ATTACK_SPEED,
 	UNIT_AD,
 	UNIT_AP,
 	UNIT_ARMOR,
 	UNIT_MAGICRESIST,
+	## Mana co san khi vao tran (cong vao UnitStats.starting_mana).
+	## Them o CUOI de khong doi so cua cac type cu trong file .tres.
+	UNIT_START_MANA,
 }
 
 var type: Type

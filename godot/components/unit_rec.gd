@@ -54,6 +54,12 @@ var stamina_max := 100.0
 const MAX_ITEMS := 3
 var items: Array[ItemInstance] = []
 
+## Vung bam chuot cua unit (giong UnitField.PICK_SIZE / PICK_OFFSET): AABB cua
+## CapsuleShape2D cu (radius 5.5, height 18, scale 2) -> 22x36, tam (0, -18).
+## Dung CHUNG cho keo unit, hover, va tha item (ItemShopUI) de moi thu khop nhau.
+const PICK_SIZE := Vector2(22, 36)
+const PICK_OFFSET := Vector2(0, -18)
+
 ## Thuc the that (unit.tscn). Giai doan hien tai LUON null — de danh cho tran dau.
 ## Khi gan node sau khi record da nam trong luoi, bao luoi theo doi `tree_exited`
 ## de o tu trong neu node bi xoa truc tiep (giong ep10).
@@ -179,6 +185,31 @@ func find_item_index(item: Item) -> int:
 		if stack != null and stack.item != null and stack.item.id == item.id:
 			return i
 	return -1
+
+
+## Vung nhan chuot cua unit trong the gioi. `grow` = no rong them 2 ben (pixel)
+## de tha item de trung hon (dau / chan / icon).
+func pick_rect(grow := 0.0) -> Rect2:
+	return pick_rect_at(pos, grow)
+
+
+## Nhu pick_rect nhung cho 1 vi tri bat ky (vd BattleUnitData.pos trong tran).
+static func pick_rect_at(anchor: Vector2, grow := 0.0) -> Rect2:
+	var size := PICK_SIZE + Vector2.ONE * grow * 2.0
+	var center := anchor + PICK_OFFSET
+	return Rect2(center - size * 0.5, size)
+
+
+## Khoang cach tu 1 diem the gioi toi vung nhan chuot (0 = nam trong vung).
+func distance_to_pick(global_pos: Vector2) -> float:
+	return pick_distance(pos, global_pos)
+
+
+## Khoang cach tu 1 diem toi vung nhan chuot dat tai `anchor` (0 = trong vung).
+static func pick_distance(anchor: Vector2, global_pos: Vector2) -> float:
+	var rect := pick_rect_at(anchor)
+	var delta := (global_pos - rect.get_center()).abs() - rect.size * 0.5
+	return Vector2(maxf(delta.x, 0.0), maxf(delta.y, 0.0)).length()
 
 
 ## Truot toi `target` trong `duration` giay, nhac len `arc` px giua duong

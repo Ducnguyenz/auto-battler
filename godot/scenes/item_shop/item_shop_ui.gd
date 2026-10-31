@@ -23,6 +23,9 @@ const REROLL_COST := 1
 const SLOT_SIZE := 48.0
 const SLOT_COLUMNS := 3
 const SLOT_GAP := 6.0
+## Ban kinh (pixel) quanh vung nhan chuot cua unit van duoc tinh la tha trung.
+## Du 8px de tha lech / tha len dau van an, nhung khong an sang unit ben canh.
+const DROP_ACCEPT_RADIUS := 8.0
 
 @export var player_stats: PlayerStats
 @export var item_db: ItemDB
@@ -46,6 +49,8 @@ var _hint_label: Label
 var _scroll_container: ScrollContainer
 var _slot_content: Control
 var _scroll_tween: Tween
+## BattleHandler (tu tim). Dung de dong bo item khi unit dang trong tran.
+var _battle_handler: BattleHandler
 
 
 func _ready() -> void:
@@ -463,11 +468,28 @@ func _try_equip(rec: UnitRec, stack: ItemInstance) -> bool:
 		if index >= 0:
 			rec.items[index] = ItemInstance.new(recipe.result)
 			_play_sfx(AudioCues.LEVEL_UP)
+			_refresh_live(rec)
 			return true
 	if rec.equip_item(stack):
 		_play_sfx(AudioCues.UNIT_PLACE)
+		_refresh_live(rec)
 		return true
 	return false
+
+
+## Day thay doi trang bi sang BattleUnitData neu unit dang trong tran.
+func _refresh_live(rec: UnitRec) -> void:
+	var handler := _resolve_battle_handler()
+	if handler != null:
+		handler.refresh_unit_items(rec)
+
+
+## BattleHandler cua scene (tao luc chay boi UnitSpawner), null khi chua co.
+func _resolve_battle_handler() -> BattleHandler:
+	if _battle_handler == null or not is_instance_valid(_battle_handler):
+		_battle_handler = get_node_or_null(
+			"../../Units/UnitSpawner/BattleHandler") as BattleHandler
+	return _battle_handler
 
 
 ## Public cho test: mac item theo id vao rec (khong qua keo chuot).
@@ -496,16 +518,36 @@ func _slot_at(global_pos: Vector2) -> int:
 
 
 func _unit_at(global_pos: Vector2) -> UnitRec:
+	var best: UnitRec = null
+	var best_d := DROP_ACCEPT_RADIUS
+	# 1) Unit dang nam tren luoi (arena + bench). Dung vung nhan chuot giong luc
+	# keo unit, nen tha len dau / than / chan deu trung (truoc day chi tinh dung
+	# 1 o nen tha lech len tren la rot vao o khac -> khong gan duoc item).
 	for area: PlayArea in play_areas:
-		if area == null:
+		if area == null or area.grid == null:
 			continue
-		var tile := area.get_tile_from_global(global_pos)
-		if not area.is_tile_in_bounds(tile):
-			continue
-		var rec := area.get_unit_at(tile)
-		if rec != null:
-			return rec
-	return null
+		for rec: UnitRec in area.grid.get_all_units():
+			if rec == null:
+				continue
+			var d := rec.distance_to_pick(global_pos)
+			if d < best_d:
+				best_d = d
+				best = rec
+	if best != null:
+		return best
+
+	# 2) Trong tran: arena da bi tam go khoi luoi, unit chay theo BattleUnitData.
+	# Van cho mac item: tim theo vi tri dang chien dau roi tra ve record goc.
+	var handler := _resolve_battle_handler()
+	if handler != null:
+		for data: BattleUnitData in handler.player_units:
+			if data == null or data.is_dead() or data.source_rec == null:
+				continue
+			var d := UnitRec.pick_distance(data.pos, global_pos)
+			if d < best_d:
+				best_d = d
+				best = data.source_rec
+	return best
 
 
 func _over_sell(global_pos: Vector2) -> bool:
@@ -515,6 +557,11 @@ func _over_sell(global_pos: Vector2) -> bool:
 
 func _on_item_right_clicked(owner: Object, item_index: int) -> void:
 	var rec := owner as UnitRec
+	if rec == null:
+		# Trong tran icon ve theo BattleUnitData -> doi ve record goc.
+		var data := owner as BattleUnitData
+		if data != null:
+			rec = data.source_rec
 	if rec == null:
 		return
 	var stack := rec.remove_item_at(item_index)
@@ -526,6 +573,7 @@ func _on_item_right_clicked(owner: Object, item_index: int) -> void:
 		_flash_hint("Inventory is full, cannot unequip!")
 		return
 	ensure_slot_visible(slot)
+	_refresh_live(rec)
 	_play_sfx(AudioCues.UNIT_PLACE)
 
 

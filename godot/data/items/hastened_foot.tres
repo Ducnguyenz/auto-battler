@@ -5,15 +5,15 @@
 [ext_resource type="Script" path="res://components/modifier_value.gd" id="3_e54vo"]
 [ext_resource type="Script" path="res://data/items/item.gd" id="4_8158c"]
 
-[sub_resource type="Resource" id="Resource_4w2nx"]
+[sub_resource type="Resource" id="Resource_k44rs"]
 script = ExtResource("3_e54vo")
 type = 0
-percent_value = -0.28
+percent_value = 0.28
 
-[sub_resource type="Resource" id="Resource_4sofm"]
+[sub_resource type="Resource" id="Resource_pwuct"]
 script = ExtResource("2_pwuct")
 type = 2
-value = SubResource("Resource_4w2nx")
+value = SubResource("Resource_k44rs")
 
 [resource]
 script = ExtResource("4_8158c")
@@ -23,4 +23,4 @@ description = "Boots of swift steps."
 component = false
 icon = ExtResource("1_k44rs")
 sell_value = 3
-modifiers = Array[ExtResource("2_pwuct")]([SubResource("Resource_4sofm")])
+modifiers = Array[ExtResource("2_pwuct")]([SubResource("Resource_pwuct")])

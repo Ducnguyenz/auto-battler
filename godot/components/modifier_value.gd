@@ -12,8 +12,8 @@ enum Type {PERCENT_BASED, FLAT, ZERO}
 @export var type: Type = Type.FLAT
 ## Cong thang vao chi so goc (vd +6 AD, +25 HP).
 @export var flat_value := 0.0
-## Cong vao he so nhan (0.15 = +15%, -0.12 = -12%). Dung cho attack interval:
-## interval * (1 + percent) -> percent am = danh nhanh hon.
+## Cong vao he so nhan (0.15 = +15%, -0.12 = -12%).
+## Rieng UNIT_ATTACK_SPEED: percent DUONG = danh nhanh hon (giong TFT).
 @export var percent_value := 0.0
 ## Khoa nguon. Duoc UnitModifiers gan lai khi add de tranh trung.
 @export var source := ""

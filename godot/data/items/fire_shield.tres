@@ -5,23 +5,14 @@
 [ext_resource type="Script" path="res://components/modifier_value.gd" id="3_6yf8x"]
 [ext_resource type="Script" path="res://data/items/item.gd" id="4_vlm87"]
 
-[sub_resource type="Resource" id="Resource_qpr6l"]
+[sub_resource type="Resource" id="Resource_5horv"]
 script = ExtResource("3_6yf8x")
 flat_value = 12.0
 
-[sub_resource type="Resource" id="Resource_q4666"]
-script = ExtResource("2_hww8l")
-type = 5
-value = SubResource("Resource_qpr6l")
-
-[sub_resource type="Resource" id="Resource_fm4if"]
-script = ExtResource("3_6yf8x")
-flat_value = 12.0
-
-[sub_resource type="Resource" id="Resource_rkx0c"]
+[sub_resource type="Resource" id="Resource_hww8l"]
 script = ExtResource("2_hww8l")
 type = 6
-value = SubResource("Resource_fm4if")
+value = SubResource("Resource_5horv")
 
 [resource]
 script = ExtResource("4_vlm87")
@@ -29,4 +20,5 @@ name = "Fire Shield"
 id = &"fire_shield"
 description = "Shield against fire."
 icon = ExtResource("1_5horv")
-modifiers = Array[ExtResource("2_hww8l")]([SubResource("Resource_q4666"), SubResource("Resource_rkx0c")])
+modifiers = Array[ExtResource("2_hww8l")]([SubResource("Resource_hww8l")])
+shield_health = 30.0

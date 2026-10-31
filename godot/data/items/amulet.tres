@@ -5,14 +5,14 @@
 [ext_resource type="Script" path="res://components/modifier_value.gd" id="3_kbi4n"]
 [ext_resource type="Script" path="res://data/items/item.gd" id="4_fhstr"]
 
-[sub_resource type="Resource" id="Resource_xqwdc"]
+[sub_resource type="Resource" id="Resource_7wif4"]
 script = ExtResource("3_kbi4n")
 flat_value = 15.0
 
-[sub_resource type="Resource" id="Resource_4qwea"]
+[sub_resource type="Resource" id="Resource_2enq0"]
 script = ExtResource("2_2enq0")
 type = 6
-value = SubResource("Resource_xqwdc")
+value = SubResource("Resource_7wif4")
 
 [resource]
 script = ExtResource("4_fhstr")
@@ -20,4 +20,4 @@ name = "Amulet"
 id = &"amulet"
 description = "Protective charm."
 icon = ExtResource("1_7wif4")
-modifiers = Array[ExtResource("2_2enq0")]([SubResource("Resource_4qwea")])
+modifiers = Array[ExtResource("2_2enq0")]([SubResource("Resource_2enq0")])

@@ -91,8 +91,10 @@ func _stat_name(type: Modifier.Type) -> String:
 			return "HP"
 		Modifier.Type.UNIT_MAXMANA:
 			return "Mana"
-		Modifier.Type.UNIT_ATKSPEED:
+		Modifier.Type.UNIT_ATTACK_SPEED:
 			return "Attack Speed"
+		Modifier.Type.UNIT_START_MANA:
+			return "Starting Mana"
 		Modifier.Type.UNIT_AD:
 			return "AD"
 		Modifier.Type.UNIT_AP:

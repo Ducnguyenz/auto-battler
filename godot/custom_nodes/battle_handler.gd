@@ -511,12 +511,8 @@ func _assign_battle_tiles() -> void:
 func _apply_loadout(players: Array[BattleUnitData]) -> void:
 	# 1) Item truoc: mo rong AD/AP/HP... theo tung mon.
 	for data: BattleUnitData in players:
-		if data == null:
-			continue
-		for stack: ItemInstance in data.items:
-			if stack == null or stack.item == null:
-				continue
-			stack.item.apply_modifiers(data, stack.source_id())
+		if data != null:
+			data.apply_item_loadout()
 
 	# 2) Trait bonus: dem ten KHAC NHAU trong doi hinh, lay moc cao nhat.
 	var traits := Trait.get_unique_traits_for_battle_units(players)
@@ -537,12 +533,33 @@ func _apply_loadout(players: Array[BattleUnitData]) -> void:
 	for data: BattleUnitData in players:
 		if data != null:
 			data.refresh_max_stats()
+			data.apply_starting_mana()
 
 
 ## Public cho test / debug: gan item + trait vao danh sach da build.
 func apply_loadout(players: Array[BattleUnitData]) -> void:
 	_apply_loadout(players)
 
+
+## BattleUnitData dang song ung voi 1 UnitRec (null neu khong co / chua vao tran).
+func find_live_unit(rec: UnitRec) -> BattleUnitData:
+	if rec == null:
+		return null
+	for data: BattleUnitData in player_units:
+		if data != null and data.source_rec == rec and not data.is_dead():
+			return data
+	return null
+
+
+## Doi trang bi cua 1 UnitRec trong luc tran: dong bo `items` sang BattleUnitData
+## tuong ung roi ap lai modifier. Nho vay keo item len unit dang danh van an ngay.
+## Goi sau khi sua xong UnitRec (mac / thao / ghep item).
+func refresh_unit_items(rec: UnitRec) -> void:
+	var data := find_live_unit(rec)
+	if data == null:
+		return
+	data.items.assign(rec.get_items())
+	data.apply_item_loadout()
 
 
 func _start_battle_log() -> void:

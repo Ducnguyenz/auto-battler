@@ -5,13 +5,13 @@
 [ext_resource type="Script" path="res://components/modifier_value.gd" id="3_rw0ky"]
 [ext_resource type="Script" path="res://data/items/item.gd" id="4_1boll"]
 
-[sub_resource type="Resource" id="Resource_g2a1g"]
+[sub_resource type="Resource" id="Resource_ts0ls"]
 script = ExtResource("3_rw0ky")
 flat_value = 8.0
 
-[sub_resource type="Resource" id="Resource_22tgk"]
+[sub_resource type="Resource" id="Resource_kufg7"]
 script = ExtResource("2_kufg7")
-value = SubResource("Resource_g2a1g")
+value = SubResource("Resource_ts0ls")
 
 [resource]
 script = ExtResource("4_1boll")
@@ -19,4 +19,4 @@ name = "Sword"
 id = &"sword"
 description = "Basic iron sword."
 icon = ExtResource("1_ts0ls")
-modifiers = Array[ExtResource("2_kufg7")]([SubResource("Resource_22tgk")])
+modifiers = Array[ExtResource("2_kufg7")]([SubResource("Resource_kufg7")])

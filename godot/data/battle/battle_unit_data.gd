@@ -58,9 +58,14 @@ enum State {
 
 var stats: UnitStats
 var team: UnitStats.Team = UnitStats.Team.PLAYER
+## UnitRec nguon (null voi enemy / khi build tay). Dung de doi trang bi giua
+## tran: sua UnitRec xong thi cap nhat nguoc lai BattleUnitData nay.
+var source_rec: UnitRec
 
 ## Trang bi dang mac (copy tu UnitRec khi vao tran). Toi da 3 (xem ItemBench).
 var items: Array[ItemInstance] = []
+## Source cua tung item da cong vao `modifiers` (de go ra khi doi trang bi).
+var applied_item_sources: Array[String] = []
 ## Modifier cua item + trait bonus. Chi song trong tran nay.
 var modifiers := UnitModifiers.new()
 ## Bonus cho kich hoat khi HP xuong duoi nguong (Viking).
@@ -181,6 +186,46 @@ func add_shield(amount: float) -> void:
 		return
 	shield_max += amount
 	shield += amount
+
+
+## Bo toan bo lop giap (dung khi ap lai item: shield chi den tu item dang mac).
+func reset_shield() -> void:
+	shield = 0.0
+	shield_max = 0.0
+
+
+## Ap (lai) TOAN BO item dang mac: go modifier cua lan truoc roi cong lai theo
+## `items`. Nho vay doi / thao item giua tran chi can goi lai ham nay.
+## Trait bonus khong bi dung toi vi chung dung source rieng.
+func apply_item_loadout() -> void:
+	for source: String in applied_item_sources:
+		modifiers.remove_source(source)
+	applied_item_sources.clear()
+	reset_shield()
+	for stack: ItemInstance in items:
+		if stack == null or stack.item == null:
+			continue
+		var source := stack.source_id()
+		stack.item.apply_modifiers(self, source)
+		applied_item_sources.append(source)
+	refresh_max_stats()
+
+
+## Mana co san luc bat dau tran: starting_mana cua UnitStats + item START_MANA.
+func starting_mana_value() -> float:
+	if stats == null:
+		return 0.0
+	var start := modifiers.get_modified_value(
+		float(stats.starting_mana), Modifier.Type.UNIT_START_MANA)
+	return clampf(start, 0.0, mp_max)
+
+
+## Dat mana ve dung "mana co san" (goi 1 lan luc vao tran, SAU khi da ap item /
+## trait va refresh_max_stats). Khong goi giua tran de khong nap lai mana.
+func apply_starting_mana() -> void:
+	if stats == null:
+		return
+	mp = starting_mana_value()
 
 
 ## Do chop do 0..1 de shader nhuom mau khi vua nhan don.

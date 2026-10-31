@@ -1,411 +1,81 @@
 [gd_resource type="Resource" script_class="ItemDB" format=3]
 
 [ext_resource type="Script" path="res://data/items/item.gd" id="1_7yu3v"]
-[ext_resource type="Texture2D" path="res://assets/rpg_8x8/rpg_8x8/individual_8x8/sword.png" id="2_r2m2c"]
-[ext_resource type="Script" path="res://components/stat_modifier.gd" id="3_xm85k"]
-[ext_resource type="Script" path="res://components/modifier_value.gd" id="4_sjkvb"]
-[ext_resource type="Texture2D" path="res://assets/rpg_8x8/rpg_8x8/individual_8x8/gauntlet.png" id="5_efnux"]
-[ext_resource type="Texture2D" path="res://assets/rpg_8x8/rpg_8x8/individual_8x8/plate_boot.png" id="6_4u7qa"]
-[ext_resource type="Texture2D" path="res://assets/rpg_8x8/rpg_8x8/individual_8x8/ring.png" id="7_x5p28"]
-[ext_resource type="Texture2D" path="res://assets/rpg_8x8/rpg_8x8/individual_8x8/amulet.png" id="8_qimcn"]
-[ext_resource type="Texture2D" path="res://assets/rpg_8x8/rpg_8x8/individual_8x8/heart.png" id="9_2eyc4"]
-[ext_resource type="Texture2D" path="res://assets/rpg_8x8/rpg_8x8/individual_8x8/gem.png" id="10_5uig3"]
-[ext_resource type="Texture2D" path="res://assets/rpg_8x8/rpg_8x8/individual_8x8/fire_resist_shield.png" id="11_h6nkq"]
-[ext_resource type="Texture2D" path="res://assets/rpg_8x8/rpg_8x8/individual_8x8/crossed_blades.png" id="12_nuyu6"]
-[ext_resource type="Texture2D" path="res://assets/rpg_8x8/rpg_8x8/individual_8x8/crown_scepter.png" id="13_txtwg"]
-[ext_resource type="Texture2D" path="res://assets/rpg_8x8/rpg_8x8/individual_8x8/hastened_foot.png" id="14_sh6sr"]
-[ext_resource type="Texture2D" path="res://assets/rpg_8x8/rpg_8x8/individual_8x8/blessed_ring.png" id="15_xioxb"]
-[ext_resource type="Texture2D" path="res://assets/rpg_8x8/rpg_8x8/individual_8x8/moonstone_relic.png" id="16_pvnff"]
-[ext_resource type="Texture2D" path="res://assets/rpg_8x8/rpg_8x8/individual_8x8/gold_visored_helm.png" id="17_bmkl8"]
-[ext_resource type="Texture2D" path="res://assets/rpg_8x8/rpg_8x8/individual_8x8/belt.png" id="18_d38wf"]
-[ext_resource type="Texture2D" path="res://assets/rpg_8x8/rpg_8x8/individual_8x8/frost_ward.png" id="19_x6a83"]
-[ext_resource type="Texture2D" path="res://assets/rpg_8x8/rpg_8x8/individual_8x8/dagger.png" id="20_5kkxd"]
+[ext_resource type="Resource" path="res://data/items/sword.tres" id="2_j34t3"]
+[ext_resource type="Resource" path="res://data/items/gauntlet.tres" id="3_0hl8u"]
+[ext_resource type="Resource" path="res://data/items/plate_boot.tres" id="4_7yu3v"]
+[ext_resource type="Resource" path="res://data/items/ring.tres" id="5_r2m2c"]
+[ext_resource type="Resource" path="res://data/items/amulet.tres" id="6_xm85k"]
+[ext_resource type="Resource" path="res://data/items/heart.tres" id="7_sjkvb"]
+[ext_resource type="Resource" path="res://data/items/gem.tres" id="8_efnux"]
+[ext_resource type="Resource" path="res://data/items/fire_shield.tres" id="9_4u7qa"]
+[ext_resource type="Resource" path="res://data/items/crossed_blades.tres" id="10_x5p28"]
+[ext_resource type="Resource" path="res://data/items/crown_scepter.tres" id="11_qimcn"]
+[ext_resource type="Resource" path="res://data/items/hastened_foot.tres" id="12_2eyc4"]
+[ext_resource type="Resource" path="res://data/items/blessed_ring.tres" id="13_5uig3"]
+[ext_resource type="Resource" path="res://data/items/moonstone_relic.tres" id="14_h6nkq"]
+[ext_resource type="Resource" path="res://data/items/gold_visored_helm.tres" id="15_nuyu6"]
+[ext_resource type="Resource" path="res://data/items/belt.tres" id="16_txtwg"]
+[ext_resource type="Resource" path="res://data/items/frost_ward.tres" id="17_sh6sr"]
+[ext_resource type="Resource" path="res://data/items/dagger.tres" id="18_xioxb"]
 [ext_resource type="Script" path="res://data/items/item_recipe.gd" id="21_8gm02"]
 [ext_resource type="Script" path="res://data/items/item_db.gd" id="22_k63lc"]
 
-[sub_resource type="Resource" id="Resource_g2a1g"]
-script = ExtResource("4_sjkvb")
-flat_value = 8.0
-
-[sub_resource type="Resource" id="Resource_22tgk"]
-script = ExtResource("3_xm85k")
-value = SubResource("Resource_g2a1g")
-
-[sub_resource type="Resource" id="Resource_7y7om"]
-script = ExtResource("1_7yu3v")
-name = "Sword"
-id = &"sword"
-description = "Basic iron sword."
-icon = ExtResource("2_r2m2c")
-modifiers = Array[ExtResource("3_xm85k")]([SubResource("Resource_22tgk")])
-
-[sub_resource type="Resource" id="Resource_25bo1"]
-script = ExtResource("4_sjkvb")
-type = 0
-percent_value = -0.12
-
-[sub_resource type="Resource" id="Resource_7wiwc"]
-script = ExtResource("3_xm85k")
-type = 2
-value = SubResource("Resource_25bo1")
-
-[sub_resource type="Resource" id="Resource_v5lm6"]
-script = ExtResource("1_7yu3v")
-name = "Gauntlet"
-id = &"gauntlet"
-description = "Battle gauntlet."
-icon = ExtResource("5_efnux")
-modifiers = Array[ExtResource("3_xm85k")]([SubResource("Resource_7wiwc")])
-
-[sub_resource type="Resource" id="Resource_37356"]
-script = ExtResource("1_7yu3v")
-name = "Plate Boot"
-id = &"plate_boot"
-description = "Heavy plated boots."
-icon = ExtResource("6_4u7qa")
-shield_health = 30.0
-
-[sub_resource type="Resource" id="Resource_dkv4r"]
-script = ExtResource("4_sjkvb")
-flat_value = 10.0
-
-[sub_resource type="Resource" id="Resource_fxji2"]
-script = ExtResource("3_xm85k")
-type = 4
-value = SubResource("Resource_dkv4r")
-
-[sub_resource type="Resource" id="Resource_s7ucd"]
-script = ExtResource("1_7yu3v")
-name = "Ring"
-id = &"ring"
-description = "Magic ring."
-icon = ExtResource("7_x5p28")
-modifiers = Array[ExtResource("3_xm85k")]([SubResource("Resource_fxji2")])
-
-[sub_resource type="Resource" id="Resource_xqwdc"]
-script = ExtResource("4_sjkvb")
-flat_value = 15.0
-
-[sub_resource type="Resource" id="Resource_4qwea"]
-script = ExtResource("3_xm85k")
-type = 6
-value = SubResource("Resource_xqwdc")
-
-[sub_resource type="Resource" id="Resource_hykhd"]
-script = ExtResource("1_7yu3v")
-name = "Amulet"
-id = &"amulet"
-description = "Protective charm."
-icon = ExtResource("8_qimcn")
-modifiers = Array[ExtResource("3_xm85k")]([SubResource("Resource_4qwea")])
-
-[sub_resource type="Resource" id="Resource_wt374"]
-script = ExtResource("4_sjkvb")
-flat_value = 100.0
-
-[sub_resource type="Resource" id="Resource_uavr8"]
-script = ExtResource("3_xm85k")
-type = 0
-value = SubResource("Resource_wt374")
-
-[sub_resource type="Resource" id="Resource_trhtu"]
-script = ExtResource("1_7yu3v")
-name = "Heart"
-id = &"heart"
-description = "Heart of vitality."
-icon = ExtResource("9_2eyc4")
-modifiers = Array[ExtResource("3_xm85k")]([SubResource("Resource_uavr8")])
-
-[sub_resource type="Resource" id="Resource_i5u58"]
-script = ExtResource("4_sjkvb")
-flat_value = 30.0
-
-[sub_resource type="Resource" id="Resource_dtoak"]
-script = ExtResource("3_xm85k")
-type = 1
-value = SubResource("Resource_i5u58")
-
-[sub_resource type="Resource" id="Resource_i3vup"]
-script = ExtResource("1_7yu3v")
-name = "Gem"
-id = &"gem"
-description = "Mana-charged gem."
-icon = ExtResource("10_5uig3")
-modifiers = Array[ExtResource("3_xm85k")]([SubResource("Resource_dtoak")])
-
-[sub_resource type="Resource" id="Resource_fm4if"]
-script = ExtResource("4_sjkvb")
-flat_value = 12.0
-
-[sub_resource type="Resource" id="Resource_rkx0c"]
-script = ExtResource("3_xm85k")
-type = 6
-value = SubResource("Resource_fm4if")
-
-[sub_resource type="Resource" id="Resource_10y8g"]
-script = ExtResource("1_7yu3v")
-name = "Fire Shield"
-id = &"fire_shield"
-description = "Shield against fire."
-icon = ExtResource("11_h6nkq")
-modifiers = Array[ExtResource("3_xm85k")]([SubResource("Resource_rkx0c")])
-shield_health = 30.0
-
-[sub_resource type="Resource" id="Resource_s41co"]
-script = ExtResource("4_sjkvb")
-flat_value = 20.0
-
-[sub_resource type="Resource" id="Resource_q4mwp"]
-script = ExtResource("3_xm85k")
-value = SubResource("Resource_s41co")
-
-[sub_resource type="Resource" id="Resource_utte8"]
-script = ExtResource("1_7yu3v")
-name = "Crossed Blades"
-id = &"crossed_blades"
-description = "Two crossed blades."
-component = false
-icon = ExtResource("12_nuyu6")
-sell_value = 3
-modifiers = Array[ExtResource("3_xm85k")]([SubResource("Resource_q4mwp")])
-
-[sub_resource type="Resource" id="Resource_n3iog"]
-script = ExtResource("4_sjkvb")
-flat_value = 26.0
-
-[sub_resource type="Resource" id="Resource_jls7x"]
-script = ExtResource("3_xm85k")
-type = 4
-value = SubResource("Resource_n3iog")
-
-[sub_resource type="Resource" id="Resource_sx1cr"]
-script = ExtResource("1_7yu3v")
-name = "Crown Scepter"
-id = &"crown_scepter"
-description = "Scepter of magic."
-component = false
-icon = ExtResource("13_txtwg")
-sell_value = 3
-modifiers = Array[ExtResource("3_xm85k")]([SubResource("Resource_jls7x")])
-
-[sub_resource type="Resource" id="Resource_4w2nx"]
-script = ExtResource("4_sjkvb")
-type = 0
-percent_value = -0.28
-
-[sub_resource type="Resource" id="Resource_4sofm"]
-script = ExtResource("3_xm85k")
-type = 2
-value = SubResource("Resource_4w2nx")
-
-[sub_resource type="Resource" id="Resource_ugaf7"]
-script = ExtResource("1_7yu3v")
-name = "Hastened Foot"
-id = &"hastened_foot"
-description = "Boots of swift steps."
-component = false
-icon = ExtResource("14_sh6sr")
-sell_value = 3
-modifiers = Array[ExtResource("3_xm85k")]([SubResource("Resource_4sofm")])
-
-[sub_resource type="Resource" id="Resource_kiopk"]
-script = ExtResource("4_sjkvb")
-flat_value = 14.0
-
-[sub_resource type="Resource" id="Resource_ijqcy"]
-script = ExtResource("3_xm85k")
-type = 4
-value = SubResource("Resource_kiopk")
-
-[sub_resource type="Resource" id="Resource_iprqf"]
-script = ExtResource("4_sjkvb")
-flat_value = 40.0
-
-[sub_resource type="Resource" id="Resource_511qc"]
-script = ExtResource("3_xm85k")
-type = 1
-value = SubResource("Resource_iprqf")
-
-[sub_resource type="Resource" id="Resource_6iu8l"]
-script = ExtResource("1_7yu3v")
-name = "Blessed Ring"
-id = &"blessed_ring"
-description = "Blessed ring."
-component = false
-icon = ExtResource("15_xioxb")
-sell_value = 3
-modifiers = Array[ExtResource("3_xm85k")]([SubResource("Resource_ijqcy"), SubResource("Resource_511qc")])
-
-[sub_resource type="Resource" id="Resource_yvkbq"]
-script = ExtResource("4_sjkvb")
-flat_value = 180.0
-
-[sub_resource type="Resource" id="Resource_t0e8n"]
-script = ExtResource("3_xm85k")
-type = 0
-value = SubResource("Resource_yvkbq")
-
-[sub_resource type="Resource" id="Resource_qq6bg"]
-script = ExtResource("4_sjkvb")
-flat_value = 25.0
-
-[sub_resource type="Resource" id="Resource_i7a7i"]
-script = ExtResource("3_xm85k")
-type = 6
-value = SubResource("Resource_qq6bg")
-
-[sub_resource type="Resource" id="Resource_rg0lu"]
-script = ExtResource("1_7yu3v")
-name = "Moonstone Relic"
-id = &"moonstone_relic"
-description = "Moonlight relic."
-component = false
-icon = ExtResource("16_pvnff")
-sell_value = 3
-modifiers = Array[ExtResource("3_xm85k")]([SubResource("Resource_t0e8n"), SubResource("Resource_i7a7i")])
-
-[sub_resource type="Resource" id="Resource_uov8p"]
-script = ExtResource("4_sjkvb")
-flat_value = 28.0
-
-[sub_resource type="Resource" id="Resource_dnohe"]
-script = ExtResource("3_xm85k")
-type = 6
-value = SubResource("Resource_uov8p")
-
-[sub_resource type="Resource" id="Resource_l433s"]
-script = ExtResource("1_7yu3v")
-name = "Gold Visored Helm"
-id = &"gold_visored_helm"
-description = "Gilded visored helm."
-component = false
-icon = ExtResource("17_bmkl8")
-sell_value = 3
-modifiers = Array[ExtResource("3_xm85k")]([SubResource("Resource_dnohe")])
-shield_health = 55.0
-
-[sub_resource type="Resource" id="Resource_l1vvy"]
-script = ExtResource("4_sjkvb")
-flat_value = 260.0
-
-[sub_resource type="Resource" id="Resource_mhsm6"]
-script = ExtResource("3_xm85k")
-type = 0
-value = SubResource("Resource_l1vvy")
-
-[sub_resource type="Resource" id="Resource_nywog"]
-script = ExtResource("1_7yu3v")
-name = "Belt"
-id = &"belt"
-description = "Sturdy belt."
-component = false
-icon = ExtResource("18_d38wf")
-sell_value = 3
-modifiers = Array[ExtResource("3_xm85k")]([SubResource("Resource_mhsm6")])
-
-[sub_resource type="Resource" id="Resource_tr6wk"]
-script = ExtResource("4_sjkvb")
-flat_value = 40.0
-
-[sub_resource type="Resource" id="Resource_qgpe4"]
-script = ExtResource("3_xm85k")
-type = 6
-value = SubResource("Resource_tr6wk")
-
-[sub_resource type="Resource" id="Resource_b8jp3"]
-script = ExtResource("1_7yu3v")
-name = "Frost Ward"
-id = &"frost_ward"
-description = "Frost barrier."
-component = false
-icon = ExtResource("19_x6a83")
-sell_value = 3
-modifiers = Array[ExtResource("3_xm85k")]([SubResource("Resource_qgpe4")])
-
-[sub_resource type="Resource" id="Resource_puofv"]
-script = ExtResource("4_sjkvb")
-flat_value = 10.0
-
-[sub_resource type="Resource" id="Resource_yjrqs"]
-script = ExtResource("3_xm85k")
-value = SubResource("Resource_puofv")
-
-[sub_resource type="Resource" id="Resource_f0cts"]
-script = ExtResource("4_sjkvb")
-type = 0
-percent_value = -0.1
-
-[sub_resource type="Resource" id="Resource_bjgw4"]
-script = ExtResource("3_xm85k")
-type = 2
-value = SubResource("Resource_f0cts")
-
-[sub_resource type="Resource" id="Resource_gcltw"]
-script = ExtResource("1_7yu3v")
-name = "Dagger"
-id = &"dagger"
-description = "Throws a dagger at battle start."
-component = false
-icon = ExtResource("20_5kkxd")
-sell_value = 3
-modifiers = Array[ExtResource("3_xm85k")]([SubResource("Resource_yjrqs"), SubResource("Resource_bjgw4")])
-battle_start_damage = 15
-
 [sub_resource type="Resource" id="Resource_jg537"]
 script = ExtResource("21_8gm02")
-source_item_1 = SubResource("Resource_7y7om")
-source_item_2 = SubResource("Resource_7y7om")
-result = SubResource("Resource_utte8")
+source_item_1 = ExtResource("2_j34t3")
+source_item_2 = ExtResource("2_j34t3")
+result = ExtResource("10_x5p28")
 
 [sub_resource type="Resource" id="Resource_4x4mi"]
 script = ExtResource("21_8gm02")
-source_item_1 = SubResource("Resource_s7ucd")
-source_item_2 = SubResource("Resource_s7ucd")
-result = SubResource("Resource_sx1cr")
+source_item_1 = ExtResource("5_r2m2c")
+source_item_2 = ExtResource("5_r2m2c")
+result = ExtResource("11_qimcn")
 
 [sub_resource type="Resource" id="Resource_hciav"]
 script = ExtResource("21_8gm02")
-source_item_1 = SubResource("Resource_37356")
-source_item_2 = SubResource("Resource_37356")
-result = SubResource("Resource_ugaf7")
+source_item_1 = ExtResource("4_7yu3v")
+source_item_2 = ExtResource("4_7yu3v")
+result = ExtResource("12_2eyc4")
 
 [sub_resource type="Resource" id="Resource_rkwjq"]
 script = ExtResource("21_8gm02")
-source_item_1 = SubResource("Resource_s7ucd")
-source_item_2 = SubResource("Resource_i3vup")
-result = SubResource("Resource_6iu8l")
+source_item_1 = ExtResource("5_r2m2c")
+source_item_2 = ExtResource("8_efnux")
+result = ExtResource("13_5uig3")
 
 [sub_resource type="Resource" id="Resource_rhftg"]
 script = ExtResource("21_8gm02")
-source_item_1 = SubResource("Resource_hykhd")
-source_item_2 = SubResource("Resource_trhtu")
-result = SubResource("Resource_rg0lu")
+source_item_1 = ExtResource("6_xm85k")
+source_item_2 = ExtResource("7_sjkvb")
+result = ExtResource("14_h6nkq")
 
 [sub_resource type="Resource" id="Resource_u0t8k"]
 script = ExtResource("21_8gm02")
-source_item_1 = SubResource("Resource_37356")
-source_item_2 = SubResource("Resource_hykhd")
-result = SubResource("Resource_l433s")
+source_item_1 = ExtResource("4_7yu3v")
+source_item_2 = ExtResource("6_xm85k")
+result = ExtResource("15_nuyu6")
 
 [sub_resource type="Resource" id="Resource_5pl0j"]
 script = ExtResource("21_8gm02")
-source_item_1 = SubResource("Resource_trhtu")
-source_item_2 = SubResource("Resource_trhtu")
-result = SubResource("Resource_nywog")
+source_item_1 = ExtResource("7_sjkvb")
+source_item_2 = ExtResource("7_sjkvb")
+result = ExtResource("16_txtwg")
 
 [sub_resource type="Resource" id="Resource_yblct"]
 script = ExtResource("21_8gm02")
-source_item_1 = SubResource("Resource_hykhd")
-source_item_2 = SubResource("Resource_hykhd")
-result = SubResource("Resource_b8jp3")
+source_item_1 = ExtResource("6_xm85k")
+source_item_2 = ExtResource("6_xm85k")
+result = ExtResource("17_sh6sr")
 
 [sub_resource type="Resource" id="Resource_1uvm6"]
 script = ExtResource("21_8gm02")
-source_item_1 = SubResource("Resource_7y7om")
-source_item_2 = SubResource("Resource_v5lm6")
-result = SubResource("Resource_gcltw")
+source_item_1 = ExtResource("2_j34t3")
+source_item_2 = ExtResource("3_0hl8u")
+result = ExtResource("18_xioxb")
 
 [resource]
 script = ExtResource("22_k63lc")
-items = Array[ExtResource("1_7yu3v")]([SubResource("Resource_7y7om"), SubResource("Resource_v5lm6"), SubResource("Resource_37356"), SubResource("Resource_s7ucd"), SubResource("Resource_hykhd"), SubResource("Resource_trhtu"), SubResource("Resource_i3vup"), SubResource("Resource_10y8g"), SubResource("Resource_utte8"), SubResource("Resource_sx1cr"), SubResource("Resource_ugaf7"), SubResource("Resource_6iu8l"), SubResource("Resource_rg0lu"), SubResource("Resource_l433s"), SubResource("Resource_nywog"), SubResource("Resource_b8jp3"), SubResource("Resource_gcltw")])
+items = Array[ExtResource("1_7yu3v")]([ExtResource("2_j34t3"), ExtResource("3_0hl8u"), ExtResource("4_7yu3v"), ExtResource("5_r2m2c"), ExtResource("6_xm85k"), ExtResource("7_sjkvb"), ExtResource("8_efnux"), ExtResource("9_4u7qa"), ExtResource("10_x5p28"), ExtResource("11_qimcn"), ExtResource("12_2eyc4"), ExtResource("13_5uig3"), ExtResource("14_h6nkq"), ExtResource("15_nuyu6"), ExtResource("16_txtwg"), ExtResource("17_sh6sr"), ExtResource("18_xioxb")])
 recipes = Array[ExtResource("21_8gm02")]([SubResource("Resource_jg537"), SubResource("Resource_4x4mi"), SubResource("Resource_hciav"), SubResource("Resource_rkwjq"), SubResource("Resource_rhftg"), SubResource("Resource_u0t8k"), SubResource("Resource_5pl0j"), SubResource("Resource_yblct"), SubResource("Resource_1uvm6")])

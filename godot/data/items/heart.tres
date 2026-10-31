@@ -5,14 +5,14 @@
 [ext_resource type="Script" path="res://components/modifier_value.gd" id="3_baig8"]
 [ext_resource type="Script" path="res://data/items/item.gd" id="4_onifs"]
 
-[sub_resource type="Resource" id="Resource_wt374"]
+[sub_resource type="Resource" id="Resource_sd6c3"]
 script = ExtResource("3_baig8")
 flat_value = 100.0
 
-[sub_resource type="Resource" id="Resource_uavr8"]
+[sub_resource type="Resource" id="Resource_pmxm7"]
 script = ExtResource("2_pmxm7")
 type = 0
-value = SubResource("Resource_wt374")
+value = SubResource("Resource_sd6c3")
 
 [resource]
 script = ExtResource("4_onifs")
@@ -20,4 +20,4 @@ name = "Heart"
 id = &"heart"
 description = "Heart of vitality."
 icon = ExtResource("1_sd6c3")
-modifiers = Array[ExtResource("2_pmxm7")]([SubResource("Resource_uavr8")])
+modifiers = Array[ExtResource("2_pmxm7")]([SubResource("Resource_pmxm7")])

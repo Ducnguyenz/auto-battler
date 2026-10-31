@@ -5,23 +5,23 @@
 [ext_resource type="Script" path="res://components/modifier_value.gd" id="3_vqvtp"]
 [ext_resource type="Script" path="res://data/items/item.gd" id="4_y7w7u"]
 
-[sub_resource type="Resource" id="Resource_kiopk"]
+[sub_resource type="Resource" id="Resource_2bfy2"]
 script = ExtResource("3_vqvtp")
 flat_value = 14.0
 
-[sub_resource type="Resource" id="Resource_ijqcy"]
+[sub_resource type="Resource" id="Resource_dofu6"]
 script = ExtResource("2_dofu6")
 type = 4
-value = SubResource("Resource_kiopk")
+value = SubResource("Resource_2bfy2")
 
-[sub_resource type="Resource" id="Resource_iprqf"]
+[sub_resource type="Resource" id="Resource_vqvtp"]
 script = ExtResource("3_vqvtp")
 flat_value = 40.0
 
-[sub_resource type="Resource" id="Resource_511qc"]
+[sub_resource type="Resource" id="Resource_y7w7u"]
 script = ExtResource("2_dofu6")
-type = 1
-value = SubResource("Resource_iprqf")
+type = 7
+value = SubResource("Resource_vqvtp")
 
 [resource]
 script = ExtResource("4_y7w7u")
@@ -31,4 +31,4 @@ description = "Blessed ring."
 component = false
 icon = ExtResource("1_2bfy2")
 sell_value = 3
-modifiers = Array[ExtResource("2_dofu6")]([SubResource("Resource_ijqcy"), SubResource("Resource_511qc")])
+modifiers = Array[ExtResource("2_dofu6")]([SubResource("Resource_dofu6"), SubResource("Resource_y7w7u")])

@@ -5,14 +5,14 @@
 [ext_resource type="Script" path="res://components/modifier_value.gd" id="3_gdy0o"]
 [ext_resource type="Script" path="res://data/items/item.gd" id="4_kvlov"]
 
-[sub_resource type="Resource" id="Resource_i5u58"]
+[sub_resource type="Resource" id="Resource_1re7v"]
 script = ExtResource("3_gdy0o")
 flat_value = 30.0
 
-[sub_resource type="Resource" id="Resource_dtoak"]
+[sub_resource type="Resource" id="Resource_qc8yx"]
 script = ExtResource("2_qc8yx")
-type = 1
-value = SubResource("Resource_i5u58")
+type = 7
+value = SubResource("Resource_1re7v")
 
 [resource]
 script = ExtResource("4_kvlov")
@@ -20,4 +20,4 @@ name = "Gem"
 id = &"gem"
 description = "Mana-charged gem."
 icon = ExtResource("1_1re7v")
-modifiers = Array[ExtResource("2_qc8yx")]([SubResource("Resource_dtoak")])
+modifiers = Array[ExtResource("2_qc8yx")]([SubResource("Resource_qc8yx")])

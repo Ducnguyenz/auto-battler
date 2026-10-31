@@ -5,23 +5,23 @@
 [ext_resource type="Script" path="res://components/modifier_value.gd" id="3_wd851"]
 [ext_resource type="Script" path="res://data/items/item.gd" id="4_3yj82"]
 
-[sub_resource type="Resource" id="Resource_puofv"]
+[sub_resource type="Resource" id="Resource_jg3ic"]
 script = ExtResource("3_wd851")
 flat_value = 10.0
 
-[sub_resource type="Resource" id="Resource_yjrqs"]
+[sub_resource type="Resource" id="Resource_ljeo0"]
 script = ExtResource("2_ljeo0")
-value = SubResource("Resource_puofv")
+value = SubResource("Resource_jg3ic")
 
-[sub_resource type="Resource" id="Resource_f0cts"]
+[sub_resource type="Resource" id="Resource_wd851"]
 script = ExtResource("3_wd851")
 type = 0
-percent_value = -0.1
+percent_value = 0.1
 
-[sub_resource type="Resource" id="Resource_bjgw4"]
+[sub_resource type="Resource" id="Resource_3yj82"]
 script = ExtResource("2_ljeo0")
 type = 2
-value = SubResource("Resource_f0cts")
+value = SubResource("Resource_wd851")
 
 [resource]
 script = ExtResource("4_3yj82")
@@ -31,5 +31,5 @@ description = "Throws a dagger at battle start."
 component = false
 icon = ExtResource("1_jg3ic")
 sell_value = 3
-modifiers = Array[ExtResource("2_ljeo0")]([SubResource("Resource_yjrqs"), SubResource("Resource_bjgw4")])
+modifiers = Array[ExtResource("2_ljeo0")]([SubResource("Resource_ljeo0"), SubResource("Resource_3yj82")])
 battle_start_damage = 15

@@ -5,14 +5,14 @@
 [ext_resource type="Script" path="res://components/modifier_value.gd" id="3_1jo65"]
 [ext_resource type="Script" path="res://data/items/item.gd" id="4_04y6b"]
 
-[sub_resource type="Resource" id="Resource_dkv4r"]
+[sub_resource type="Resource" id="Resource_pvn4c"]
 script = ExtResource("3_1jo65")
 flat_value = 10.0
 
-[sub_resource type="Resource" id="Resource_fxji2"]
+[sub_resource type="Resource" id="Resource_lnhuh"]
 script = ExtResource("2_lnhuh")
 type = 4
-value = SubResource("Resource_dkv4r")
+value = SubResource("Resource_pvn4c")
 
 [resource]
 script = ExtResource("4_04y6b")
@@ -20,4 +20,4 @@ name = "Ring"
 id = &"ring"
 description = "Magic ring."
 icon = ExtResource("1_pvn4c")
-modifiers = Array[ExtResource("2_lnhuh")]([SubResource("Resource_fxji2")])
+modifiers = Array[ExtResource("2_lnhuh")]([SubResource("Resource_lnhuh")])

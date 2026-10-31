@@ -5,15 +5,15 @@
 [ext_resource type="Script" path="res://components/modifier_value.gd" id="3_d1qnu"]
 [ext_resource type="Script" path="res://data/items/item.gd" id="4_br3u0"]
 
-[sub_resource type="Resource" id="Resource_25bo1"]
+[sub_resource type="Resource" id="Resource_isglm"]
 script = ExtResource("3_d1qnu")
 type = 0
-percent_value = -0.12
+percent_value = 0.12
 
-[sub_resource type="Resource" id="Resource_7wiwc"]
+[sub_resource type="Resource" id="Resource_c5faw"]
 script = ExtResource("2_c5faw")
 type = 2
-value = SubResource("Resource_25bo1")
+value = SubResource("Resource_isglm")
 
 [resource]
 script = ExtResource("4_br3u0")
@@ -21,4 +21,4 @@ name = "Gauntlet"
 id = &"gauntlet"
 description = "Battle gauntlet."
 icon = ExtResource("1_isglm")
-modifiers = Array[ExtResource("2_c5faw")]([SubResource("Resource_7wiwc")])
+modifiers = Array[ExtResource("2_c5faw")]([SubResource("Resource_c5faw")])

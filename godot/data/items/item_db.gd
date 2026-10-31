@@ -1,9 +1,14 @@
 class_name ItemDB
 extends Resource
-## Danh sach item + cong thuc ghep. 1 file .tres duy nhat (data/items/item_db.tres).
+## Danh sach item + cong thuc ghep (data/items/item_db.tres).
 ##
 ## `items` gom CA component va item ghep: ItemField dung danh sach nay de ghep
 ## atlas icon, UI dung de tim item theo id. `recipes` chi chua cong thuc.
+##
+## NGUON SU THAT cua tung item la data/items/<id>.tres; file nay chi giu duong
+## dan toi chung (`[ext_resource]`) chu KHONG copy du lieu. Sua chi so item thi
+## sua file <id>.tres; them item moi thi them file + 1 dong trong `items`.
+## THU TU `items` phai giu nguyen vi no quyet dinh index icon trong atlas.
 
 @export var items: Array[Item] = []
 @export var recipes: Array[ItemRecipe] = []

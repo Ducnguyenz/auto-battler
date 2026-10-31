@@ -5,13 +5,13 @@
 [ext_resource type="Script" path="res://components/modifier_value.gd" id="3_7k2hw"]
 [ext_resource type="Script" path="res://data/items/item.gd" id="4_iqall"]
 
-[sub_resource type="Resource" id="Resource_s41co"]
+[sub_resource type="Resource" id="Resource_2760n"]
 script = ExtResource("3_7k2hw")
 flat_value = 20.0
 
-[sub_resource type="Resource" id="Resource_q4mwp"]
+[sub_resource type="Resource" id="Resource_j0cmm"]
 script = ExtResource("2_j0cmm")
-value = SubResource("Resource_s41co")
+value = SubResource("Resource_2760n")
 
 [resource]
 script = ExtResource("4_iqall")
@@ -21,4 +21,4 @@ description = "Two crossed blades."
 component = false
 icon = ExtResource("1_2760n")
 sell_value = 3
-modifiers = Array[ExtResource("2_j0cmm")]([SubResource("Resource_q4mwp")])
+modifiers = Array[ExtResource("2_j0cmm")]([SubResource("Resource_j0cmm")])

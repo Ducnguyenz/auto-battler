@@ -5,14 +5,14 @@
 [ext_resource type="Script" path="res://components/modifier_value.gd" id="3_wibod"]
 [ext_resource type="Script" path="res://data/items/item.gd" id="4_jkhue"]
 
-[sub_resource type="Resource" id="Resource_n3iog"]
+[sub_resource type="Resource" id="Resource_g88rp"]
 script = ExtResource("3_wibod")
 flat_value = 26.0
 
-[sub_resource type="Resource" id="Resource_jls7x"]
+[sub_resource type="Resource" id="Resource_n3qx1"]
 script = ExtResource("2_n3qx1")
 type = 4
-value = SubResource("Resource_n3iog")
+value = SubResource("Resource_g88rp")
 
 [resource]
 script = ExtResource("4_jkhue")
@@ -22,4 +22,4 @@ description = "Scepter of magic."
 component = false
 icon = ExtResource("1_g88rp")
 sell_value = 3
-modifiers = Array[ExtResource("2_n3qx1")]([SubResource("Resource_jls7x")])
+modifiers = Array[ExtResource("2_n3qx1")]([SubResource("Resource_n3qx1")])

@@ -5,14 +5,14 @@
 [ext_resource type="Script" path="res://components/modifier_value.gd" id="3_il3l5"]
 [ext_resource type="Script" path="res://data/items/item.gd" id="4_bcomi"]
 
-[sub_resource type="Resource" id="Resource_l1vvy"]
+[sub_resource type="Resource" id="Resource_be0k0"]
 script = ExtResource("3_il3l5")
 flat_value = 260.0
 
-[sub_resource type="Resource" id="Resource_mhsm6"]
+[sub_resource type="Resource" id="Resource_0m8a4"]
 script = ExtResource("2_0m8a4")
 type = 0
-value = SubResource("Resource_l1vvy")
+value = SubResource("Resource_be0k0")
 
 [resource]
 script = ExtResource("4_bcomi")
@@ -22,4 +22,4 @@ description = "Sturdy belt."
 component = false
 icon = ExtResource("1_be0k0")
 sell_value = 3
-modifiers = Array[ExtResource("2_0m8a4")]([SubResource("Resource_mhsm6")])
+modifiers = Array[ExtResource("2_0m8a4")]([SubResource("Resource_0m8a4")])
