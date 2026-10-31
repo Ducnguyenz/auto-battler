@@ -145,3 +145,27 @@ func _unhandled_input(event: InputEvent) -> void:
 			item_right_clicked.emit(entry["owner"], int(entry["index"]))
 			get_viewport().set_input_as_handled()
 			return
+
+
+## Icon item dang nam duoi `global_pos` (toa do the gioi), {} neu khong co.
+## Ep14: UnitTooltipTrigger dung ham nay de hien tooltip chi tiet khi hover
+## icon — khong phai viet lai vong lap _entries lan 2.
+func item_at(global_pos: Vector2) -> Dictionary:
+	for entry: Dictionary in _entries:
+		if not (entry["rect"] as Rect2).has_point(global_pos):
+			continue
+		var owner: Object = entry["owner"]
+		var index := int(entry["index"])
+		var stack: ItemInstance = null
+		if owner is UnitRec:
+			var rec := owner as UnitRec
+			if index >= 0 and index < rec.items.size():
+				stack = rec.items[index]
+		elif owner is BattleUnitData:
+			var data := owner as BattleUnitData
+			if index >= 0 and index < data.items.size():
+				stack = data.items[index]
+		if stack == null or stack.item == null:
+			continue
+		return {"owner": owner, "index": index, "stack": stack}
+	return {}

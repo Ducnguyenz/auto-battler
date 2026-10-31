@@ -12,6 +12,10 @@ extends PanelContainer
 
 
 func _ready() -> void:
+	# Ep14: can nhan hover de hien GamePopup (truoc day chi co tooltip_text native).
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	mouse_entered.connect(_show_tooltip)
+	mouse_exited.connect(_hide_tooltip)
 	_apply_trait_data()
 
 
@@ -41,8 +45,23 @@ func update(units: Array[UnitRec]) -> void:
 	var unit_count := trait_data.get_unique_unit_count(units)
 	active_units_label.text = str(unit_count)
 	trait_level_labels.text = trait_data.get_levels_bbcode(unit_count)
-	tooltip_text = _build_tooltip()
 	active = trait_data.is_active(unit_count)
+
+
+## Ep14: hover ca dong trait -> DetailedTooltip (icon + ten + mo ta + moc).
+func _show_tooltip() -> void:
+	if trait_data == null:
+		return
+	var handler := get_node_or_null("/root/TooltipHandler")
+	if handler != null:
+		handler.show_hover_trait(trait_data,
+			get_global_rect().end + Vector2(6.0, 0.0), self)
+
+
+func _hide_tooltip() -> void:
+	var handler := get_node_or_null("/root/TooltipHandler")
+	if handler != null:
+		handler.hide_hover_item(self)
 
 
 ## Tooltip: mo ta + hieu ung tung moc (ep12). De trong neu trait chua co bonus.

@@ -15,6 +15,7 @@ const TEAM_SIZE_NODE := "TeamSizeUI"
 const START_BATTLE_NODE := "StartBattleButton"
 const ITEM_SHOP_NODE := "ItemShopUI"
 const ITEM_FIELD_NODE := "ItemField"
+const TOOLTIP_TRIGGER_NODE := "TooltipTrigger"
 
 
 func _ready() -> void:
@@ -61,6 +62,8 @@ func _attach_to_hud(hud: CanvasLayer) -> bool:
 		_add_start_battle(hud, arena, grid, stats)
 	if hud.get_node_or_null(ITEM_SHOP_NODE) == null:
 		_add_item_shop(hud, arena, stats, handler)
+	if hud.get_node_or_null(TOOLTIP_TRIGGER_NODE) == null:
+		_add_tooltip_trigger(hud, arena, handler)
 	return true
 
 
@@ -173,6 +176,20 @@ func _prep_areas(arena: Node) -> Array[PlayArea]:
 		if area != null:
 			out.append(area)
 	return out
+
+
+## Ep14: tooltip unit theo HOVER. Khoa hoc gan handler cho tung unit; du an
+## khong co node unit nen 1 node duy nhat hoi UnitField/ItemField/BattleHandler
+## moi frame (xem custom_nodes/unit_tooltip_trigger.gd).
+func _add_tooltip_trigger(hud: CanvasLayer, arena: Node,
+		handler: BattleHandler) -> void:
+	var trigger := UnitTooltipTrigger.new()
+	trigger.name = TOOLTIP_TRIGGER_NODE
+	trigger.unit_field = arena.find_child("UnitField", true, false) as UnitField
+	trigger.item_field = arena.get_node_or_null("Units/ItemField") as ItemField
+	trigger.battle_handler = handler
+	trigger.play_areas = _prep_areas(arena)
+	hud.add_child(trigger)
 
 
 func _get_game_state(arena: Node) -> GameState:

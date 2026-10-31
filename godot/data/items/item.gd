@@ -73,12 +73,30 @@ func remove_modifiers(battle_unit: BattleUnitData, source: String) -> void:
 
 
 func get_modifier_text() -> String:
-	var parts := PackedStringArray()
+	return ", ".join(get_stat_lines())
+
+
+## Tung dong chi so, moi dong 1 modifier — tooltip chi tiet (S02E14) ve tung
+## dong rieng cho de doc, con `get_modifier_text()` giu dang 1 dong cho tooltip
+## cu / log.
+func get_stat_lines() -> PackedStringArray:
+	var out := PackedStringArray()
 	for stat_modifier: StatModifier in modifiers:
 		if stat_modifier != null and stat_modifier.value != null:
-			parts.append(_stat_name(stat_modifier.type) + " " \
+			out.append(_stat_name(stat_modifier.type) + " " \
 				+ stat_modifier.describe())
-	return ", ".join(parts)
+	return out
+
+
+## Tung dong hieu ung (shield / bonus script). Rong = item chi cong chi so.
+func get_effect_lines() -> PackedStringArray:
+	var out := PackedStringArray()
+	if shield_health > 0.0:
+		out.append(get_shield_text())
+	var bonus := get_bonus_text()
+	if bonus != "":
+		out.append(bonus)
+	return out
 
 
 func get_shield_text() -> String:
@@ -91,13 +109,8 @@ func get_tooltip() -> String:
 	var lines := PackedStringArray([name])
 	if description != "":
 		lines.append(description)
-	if not modifiers.is_empty():
-		lines.append(get_modifier_text())
-	if shield_health > 0.0:
-		lines.append(get_shield_text())
-	var bonus := get_bonus_text()
-	if bonus != "":
-		lines.append(bonus)
+	lines.append_array(get_stat_lines())
+	lines.append_array(get_effect_lines())
 	return "\n".join(lines)
 
 

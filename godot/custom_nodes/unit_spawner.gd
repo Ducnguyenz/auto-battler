@@ -185,7 +185,11 @@ func spawn_unit(stats: UnitStats, anim := "") -> UnitRec:
 		return null
 	var pick := _resolve_placement(UnitPlacement.Area.AUTO, Vector2i(-1, -1), Callable(self, "_grid_occupied"))
 	if pick.is_empty():
-		# TODO: thay bang popup bao nguoi choi het cho.
+		# Ep14: thong bao cho nguoi choi (khong chi push_warning vao console).
+		var tooltip_handler := get_node_or_null("/root/TooltipHandler")
+		if tooltip_handler != null:
+			tooltip_handler.show_timed_popup("No available space for units!",
+				2.0)
 		if _is_battling():
 			push_warning("UnitSpawner: bench day, arena dang khoa trong tran -> khong sinh unit.")
 		else:

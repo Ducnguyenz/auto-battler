@@ -1,0 +1,184 @@
+﻿extends CanvasLayer
+## Autoload TooltipHandler (S02E14) - ban data-only.
+##
+## Khoa hoc: 1 tooltip handler gan vao tung unit (Area2D.input_event) + bench
+## item + trait UI. Du an khong co node cho unit, nen tach thanh:
+##   - TooltipHandler (file nay): 3 cua so dung lai + API show/hide
+##   - custom_nodes/unit_tooltip_trigger.gd: hoi moi frame unit/item nao dang
+##     duoi chuot roi goi API (xem file do).
+##
+## 3 cua so:
+##   popup   - tooltip UNIT (UnitTooltip): ten, tier, HP, mana, item dang mac
+##   popup_2 - tooltip CHI TIET (DetailedTooltip): item / trait
+##   notice  - thong bao ngan (show_timed_popup), tu an sau `time` giay
+##
+## Tach `notice` khoi `popup` de thong bao khong bi trigger hover dong mat.
+
+const GAME_POPUP := preload("res://scenes/tooltips/game_popup.gd")
+const DETAILED_TOOLTIP := preload("res://scenes/tooltips/detailed_tooltip.gd")
+const UNIT_TOOLTIP := preload("res://scenes/tooltips/unit_tooltip.gd")
+
+var popup: GamePopup
+var popup_2: GamePopup
+var notice: GamePopup
+var timer: Timer
+
+var _notice_active := false
+## Node dang hien popup_2 (xem show_hover_item / hide_hover_item).
+var _hover_owner: Object = null
+
+
+func _ready() -> void:
+	layer = 9
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	popup = _make_popup("Popup")
+	popup_2 = _make_popup("Popup2")
+	notice = _make_popup("Notice")
+	timer = Timer.new()
+	timer.name = "Timer"
+	timer.one_shot = true
+	timer.timeout.connect(_on_timer_timeout)
+	add_child(timer)
+
+
+func _make_popup(node_name: String) -> GamePopup:
+	var window := GAME_POPUP.new() as GamePopup
+	window.name = node_name
+	add_child(window)
+	return window
+
+
+# ---------------------------------------------------------------------------
+# Tooltip unit
+# ---------------------------------------------------------------------------
+## Hien tooltip unit canh con tro. `source` = UnitRec (ngoai tran) hoac
+## BattleUnitData (trong tran).
+func show_unit(source: Object, at: Vector2) -> void:
+	if source == null:
+		return
+	var tooltip := UNIT_TOOLTIP.new() as UnitTooltip
+	if source is UnitRec:
+		var rec := source as UnitRec
+		tooltip.setup(rec.stats, rec.hp, rec.hp_max, rec.mp, rec.mp_max,
+			rec.items)
+	elif source is BattleUnitData:
+		var data := source as BattleUnitData
+		tooltip.setup(data.stats, data.hp, data.hp_max, data.mp, data.mp_max,
+			data.items, data.shield)
+	else:
+		return
+	_notice_active = false
+	timer.stop()
+	popup.show_popup(tooltip, at, false)
+
+
+func hide_unit() -> void:
+	if popup != null:
+		popup.hide_popup()
+
+
+# ---------------------------------------------------------------------------
+# Tooltip chi tiet (item / trait)
+#
+# `owner` = node dang hien tooltip (o tui do, dong trait, the shop, trigger...).
+# Moi tooltip chi co 1 owner tai 1 thoi diem; hide cua owner khac bi bo qua.
+# Nho vay: hover tu unit sang panel trait (hoac nguoc lai) khong lam tooltip
+# vua hien bi node kia an mat - moi ben chi tat cai minh da bat.
+# `owner == null` = lenh ep buoc (dung cho hide_all / code cu).
+# ---------------------------------------------------------------------------
+func show_hover_item(item: Item, at: Vector2, owner: Object = null) -> void:
+	if item == null:
+		return
+	_hover_owner = owner
+	popup_2.show_popup(make_item_tooltip(item), at, false)
+
+
+func hide_hover_item(owner: Object = null) -> void:
+	if owner != null and _hover_owner != null and owner != _hover_owner:
+		return
+	_hover_owner = null
+	if popup_2 != null:
+		popup_2.hide_popup()
+
+
+func show_hover_trait(trait_data: Trait, at: Vector2, owner: Object = null) -> void:
+	if trait_data == null:
+		return
+	_hover_owner = owner
+	popup_2.show_popup(make_trait_tooltip(trait_data), at, false)
+
+
+## Tooltip item: ten + mo ta + tung dong chi so (trang) + hieu ung (vang).
+func make_item_tooltip(item: Item) -> DetailedTooltip:
+	var tooltip := DETAILED_TOOLTIP.new() as DetailedTooltip
+	var data := DetailedTooltip.DetailedTooltipData.new()
+	data.texture = item.icon
+	data.title = item.name
+	data.description = item.description
+	var lines := PackedStringArray()
+	for line: String in item.get_stat_lines():
+		lines.append("[color=#f2f2e6]%s[/color]" % line)
+	for line: String in item.get_effect_lines():
+		lines.append("[color=#fafa82]%s[/color]" % line)
+	data.details = "\n".join(lines)
+	data.min_size_x = 190.0
+	tooltip.setup(data)
+	return tooltip
+
+
+## Tooltip trait: ten + mo ta + hieu ung tung moc (2/3, 2/4/6...).
+func make_trait_tooltip(trait_data: Trait) -> DetailedTooltip:
+	var tooltip := DETAILED_TOOLTIP.new() as DetailedTooltip
+	var data := DetailedTooltip.DetailedTooltipData.new()
+	data.texture = trait_data.icon
+	data.title = trait_data.name
+	data.description = trait_data.description
+	var lines := PackedStringArray()
+	for i in mini(trait_data.unit_requirements.size(),
+			trait_data.trait_bonuses.size()):
+		var bonus: TraitBonus = trait_data.trait_bonuses[i]
+		if bonus == null:
+			continue
+		var effect := bonus.get_effect_text()
+		if effect != "":
+			lines.append("[color=#fafa82]%d[/color]: %s" % [
+				trait_data.unit_requirements[i], effect])
+	data.details = "\n".join(lines)
+	data.min_size_x = 150.0
+	tooltip.setup(data)
+	return tooltip
+
+
+# ---------------------------------------------------------------------------
+# Thong bao ngan
+# ---------------------------------------------------------------------------
+## Hien 1 dong thong bao giua man hinh roi tu an sau `time` giay. Dung khi
+## khong co cho xep unit / tui do day...
+func show_timed_popup(message: String, time := 2.0) -> void:
+	hide_hover_item()
+	hide_unit()
+	var label := Label.new()
+	label.text = message
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.add_theme_font_size_override("font_size", 22)
+	label.add_theme_color_override("font_color", Color(1.0, 0.92, 0.70))
+	label.add_theme_color_override("font_outline_color", Color.BLACK)
+	label.add_theme_constant_override("outline_size", 2)
+	_notice_active = true
+	await notice.show_popup(label, Vector2.ZERO, false)
+	notice.center()
+	timer.stop()
+	timer.wait_time = maxf(time, 0.1)
+	timer.start()
+
+
+func _on_timer_timeout() -> void:
+	if _notice_active:
+		_notice_active = false
+		notice.hide_popup()
+
+
+## An ca tooltip unit + tooltip chi tiet (lenh ep buoc, bo qua owner).
+func hide_all() -> void:
+	hide_unit()
+	hide_hover_item()

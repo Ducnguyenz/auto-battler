@@ -26,6 +26,7 @@ UnitAnim="*res://auto_load/unit_anim.gd"
 HudBootstrap="*res://auto_load/hud_bootstrap.gd"
 MusicPlayer="*res://scenes/audio_player/music_player.tscn"
 SFXPlayer="*res://scenes/audio_player/sfx_player.tscn"
+TooltipHandler="*res://scenes/tooltips/tooltip_handler.gd"
 
 [display]
 

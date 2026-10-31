@@ -81,7 +81,6 @@ func _build_ui() -> void:
 	_make_panel(Rect2(0, 0, 216, 142))
 	_make_panel(Rect2(0, 148, 216, 276))
 	_add_label("ITEM SHOP", Vector2(8, 6), 24, Color(1.0, 0.84, 0.32))
-	_add_label("3 Gold / Item", Vector2(110, 8), 18, Color(0.85, 0.88, 0.94), 98.0, HORIZONTAL_ALIGNMENT_RIGHT)
 
 	for i in OFFER_COUNT:
 		var button := PixelButton.new()
@@ -99,6 +98,8 @@ func _build_ui() -> void:
 		button.base_color = Color(0.04, 0.06, 0.09, 0.92)
 		button.accent = Color(0.20, 0.25, 0.32, 1.0)
 		button.pressed.connect(_on_offer_pressed.bind(i))
+		button.mouse_entered.connect(_on_offer_hover.bind(i))
+		button.mouse_exited.connect(_on_offer_unhover)
 		add_child(button)
 		_offer_buttons.append(button)
 
@@ -120,13 +121,10 @@ func _build_ui() -> void:
 
 	_add_label("INVENTORY", Vector2(8, 154), 24, Color(1.0, 0.84, 0.32))
 
-	_add_label("Drag onto a unit to equip", Vector2(8, 182), 16,
-		Color(0.70, 0.75, 0.85))
-
 	_scroll_container = ScrollContainer.new()
 	_scroll_container.name = "SlotScroll"
-	_scroll_container.position = Vector2(24, 202)
-	_scroll_container.size = Vector2(168, 108)
+	_scroll_container.position = Vector2(24, 184)
+	_scroll_container.size = Vector2(168, 210)
 	_scroll_container.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll_container.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	_scroll_container.focus_mode = Control.FOCUS_NONE
@@ -155,8 +153,10 @@ func _build_ui() -> void:
 	_slot_content.name = "SlotContent"
 	_slot_content.mouse_filter = Control.MOUSE_FILTER_PASS
 	var total_rows := int(ceil(float(item_bench.slots.size()) / float(SLOT_COLUMNS)))
-	var content_h := total_rows * int(SLOT_SIZE + SLOT_GAP)
-	_slot_content.custom_minimum_size = Vector2(156, content_h)
+	var content_h := 0
+	if total_rows > 0:
+		content_h = (total_rows - 1) * int(SLOT_SIZE + SLOT_GAP) + int(SLOT_SIZE)
+	_slot_content.custom_minimum_size = Vector2(168, content_h)
 	_scroll_container.add_child(_slot_content)
 
 	for i in item_bench.slots.size():
@@ -164,16 +164,14 @@ func _build_ui() -> void:
 		view.name = "Slot%d" % i
 		var col := i % SLOT_COLUMNS
 		var row := i / SLOT_COLUMNS
-		view.position = Vector2(col * (SLOT_SIZE + SLOT_GAP), row * (SLOT_SIZE + SLOT_GAP))
+		view.position = Vector2(6 + col * (SLOT_SIZE + SLOT_GAP), row * (SLOT_SIZE + SLOT_GAP))
 		view.size = Vector2(SLOT_SIZE, SLOT_SIZE)
 		view.slot_index = i
 		view.shop_ui = self
 		_slot_content.add_child(view)
 		_slot_views.append(view)
 
-	_hint_label = _add_label("", Vector2(8, 318), 16, Color(0.75, 0.80, 0.90))
-	_hint_label.size = Vector2(200, 96)
-	_hint_label.text = "Max 3 items per unit.\n2 matching components auto-combine.\nRight-click an icon to unequip."
+	_hint_label = _add_label("", Vector2(8, 398), 16, Color(1.0, 0.84, 0.32), 200.0, HORIZONTAL_ALIGNMENT_CENTER)
 
 	_ghost = TextureRect.new()
 	_ghost.name = "DragItem"
@@ -281,10 +279,27 @@ func _refresh_offers() -> void:
 		button.icon = item.icon
 		button.subtext = str(item.gold_cost)
 		button.sub_icon = COIN
-		button.tooltip_text = item.get_tooltip()
+		button.tooltip_text = ""
 		var cant_afford := player_stats == null or player_stats.gold < item.gold_cost
 		button.disabled = cant_afford
 		button.sub_color = Color(0.92, 0.38, 0.32) if cant_afford else Color(1.0, 0.84, 0.32)
+
+
+## Ep14: hover the item -> DetailedTooltip (item + chi so) thay tooltip native.
+func _on_offer_hover(index: int) -> void:
+	if index < 0 or index >= offers.size() or offers[index] == null:
+		return
+	var button := _offer_buttons[index]
+	var handler := get_node_or_null("/root/TooltipHandler")
+	if handler != null:
+		handler.show_hover_item(offers[index],
+			button.get_global_rect().end + Vector2(6.0, -8.0), self)
+
+
+func _on_offer_unhover() -> void:
+	var handler := get_node_or_null("/root/TooltipHandler")
+	if handler != null:
+		handler.hide_hover_item(self)
 
 
 # ---------------------------------------------------------------------------
@@ -318,7 +333,7 @@ func ensure_slot_visible(slot_index: int) -> void:
 
 func _refresh_hint() -> void:
 	if _hint_label != null:
-		_hint_label.text = "Max 3 items per unit.\n2 matching components auto-combine.\nRight-click an icon to unequip."
+		_hint_label.text = ""
 
 
 func _flash_hint(text: String) -> void:

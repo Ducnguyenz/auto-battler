@@ -25,21 +25,37 @@ func _ready() -> void:
 
 func set_stack(new_stack: ItemInstance) -> void:
 	stack = new_stack
-	if stack != null and stack.item != null:
-		tooltip_text = stack.item.get_tooltip()
-	else:
-		tooltip_text = ""
+	# Ep14: tooltip la GamePopup trong TooltipHandler, khong dung tooltip_text
+	# native (chu nho, khong cung bo pixel voi UI).
+	tooltip_text = ""
 	queue_redraw()
 
 
 func _on_mouse_entered() -> void:
 	_hover = true
 	queue_redraw()
+	_show_tooltip()
 
 
 func _on_mouse_exited() -> void:
 	_hover = false
 	queue_redraw()
+	_hide_tooltip()
+
+
+func _show_tooltip() -> void:
+	if stack == null or stack.item == null:
+		return
+	var handler := get_node_or_null("/root/TooltipHandler")
+	if handler != null:
+		handler.show_hover_item(stack.item,
+			get_global_rect().end + Vector2(6.0, -8.0), self)
+
+
+func _hide_tooltip() -> void:
+	var handler := get_node_or_null("/root/TooltipHandler")
+	if handler != null:
+		handler.hide_hover_item(self)
 
 
 func _gui_input(event: InputEvent) -> void:
