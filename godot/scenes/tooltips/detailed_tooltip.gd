@@ -25,7 +25,10 @@ class DetailedTooltipData:
 	var min_size_x := 0.0
 
 
-var tooltip_data: DetailedTooltipData
+## Du lieu tooltip. Gan TRUC TIEP cung duoc (giong ban cuoi cua khoa hoc:
+## `new_tooltip.tooltip_data = data`), khong bat buoc goi setup() — setter tu
+## refresh khi node da build xong, con chua add_child thi _ready() se refresh.
+var tooltip_data: DetailedTooltipData: set = _set_tooltip_data
 
 var _built := false
 var _icon: TextureRect
@@ -39,12 +42,17 @@ func _ready() -> void:
 	_refresh()
 
 
+func _set_tooltip_data(value: DetailedTooltipData) -> void:
+	tooltip_data = value
+	_refresh()
+
+
 ## Giong `setup(data, min_x)` cua khoa hoc: `min_x` = be rong toi thieu cua
 ## phan mo ta (trait can rong hon item de khong bi ngat dong xau).
 func setup(data: DetailedTooltipData, min_x := 0.0) -> void:
+	if data != null and min_x > 0.0:
+		data.min_size_x = min_x
 	tooltip_data = data
-	if tooltip_data != null and min_x > 0.0:
-		tooltip_data.min_size_x = min_x
 	_build()
 	_refresh()
 
@@ -98,7 +106,7 @@ func _make_rich_text(color: Color) -> RichTextLabel:
 
 
 func _refresh() -> void:
-	if tooltip_data == null:
+	if not _built or tooltip_data == null:
 		return
 	var data := tooltip_data
 	_icon.texture = data.texture

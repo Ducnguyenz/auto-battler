@@ -16,7 +16,13 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	mouse_entered.connect(_show_tooltip)
 	mouse_exited.connect(_hide_tooltip)
+	tree_exited.connect(_hide_tooltip)
 	_apply_trait_data()
+
+
+func _exit_tree() -> void:
+	_hide_tooltip()
+
 
 
 func _set_trait_data(value: Trait) -> void:
@@ -52,16 +58,21 @@ func update(units: Array[UnitRec]) -> void:
 func _show_tooltip() -> void:
 	if trait_data == null:
 		return
-	var handler := get_node_or_null("/root/TooltipHandler")
-	if handler != null:
-		handler.show_hover_trait(trait_data,
-			get_global_rect().end + Vector2(6.0, 0.0), self)
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree != null and is_instance_valid(tree.root):
+		var handler := tree.root.get_node_or_null("TooltipHandler")
+		if handler != null:
+			handler.show_hover_trait(trait_data,
+				get_global_rect().end + Vector2(6.0, 0.0), self)
 
 
 func _hide_tooltip() -> void:
-	var handler := get_node_or_null("/root/TooltipHandler")
-	if handler != null:
-		handler.hide_hover_item(self)
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree != null and is_instance_valid(tree.root):
+		var handler := tree.root.get_node_or_null("TooltipHandler")
+		if handler != null:
+			handler.hide_hover_item(self)
+
 
 
 ## Tooltip: mo ta + hieu ung tung moc (ep12). De trong neu trait chua co bonus.
@@ -71,12 +82,14 @@ func _build_tooltip() -> String:
 	var lines := PackedStringArray()
 	if trait_data.description != "":
 		lines.append(trait_data.description)
-	for i in mini(trait_data.unit_requirements.size(),
-			trait_data.trait_bonuses.size()):
-		var bonus: TraitBonus = trait_data.trait_bonuses[i]
-		if bonus == null:
-			continue
-		var effect := bonus.get_effect_text()
+	for i in trait_data.unit_requirements.size():
+		var req := trait_data.unit_requirements[i]
+		var effect := ""
+		if i < trait_data.trait_bonuses.size() and trait_data.trait_bonuses[i] != null:
+			effect = trait_data.trait_bonuses[i].get_effect_text()
 		if effect != "":
-			lines.append("%d: %s" % [trait_data.unit_requirements[i], effect])
+			lines.append("%d: %s" % [req, effect])
+		else:
+			lines.append("%d: Kích hoạt hiệu ứng hệ %s" % [req, trait_data.name])
 	return "\n".join(lines)
+

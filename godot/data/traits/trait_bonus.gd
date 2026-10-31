@@ -65,11 +65,14 @@ func apply_now(battle_unit: BattleUnitData) -> void:
 
 
 func get_effect_text() -> String:
+	if description != "":
+		return description
 	var parts := PackedStringArray()
 	for stat_modifier: StatModifier in stat_modifiers:
 		if stat_modifier != null and stat_modifier.value != null:
-			parts.append(stat_modifier.describe())
+			parts.append(stat_modifier.describe_full())
 	var text := ", ".join(parts)
 	if hp_threshold > 0.0:
 		text += " khi HP <= %d%%" % roundi(hp_threshold * 100.0)
 	return text
+

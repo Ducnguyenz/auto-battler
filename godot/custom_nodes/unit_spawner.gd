@@ -66,7 +66,9 @@ const DEFAULT_GAME_STATE := preload("res://data/battle/game_state.tres")
 ## Phase dung chung voi UnitMover. De trong = UnitSpawner tu tao 1 ban sao luc
 ## chay va gan cho UnitMover (khong can sua arena.tscn).
 @export var game_state: GameState
+@export var mover: UnitMover
 ## Noi chua THUC THE that khi tran dau bat dau. De trong = cha cua node nay.
+
 @export var unit_parent: Node
 ## Pool thuc the that (xem components/unit_pool.gd). Hien tai chua dung.
 @export var pool: UnitPool
@@ -121,10 +123,12 @@ func _setup_game_state() -> void:
 	var parent := get_parent()
 	if parent == null:
 		return
-	var mover := parent.get_node_or_null("UnitMover") as UnitMover
+	if mover == null:
+		mover = parent.get_node_or_null("UnitMover") as UnitMover
 	if mover != null:
 		mover.game_state = game_state
 	_setup_battle_handler(parent)
+
 
 
 ## Tao BattleHandler runtime (khong sua arena.tscn). Handler tu tao BattleField

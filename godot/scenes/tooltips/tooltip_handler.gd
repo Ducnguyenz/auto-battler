@@ -1,4 +1,4 @@
-﻿extends CanvasLayer
+extends CanvasLayer
 ## Autoload TooltipHandler (S02E14) - ban data-only.
 ##
 ## Khoa hoc: 1 tooltip handler gan vao tung unit (Area2D.input_event) + bench
@@ -51,13 +51,23 @@ func _make_popup(node_name: String) -> GamePopup:
 # ---------------------------------------------------------------------------
 # Tooltip unit
 # ---------------------------------------------------------------------------
-## Hien tooltip unit canh con tro. `source` = UnitRec (ngoai tran) hoac
-## BattleUnitData (trong tran).
-func show_unit(source: Object, at: Vector2) -> void:
+const FIXED_UNIT_POS := Vector2(228, 48)
+
+## Hien tooltip unit o vi tri co dinh (TFT style) hoac `at`.
+## `source` = UnitRec (ngoai tran) hoac BattleUnitData (trong tran).
+func show_unit(source: Object, at: Vector2 = Vector2.ZERO) -> void:
 	if source == null:
 		return
+	if at == Vector2.ZERO:
+		at = FIXED_UNIT_POS
+	if popup.visible and popup.content_container.get_child_count() > 0:
+		var existing := popup.content_container.get_child(0) as UnitTooltip
+		if existing != null and existing.source == source:
+			return
 	var tooltip := UNIT_TOOLTIP.new() as UnitTooltip
-	if source is UnitRec:
+	if tooltip.has_method("setup_from_source"):
+		tooltip.setup_from_source(source)
+	elif source is UnitRec:
 		var rec := source as UnitRec
 		tooltip.setup(rec.stats, rec.hp, rec.hp_max, rec.mp, rec.mp_max,
 			rec.items)
@@ -69,12 +79,26 @@ func show_unit(source: Object, at: Vector2) -> void:
 		return
 	_notice_active = false
 	timer.stop()
-	popup.show_popup(tooltip, at, false)
+	# block_mouse = true de hover duoc icon item va bam nut close ben trong tooltip
+	popup.show_popup(tooltip, at, true)
 
 
 func hide_unit() -> void:
 	if popup != null:
 		popup.hide_popup()
+
+
+## Kiem tra chuot co dang nam tren popup unit hoac popup chi tiet khong.
+func is_mouse_over_tooltip() -> bool:
+	var vp := get_viewport()
+	if vp == null:
+		return false
+	var mouse_pos := vp.get_mouse_position()
+	if popup != null and popup.visible and popup.get_global_rect().has_point(mouse_pos):
+		return true
+	if popup_2 != null and popup_2.visible and popup_2.get_global_rect().has_point(mouse_pos):
+		return true
+	return false
 
 
 # ---------------------------------------------------------------------------
@@ -134,19 +158,20 @@ func make_trait_tooltip(trait_data: Trait) -> DetailedTooltip:
 	data.title = trait_data.name
 	data.description = trait_data.description
 	var lines := PackedStringArray()
-	for i in mini(trait_data.unit_requirements.size(),
-			trait_data.trait_bonuses.size()):
-		var bonus: TraitBonus = trait_data.trait_bonuses[i]
-		if bonus == null:
-			continue
-		var effect := bonus.get_effect_text()
+	for i in trait_data.unit_requirements.size():
+		var req := trait_data.unit_requirements[i]
+		var effect := ""
+		if i < trait_data.trait_bonuses.size() and trait_data.trait_bonuses[i] != null:
+			effect = trait_data.trait_bonuses[i].get_effect_text()
 		if effect != "":
-			lines.append("[color=#fafa82]%d[/color]: %s" % [
-				trait_data.unit_requirements[i], effect])
+			lines.append("[color=#fafa82]%d[/color]: %s" % [req, effect])
+		else:
+			lines.append("[color=#fafa82]%d[/color]: Kích hoạt hiệu ứng hệ %s" % [req, trait_data.name])
 	data.details = "\n".join(lines)
 	data.min_size_x = 150.0
 	tooltip.setup(data)
 	return tooltip
+
 
 
 # ---------------------------------------------------------------------------

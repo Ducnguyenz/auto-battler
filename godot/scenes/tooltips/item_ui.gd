@@ -7,18 +7,15 @@ extends Control
 ## `_draw` — khong them node anh, khong tao AtlasTexture moi lan hover.
 ##
 ## `interactive = true`  -> hover icon = mo tooltip chi tiet (popup_2).
-## `interactive = false` -> chi de xem (dung trong tooltip unit).
+## `interactive = false` -> chi de xem, khong nhan chuot.
 ##
-## VI SAO tooltip unit de false: popup unit la tooltip kieu HOVER, dat
-## MOUSE_FILTER_IGNORE de khong lam mat hover cua unit ben duoi. Neu icon ben
-## trong nhan chuot duoc thi hover vao icon se lam UnitTooltipTrigger thay
-## "dang hover UI" -> an tooltip unit -> icon bien mat -> tooltip nhap nhay.
-## Muon xem chi tiet 1 item: hover thang icon do TREN UNIT
-## (UnitTooltipTrigger uu tien ItemField.item_at() truoc tooltip unit).
+## Icon trong tooltip unit cung bat interactive: TooltipHandler.is_mouse_over_tooltip()
+## giu popup unit mo khi chuot nam trong popup, nen hover vao icon khong lam
+## popup nhap nhay; tooltip item duoc dat ben phai popup unit.
 
 const SLOT_SIZE := 26.0
-## 1 pixel icon = 2 pixel man hinh (giong ItemField / UnitField).
-const ICON_SCALE := 2.0
+## 1 pixel icon = 2.2 pixel man hinh.
+const ICON_SCALE := 2.2
 
 const BG_COLOR := Color(0.10, 0.08, 0.06, 1.0)
 const BORDER_COLOR := Color(0.32, 0.24, 0.14, 1.0)
@@ -50,6 +47,16 @@ func _set_item(value: Item) -> void:
 	queue_redraw()
 
 
+func _exit_tree() -> void:
+	# Icon co the bi xoa khi popup doi sang unit khac (mouse_exited khong chay)
+	# -> tat luon tooltip chi tiet neu chinh icon nay dang mo no.
+	if not interactive:
+		return
+	var handler := get_node_or_null("/root/TooltipHandler")
+	if handler != null:
+		handler.hide_hover_item(self)
+
+
 func _on_mouse_entered() -> void:
 	_hover = true
 	queue_redraw()
@@ -57,8 +64,16 @@ func _on_mouse_entered() -> void:
 		return
 	var handler := get_node_or_null("/root/TooltipHandler")
 	if handler != null:
-		handler.show_hover_item(item,
-			global_position + Vector2(size.x + 6.0, 0.0), self)
+		var target_pos := global_position + Vector2(size.x + 6.0, 0.0)
+		if handler.popup != null and handler.popup.visible and handler.popup.get_global_rect().has_point(global_position):
+			# Nam trong unit tooltip -> hien ngay ben phai unit tooltip tranh che khuat noi dung
+			var p_rect: Rect2 = handler.popup.get_global_rect()
+			var screen_w := get_viewport_rect().size.x
+			if p_rect.end.x + 210.0 <= screen_w:
+				target_pos = Vector2(p_rect.end.x + 4.0, global_position.y - 12.0)
+			else:
+				target_pos = Vector2(p_rect.position.x - 208.0, global_position.y - 12.0)
+		handler.show_hover_item(item, target_pos, self)
 
 
 func _on_mouse_exited() -> void:

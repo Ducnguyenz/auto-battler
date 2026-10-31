@@ -64,11 +64,13 @@ func _build_content() -> void:
 func _input(event: InputEvent) -> void:
 	if not visible:
 		return
-	# Bam chuot (trai/phai) hoac Esc deu dong tooltip — giong GamePopup cua khoa hoc.
-	if event.is_action_pressed("select") or event.is_action_pressed("cancel_drag") \
-			or event.is_action_pressed("ui_cancel"):
+	if event is InputEventMouseButton and (event as InputEventMouseButton).pressed:
+		var mouse := event as InputEventMouseButton
+		# Neu click ben trong popup thi de content ben trong tu xu ly (nut close, item...)
+		if get_global_rect().has_point(mouse.global_position):
+			return
 		hide_popup()
-	elif event is InputEventMouseButton and (event as InputEventMouseButton).pressed:
+	elif event.is_action_pressed("ui_cancel") or event.is_action_pressed("cancel_drag"):
 		hide_popup()
 
 

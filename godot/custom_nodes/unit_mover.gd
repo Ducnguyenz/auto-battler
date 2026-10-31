@@ -38,6 +38,12 @@ extends Node
 ## Chi so "khong thuoc vung nao" (chuot khong o arena lan bench).
 const NO_AREA := -1
 
+## S02E15 Bugfix 4: Giu o xuat phat cua unit dang keo
+## de tranh viec unit moi duoc sinh/mua chiem mat o dang keo.
+var dragged_record: UnitRec = null
+var drag_origin_area: PlayArea = null
+var drag_origin_tile: Vector2i = Vector2i(-1, -1)
+
 @export_group("Ban unit (ep7)")
 ## Vung ban: THA unit trong vung nay = BAN (thu hoi + cong vang), khong dat xuong luoi.
 ## Phai kiem tra TRUOC nhanh NO_AREA ben duoi: vung ban nam NGOAI arena/bench nen
@@ -74,12 +80,36 @@ func _ready() -> void:
 	_set_highlighters(false)
 
 
-## Bat dau keo: bat vien + nha o cu (de tim o moi).
+## Kiem tra co unit dang duoc keo hay khong.
+func is_dragging() -> bool:
+	return dragged_record != null
+
+
+## O nay co dang bi giu cho cho unit dang keo khong.
+func is_tile_reserved(area: PlayArea, tile: Vector2i) -> bool:
+	return dragged_record != null and area == drag_origin_area and tile == drag_origin_tile
+
+
+func _clear_drag_reservation() -> void:
+	if drag_origin_area != null and is_instance_valid(drag_origin_area) \
+			and drag_origin_area.grid != null and drag_origin_tile.x >= 0:
+		drag_origin_area.grid.unreserve_tile(drag_origin_tile)
+	dragged_record = null
+	drag_origin_area = null
+	drag_origin_tile = Vector2i(-1, -1)
+
+
+## Bat dau keo: bat vien + nha o cu (de tim o moi) + giu cho o cu de khong bi chiem.
 func begin_drag(rec: UnitRec) -> void:
 	if rec == null:
 		return
 	_set_highlighters(true)
+	dragged_record = rec
+	drag_origin_area = rec.area
+	drag_origin_tile = rec.tile
 	_clear_from_all_areas(rec)
+	if drag_origin_area != null and drag_origin_area.grid != null and drag_origin_tile.x >= 0:
+		drag_origin_area.grid.reserve_tile(drag_origin_tile)
 
 
 ## Huy keo: tat vien + tra ve cho cu.
@@ -92,16 +122,19 @@ func cancel_drag(rec: UnitRec, starting_position: Vector2) -> void:
 ## Khong dua record ve cho cu vi no da ban/despawn.
 func end_drag_after_sell() -> void:
 	_set_highlighters(false)
+	_clear_drag_reservation()
 
 
 ## Tha: tat vien, ban neu tha vao vung ban, doi cho neu o dich da co unit, roi dat.
 func drop_record(rec: UnitRec, starting_position: Vector2) -> void:
 	_set_highlighters(false)
 	if rec == null:
+		_clear_drag_reservation()
 		return
 
 	# VUNG BAN (ep7): tha trong vung ban -> ban luon, khong dat xuong luoi.
 	if sell_place != null and sell_place.contains_record(rec):
+		_clear_drag_reservation()
 		sell_place.sell(rec)
 		return
 
@@ -123,6 +156,9 @@ func drop_record(rec: UnitRec, starting_position: Vector2) -> void:
 		reset_record_to_starting_position(starting_position, rec)
 		return
 
+	# Xoa giu cho o cu truoc khi sap xep
+	_clear_drag_reservation()
+
 	# DOI CHO: o dich da co unit khac VA biet cho xuat phat -> day no ve cho cu.
 	if origin_index != NO_AREA:
 		var origin_area := play_areas[origin_index]
@@ -133,6 +169,7 @@ func drop_record(rec: UnitRec, starting_position: Vector2) -> void:
 
 	_move_record(rec, drop_area, drop_tile, starting_position)
 	SFXPlayer.play(unit_place_sound)
+
 
 
 func _is_battling() -> bool:
@@ -186,14 +223,35 @@ func _move_record(rec: UnitRec, area: PlayArea, tile: Vector2i, fallback: Vector
 
 
 ## Tra record ve cho cu: truot ve o cu + dang ky lai vao luoi cua vung do.
+## S02E15 Bugfix 5: Neu vi tri cu bi chiem ngoai y muon thi fallback vao o trong
+## gan nhat thay vi lam mat unit (detach) khoi luoi.
 func reset_record_to_starting_position(starting_position: Vector2, rec: UnitRec) -> void:
 	if rec == null:
+		_clear_drag_reservation()
 		return
+	_clear_drag_reservation()
 	var area := get_play_area_for_position(starting_position)
 	if area == null:
 		_clear_from_all_areas(rec)
 		rec.slide_to(starting_position, snap_duration, snap_arc)
 		SFXPlayer.play(unit_place_sound)
 		return
-	_move_record(rec, area, area.get_tile_from_global(starting_position), starting_position)
+	var origin_tile := area.get_tile_from_global(starting_position)
+	if not area.is_tile_occupied(origin_tile):
+		_move_record(rec, area, origin_tile, starting_position)
+	else:
+		var empty_tile := area.grid.get_first_empty_tile() if area.grid != null else Vector2i(-1, -1)
+		if empty_tile.x >= 0:
+			_move_record(rec, area, empty_tile, starting_position)
+		else:
+			var fallback_placed := false
+			for other_area: PlayArea in play_areas:
+				if other_area != null and other_area != area and other_area.grid != null and not other_area.grid.is_grid_full():
+					var other_tile := other_area.grid.get_first_empty_tile()
+					if other_tile.x >= 0:
+						_move_record(rec, other_area, other_tile, other_area.get_global_from_tile(other_tile))
+						fallback_placed = true
+						break
+			if not fallback_placed:
+				_move_record(rec, area, origin_tile, starting_position)
 	SFXPlayer.play(unit_place_sound)

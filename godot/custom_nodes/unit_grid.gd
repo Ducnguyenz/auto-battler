@@ -15,7 +15,12 @@ signal unit_grid_changed
 ## Vector2i (o) -> UnitRec, hoac null neu o trong.
 var units: Dictionary
 
+## S02E15 Bugfix 4: Cac o dang duoc giu cho cho unit dang keo
+## de tranh viec mua tu shop hoac sinh unit moi chiem mat cho cu.
+var _reserved_tiles: Array[Vector2i] = []
+
 ## UnitRec -> [node that, Callable] cho cac record dang co `rec.unit`.
+
 ## Chi ton tai khi giai doan tran dau gan node that vao record; binh thuong rong.
 var _tree_watches := {}
 
@@ -34,10 +39,12 @@ func add_unit(tile: Vector2i, rec: UnitRec) -> void:
 		# Goi lai ma quen remove_unit: don o cu de khong con 2 o cung giu 1 record.
 		units[rec.tile] = null
 	units[tile] = rec
+	_reserved_tiles.erase(tile)
 	if rec != null:
 		rec.tile = tile
 		sync_unit_watch(rec)
 	unit_grid_changed.emit()
+
 
 ## Bo 1 record khoi luoi (khi unit da duoc keo ra / bi thu hoi)
 func remove_unit(rec: UnitRec) -> void:
@@ -115,9 +122,27 @@ func _on_unit_tree_exited(rec: UnitRec, tile: Vector2i) -> void:
 	rec.unit = null
 	unit_grid_changed.emit()
 
-## O nay da co unit chua?
+## O nay da co unit chua (hoac dang bi giu cho do dang keo)?
 func is_tile_occupied(tile: Vector2i) -> bool:
-	return units.get(tile, null) != null
+	return units.get(tile, null) != null or _reserved_tiles.has(tile)
+
+
+func reserve_tile(tile: Vector2i) -> void:
+	if not _reserved_tiles.has(tile):
+		_reserved_tiles.append(tile)
+
+
+func unreserve_tile(tile: Vector2i) -> void:
+	_reserved_tiles.erase(tile)
+
+
+func is_tile_reserved(tile: Vector2i) -> bool:
+	return _reserved_tiles.has(tile)
+
+
+func clear_reservations() -> void:
+	_reserved_tiles.clear()
+
 
 ## Unit dang nam o o nay (null neu trong).
 func get_unit_at(tile: Vector2i) -> UnitRec:

@@ -39,8 +39,8 @@ func _update_traits() -> void:
 		else:
 			_create_trait_ui(trait_data, units)
 
-	_move_active_traits_to_top()
 	_delete_orphan_traits()
+	_move_active_traits_to_top()
 
 
 func _create_trait_ui(trait_data: Trait, units: Array[UnitRec]) -> void:
@@ -65,7 +65,8 @@ func _update_trait_ui(trait_data: Trait, units: Array[UnitRec]) -> void:
 func _move_active_traits_to_top() -> void:
 	var sorted_traits: Array = []
 	for trait_data: Trait in active_traits:
-		sorted_traits.append(current_traits[trait_data])
+		if current_traits.has(trait_data):
+			sorted_traits.append(current_traits[trait_data])
 	for trait_data: Trait in current_traits:
 		if not active_traits.has(trait_data):
 			sorted_traits.append(current_traits[trait_data])
@@ -79,4 +80,5 @@ func _delete_orphan_traits() -> void:
 			continue
 		var trait_ui: TraitUI = current_traits[trait_data]
 		current_traits.erase(trait_data)
-		trait_ui.queue_free()
+		if is_instance_valid(trait_ui):
+			trait_ui.queue_free()

@@ -172,9 +172,13 @@ func _put_back_unbought() -> void:
 func _on_card_pressed(card: CardView) -> void:
 	if player_stats == null or card == null or not card.is_available():
 		return
+	# S02E15 Bugfix 4: Dang keo unit thi khong cho phep mua tuong de tranh tranh chap vi tri
+	if spawner != null and spawner.mover != null and spawner.mover.is_dragging():
+		return
 	var stats := card.unit_stats
 	if stats == null:
 		return
+
 	# Sinh unit TRUOC khi tru vang: het cho thi khong ban (khong mat tien oan).
 	# Bench day nhung mua du bo 3 -> UnitSpawner gop ngay, giong TFT.
 	if spawner != null and spawner.buy_unit(stats) == null:
