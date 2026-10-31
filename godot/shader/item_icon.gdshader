@@ -15,8 +15,10 @@ void vertex() {
 
 vec4 sample_icon(vec2 uv) {
 	float idx = floor(inst.x + 0.5);
+	// QuadMesh co uv.y = 0 o DAY quad, con v = 0 cua atlas la hang TREN cung
+	// -> phai lat y, neu khong icon bi lat nguoc so voi icon trong shop.
 	vec2 auv = vec2((idx + clamp(uv.x, 0.0, 0.999)) / icon_count,
-		clamp(uv.y, 0.0, 0.999));
+		clamp(1.0 - uv.y, 0.0, 0.999));
 	return texture(atlas, auv);
 }
 
