@@ -18,6 +18,6 @@ value = SubResource("Resource_dkv4r")
 script = ExtResource("4_04y6b")
 name = "Ring"
 id = &"ring"
-description = "Nhẫn phép thuật."
+description = "Magic ring."
 icon = ExtResource("1_pvn4c")
 modifiers = Array[ExtResource("2_lnhuh")]([SubResource("Resource_fxji2")])

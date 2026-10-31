@@ -19,6 +19,6 @@ value = SubResource("Resource_25bo1")
 script = ExtResource("4_br3u0")
 name = "Gauntlet"
 id = &"gauntlet"
-description = "Găng tay chiến đấu."
+description = "Battle gauntlet."
 icon = ExtResource("1_isglm")
 modifiers = Array[ExtResource("2_c5faw")]([SubResource("Resource_7wiwc")])

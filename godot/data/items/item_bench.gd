@@ -2,13 +2,13 @@ class_name ItemBench
 extends RefCounted
 ## Tui do (item bench) — DU LIEU, khong phai node.
 ##
-## 8 o co dinh giong BenchItems cua bai giang. Item dang o day chua cong chi so;
+## 12 o (3 cot x 4 hang) truot slide. Item dang o day chua cong chi so;
 ## keo len unit moi mac. UI (scenes/item_shop/item_shop_ui.gd) chi doc/ghi qua
 ## cac ham ben duoi.
 
 signal changed
 
-const MAX_SLOTS := 8
+const MAX_SLOTS := 12
 
 var slots: Array[ItemInstance] = []
 

@@ -27,6 +27,6 @@ value = SubResource("Resource_fm4if")
 script = ExtResource("4_vlm87")
 name = "Fire Shield"
 id = &"fire_shield"
-description = "Khiên chống lửa."
+description = "Shield against fire."
 icon = ExtResource("1_5horv")
 modifiers = Array[ExtResource("2_hww8l")]([SubResource("Resource_q4666"), SubResource("Resource_rkx0c")])

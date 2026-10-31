@@ -7,6 +7,6 @@
 script = ExtResource("1_trait")
 name = "Noble"
 icon = ExtResource("2_coin")
-description = "Quy toc, ho tro dong doi."
+description = "Aristocrat, supports allies."
 levels = 1
 unit_requirements = Array[int]([1])

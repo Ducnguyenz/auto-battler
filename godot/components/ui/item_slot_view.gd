@@ -3,10 +3,10 @@ extends Control
 ## 1 o trong tui do (8 o). Chi ve + bat chuot; logic keo/ghep nam o
 ## scenes/item_shop/item_shop_ui.gd.
 
-const BG := Color(0.09, 0.07, 0.05, 0.92)
-const BORDER := Color(0.38, 0.25, 0.14, 1.0)
-const BORDER_HOVER := Color(0.98, 0.98, 0.51, 1.0)
-const EMPTY_DOT := Color(0.28, 0.20, 0.13, 1.0)
+const BG := Color(0.08, 0.10, 0.13, 0.95)
+const BORDER := Color(0.22, 0.26, 0.34, 1.0)
+const BORDER_HOVER := Color(1.0, 0.84, 0.32, 1.0)
+const EMPTY_DOT := Color(0.24, 0.28, 0.36, 1.0)
 
 var slot_index := -1
 var stack: ItemInstance

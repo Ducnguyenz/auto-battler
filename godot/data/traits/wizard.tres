@@ -7,6 +7,6 @@
 script = ExtResource("1_trait")
 name = "Wizard"
 icon = ExtResource("2_coin")
-description = "Phap su, suc manh phep thuat."
+description = "Mage, master of magic power."
 levels = 3
 unit_requirements = Array[int]([2, 4, 6])

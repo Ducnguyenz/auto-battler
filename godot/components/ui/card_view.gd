@@ -258,7 +258,7 @@ func _apply_stats() -> void:
 
 	_name.text = unit_stats.name
 	_cost.text = str(unit_stats.gold_cost)
-	tooltip_text = "%s — %d vàng" % [unit_stats.name, unit_stats.gold_cost]
+	tooltip_text = "%s — %d gold" % [unit_stats.name, unit_stats.gold_cost]
 	_apply_traits()
 	_paint()
 

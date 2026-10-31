@@ -18,6 +18,6 @@ value = SubResource("Resource_ldq51")
 script = ExtResource("4_0gpw4")
 name = "Plate Boot"
 id = &"plate_boot"
-description = "Giày giáp nặng."
+description = "Heavy plated boots."
 icon = ExtResource("1_jeltm")
 modifiers = Array[ExtResource("2_iokl6")]([SubResource("Resource_fdnb6")])

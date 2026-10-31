@@ -18,6 +18,6 @@ value = SubResource("Resource_wt374")
 script = ExtResource("4_onifs")
 name = "Heart"
 id = &"heart"
-description = "Trái tim sinh lực."
+description = "Heart of vitality."
 icon = ExtResource("1_sd6c3")
 modifiers = Array[ExtResource("2_pmxm7")]([SubResource("Resource_uavr8")])

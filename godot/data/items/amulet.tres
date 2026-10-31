@@ -18,6 +18,6 @@ value = SubResource("Resource_xqwdc")
 script = ExtResource("4_fhstr")
 name = "Amulet"
 id = &"amulet"
-description = "Bùa hộ mệnh."
+description = "Protective charm."
 icon = ExtResource("1_7wif4")
 modifiers = Array[ExtResource("2_2enq0")]([SubResource("Resource_4qwea")])

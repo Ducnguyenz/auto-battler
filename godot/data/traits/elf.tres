@@ -19,7 +19,7 @@ value = SubResource("Resource_b7pus")
 [sub_resource type="Resource" id="Resource_wi71e"]
 script = ExtResource("3_lj4a4")
 source = "trait_bonus_elf_1"
-description = "Giảm 10% thời gian đánh."
+description = "10% faster attacks."
 stat_modifiers = Array[ExtResource("4_13q1s")]([SubResource("Resource_7xtdj")])
 
 [sub_resource type="Resource" id="Resource_7eq3h"]
@@ -35,14 +35,14 @@ value = SubResource("Resource_7eq3h")
 [sub_resource type="Resource" id="Resource_1kbn3"]
 script = ExtResource("3_lj4a4")
 source = "trait_bonus_elf_2"
-description = "Giảm 25% thời gian đánh."
+description = "25% faster attacks."
 stat_modifiers = Array[ExtResource("4_13q1s")]([SubResource("Resource_0m5s5")])
 
 [resource]
 script = ExtResource("1_trait")
 name = "Elf"
 icon = ExtResource("2_coin")
-description = "Toc tien, nhanh nhen va kheo leo."
+description = "Swift, agile and nimble."
 levels = 2
 unit_requirements = Array[int]([2, 5])
 trait_bonuses = Array[ExtResource("3_lj4a4")]([SubResource("Resource_wi71e"), SubResource("Resource_1kbn3")])

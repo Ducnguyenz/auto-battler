@@ -21,7 +21,8 @@ const DEFAULT_DB := "res://data/items/item_db.tres"
 const OFFER_COUNT := 3
 const REROLL_COST := 1
 const SLOT_SIZE := 48.0
-const SLOT_COLUMNS := 4
+const SLOT_COLUMNS := 3
+const SLOT_GAP := 6.0
 
 @export var player_stats: PlayerStats
 @export var item_db: ItemDB
@@ -42,6 +43,10 @@ var _drag_stack: ItemInstance
 var _drag_from_slot := -1
 var _hint_label: Label
 
+var _scroll_container: ScrollContainer
+var _slot_content: Control
+var _scroll_tween: Tween
+
 
 func _ready() -> void:
 	if item_db == null:
@@ -56,6 +61,8 @@ func _ready() -> void:
 	item_bench.changed.connect(_refresh_slots)
 	if player_stats != null:
 		player_stats.changed.connect(_refresh_offers)
+	if game_state != null:
+		game_state.changed.connect(_on_phase_changed)
 	if item_field != null:
 		item_field.item_right_clicked.connect(_on_item_right_clicked)
 	roll_offers()
@@ -66,57 +73,102 @@ func _ready() -> void:
 func _build_ui() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_make_panel(Rect2(0, 0, 216, 144))
-	_make_panel(Rect2(0, 152, 216, 272))
-	_add_label("ITEM SHOP", Vector2(8, 3), 20, Color(0.98, 0.98, 0.51))
-	_add_label("3 vàng / món", Vector2(8, 24), 12, Color(0.68, 0.68, 0.68))
+	_make_panel(Rect2(0, 0, 216, 142))
+	_make_panel(Rect2(0, 148, 216, 276))
+	_add_label("ITEM SHOP", Vector2(8, 6), 24, Color(1.0, 0.84, 0.32))
+	_add_label("3 Gold / Item", Vector2(110, 8), 18, Color(0.85, 0.88, 0.94), 98.0, HORIZONTAL_ALIGNMENT_RIGHT)
 
 	for i in OFFER_COUNT:
 		var button := PixelButton.new()
 		button.name = "Offer%d" % i
-		button.position = Vector2(6 + i * 70, 40)
-		button.size = Vector2(64, 96)
+		button.position = Vector2(8 + i * 68, 30)
+		button.size = Vector2(64, 70)
 		button.vertical = true
 		button.icon_scale = 3.0
-		button.font_size = 13
-		button.sub_font_size = 14
+		button.font_size = 18
+		button.sub_font_size = 20
+		button.text_color = Color(0.97, 0.93, 0.80)
+		button.sub_color = Color(1.0, 0.84, 0.32)
 		button.sub_icon = COIN
-		button.sub_icon_scale = 1.0
+		button.sub_icon_scale = 2.0
+		button.base_color = Color(0.04, 0.06, 0.09, 0.92)
+		button.accent = Color(0.20, 0.25, 0.32, 1.0)
 		button.pressed.connect(_on_offer_pressed.bind(i))
 		add_child(button)
 		_offer_buttons.append(button)
 
 	var reroll := PixelButton.new()
 	reroll.name = "Reroll"
-	reroll.position = Vector2(6, 122)
-	reroll.size = Vector2(112, 20)
+	reroll.position = Vector2(8, 106)
+	reroll.size = Vector2(200, 28)
 	reroll.text = "reroll"
-	reroll.font_size = 16
+	reroll.font_size = 22
 	reroll.subtext = str(REROLL_COST)
 	reroll.sub_icon = COIN
-	reroll.sub_font_size = 16
+	reroll.sub_font_size = 22
+	reroll.text_color = Color(0.97, 0.93, 0.80)
+	reroll.sub_color = Color(1.0, 0.84, 0.32)
+	reroll.base_color = Color(0.04, 0.06, 0.09, 0.92)
+	reroll.accent = Color(0.20, 0.25, 0.32, 1.0)
 	reroll.pressed.connect(_on_reroll_pressed)
 	add_child(reroll)
 
-	_add_label("TÚI ĐỒ", Vector2(8, 155), 20, Color(0.98, 0.98, 0.51))
-	_add_label("Kéo lên tướng để mặc", Vector2(8, 176), 12,
-		Color(0.68, 0.68, 0.68))
+	_add_label("INVENTORY", Vector2(8, 154), 24, Color(1.0, 0.84, 0.32))
+
+	_add_label("Drag onto a unit to equip", Vector2(8, 182), 16,
+		Color(0.70, 0.75, 0.85))
+
+	_scroll_container = ScrollContainer.new()
+	_scroll_container.name = "SlotScroll"
+	_scroll_container.position = Vector2(24, 202)
+	_scroll_container.size = Vector2(168, 108)
+	_scroll_container.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll_container.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	_scroll_container.focus_mode = Control.FOCUS_NONE
+	add_child(_scroll_container)
+
+	var vbar := _scroll_container.get_v_scroll_bar()
+	var bg_box := StyleBoxFlat.new()
+	bg_box.bg_color = Color(0.08, 0.10, 0.14, 0.90)
+	bg_box.set_corner_radius_all(2)
+
+	var grabber_box := StyleBoxFlat.new()
+	grabber_box.bg_color = Color(0.35, 0.40, 0.50, 1.0)
+	grabber_box.set_corner_radius_all(2)
+
+	var grabber_hover := StyleBoxFlat.new()
+	grabber_hover.bg_color = Color(1.0, 0.84, 0.32, 1.0)
+	grabber_hover.set_corner_radius_all(2)
+
+	vbar.add_theme_stylebox_override("scroll", bg_box)
+	vbar.add_theme_stylebox_override("grabber", grabber_box)
+	vbar.add_theme_stylebox_override("grabber_highlight", grabber_hover)
+	vbar.add_theme_stylebox_override("grabber_pressed", grabber_hover)
+	vbar.custom_minimum_size.x = 6.0
+
+	_slot_content = Control.new()
+	_slot_content.name = "SlotContent"
+	_slot_content.mouse_filter = Control.MOUSE_FILTER_PASS
+	var total_rows := int(ceil(float(item_bench.slots.size()) / float(SLOT_COLUMNS)))
+	var content_h := total_rows * int(SLOT_SIZE + SLOT_GAP)
+	_slot_content.custom_minimum_size = Vector2(156, content_h)
+	_scroll_container.add_child(_slot_content)
 
 	for i in item_bench.slots.size():
 		var view := SLOT_VIEW.new() as ItemSlotView
 		view.name = "Slot%d" % i
-		view.position = Vector2(8 + (i % SLOT_COLUMNS) * 52,
-			196 + (i / SLOT_COLUMNS) * 52)
+		var col := i % SLOT_COLUMNS
+		var row := i / SLOT_COLUMNS
+		view.position = Vector2(col * (SLOT_SIZE + SLOT_GAP), row * (SLOT_SIZE + SLOT_GAP))
 		view.size = Vector2(SLOT_SIZE, SLOT_SIZE)
 		view.slot_index = i
 		view.shop_ui = self
-		add_child(view)
+		_slot_content.add_child(view)
 		_slot_views.append(view)
 
-	_hint_label = _add_label("", Vector2(8, 304), 12, Color(0.72, 0.72, 0.72))
-	_hint_label.size = Vector2(200, 80)
-	_hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_hint_label.text = "Tối đa 3 món / tướng.\n2 component đúng công thức tự ghép.\nChuột phải icon trên tướng để tháo."
+	_hint_label = _add_label("", Vector2(8, 318), 16, Color(0.75, 0.80, 0.90))
+	_hint_label.size = Vector2(200, 96)
+	_hint_label.text = "Max 3 items per unit.\n2 matching components auto-combine.\nRight-click an icon to unequip."
 
 	_ghost = TextureRect.new()
 	_ghost.name = "DragItem"
@@ -130,7 +182,7 @@ func _build_ui() -> void:
 	add_child(_ghost)
 
 
-func _make_panel(rect: Rect2) -> ColorRect:
+func _make_panel(rect: Rect2, bg_col: Color = Color(0.05, 0.07, 0.10, 0.96), border_col: Color = Color(0.20, 0.25, 0.34, 1.0)) -> ColorRect:
 	var panel := PIXEL_PANEL.new() as ColorRect
 	panel.position = rect.position
 	panel.size = rect.size
@@ -140,8 +192,8 @@ func _make_panel(rect: Rect2) -> ColorRect:
 	mat.set_shader_parameter("frame_px", rect.size)
 	mat.set_shader_parameter("pixel", 1.0)
 	mat.set_shader_parameter("border", 1.0)
-	mat.set_shader_parameter("bg_color", Color(0.07, 0.055, 0.04, 0.94))
-	mat.set_shader_parameter("border_color", Color(0.38, 0.25, 0.14, 1.0))
+	mat.set_shader_parameter("bg_color", bg_col)
+	mat.set_shader_parameter("border_color", border_col)
 	mat.set_shader_parameter("hover_color", Color(0.98, 0.98, 0.51, 1.0))
 	mat.set_shader_parameter("fill", -1.0)
 	panel.material = mat
@@ -150,7 +202,7 @@ func _make_panel(rect: Rect2) -> ColorRect:
 
 
 func _add_label(text: String, pos: Vector2, font_size: int,
-		color: Color) -> Label:
+		color: Color, width: float = 0.0, align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT) -> Label:
 	var label := Label.new()
 	label.position = pos
 	label.text = text
@@ -161,6 +213,9 @@ func _add_label(text: String, pos: Vector2, font_size: int,
 	label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
 	label.add_theme_constant_override("shadow_offset_x", 1)
 	label.add_theme_constant_override("shadow_offset_y", 2)
+	if width > 0.0:
+		label.size.x = width
+		label.horizontal_alignment = align
 	add_child(label)
 	return label
 
@@ -188,16 +243,17 @@ func _on_offer_pressed(index: int) -> void:
 	if player_stats.gold < item.gold_cost:
 		return
 	if not item_bench.has_space():
-		_flash_hint("Túi đồ đầy!")
+		_flash_hint("Inventory is full!")
 		return
 	var slot := item_bench.add_item(ItemInstance.new(item))
 	if slot < 0:
-		_flash_hint("Túi đồ đầy!")
+		_flash_hint("Inventory is full!")
 		return
 	player_stats.gold -= item.gold_cost
 	offers[index] = null
 	_play_sfx(AudioCues.BUY)
 	_refresh_offers()
+	ensure_slot_visible(slot)
 
 
 func _on_reroll_pressed() -> void:
@@ -221,8 +277,9 @@ func _refresh_offers() -> void:
 		button.subtext = str(item.gold_cost)
 		button.sub_icon = COIN
 		button.tooltip_text = item.get_tooltip()
-		button.disabled = player_stats == null \
-			or player_stats.gold < item.gold_cost
+		var cant_afford := player_stats == null or player_stats.gold < item.gold_cost
+		button.disabled = cant_afford
+		button.sub_color = Color(0.92, 0.38, 0.32) if cant_afford else Color(1.0, 0.84, 0.32)
 
 
 # ---------------------------------------------------------------------------
@@ -234,9 +291,29 @@ func _refresh_slots() -> void:
 		_slot_views[i].set_stack(stack)
 
 
+func ensure_slot_visible(slot_index: int) -> void:
+	if _scroll_container == null:
+		return
+	var vbar := _scroll_container.get_v_scroll_bar()
+	var max_scroll := vbar.max_value - _scroll_container.size.y
+	if max_scroll <= 0:
+		return
+	var target := 0.0
+	if slot_index >= SLOT_COLUMNS * 2:
+		target = max_scroll
+	else:
+		target = 0.0
+
+	if _scroll_tween != null and _scroll_tween.is_valid():
+		_scroll_tween.kill()
+	_scroll_tween = create_tween()
+	_scroll_tween.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_scroll_tween.tween_property(_scroll_container, "scroll_vertical", int(target), 0.2)
+
+
 func _refresh_hint() -> void:
 	if _hint_label != null:
-		_hint_label.text = "Tối đa 3 món / tướng.\n2 component đúng công thức tự ghép.\nChuột phải icon trên tướng để tháo."
+		_hint_label.text = "Max 3 items per unit.\n2 matching components auto-combine.\nRight-click an icon to unequip."
 
 
 func _flash_hint(text: String) -> void:
@@ -253,7 +330,7 @@ func _flash_hint(text: String) -> void:
 # Keo / tha
 # ---------------------------------------------------------------------------
 func begin_drag_from_slot(slot_index: int) -> void:
-	if _drag_stack != null or _is_battling():
+	if _drag_stack != null:
 		return
 	if slot_index < 0 or slot_index >= item_bench.slots.size():
 		return
@@ -295,8 +372,31 @@ func _input(event: InputEvent) -> void:
 func _cancel_drag() -> void:
 	if _drag_stack == null:
 		return
-	item_bench.put_at(_drag_from_slot, _drag_stack)
+	var stack := _drag_stack
+	var from_slot := _drag_from_slot
 	_end_drag()
+	_return_stack(stack, from_slot)
+
+
+## Tra item dang keo ve tui. Uu tien o cu; neu o da bi chiem thi lay o trong
+## dau tien de khong lam mat item.
+func _return_stack(stack: ItemInstance, preferred: int) -> void:
+	if stack == null:
+		return
+	if preferred >= 0 and preferred < item_bench.slots.size() \
+			and item_bench.slots[preferred] == null:
+		item_bench.put_at(preferred, stack)
+		return
+	var slot := item_bench.add_item(stack)
+	if slot >= 0:
+		return
+	# Chi xay ra khi tui day bat thuong; ghi log thay vi mat item.
+	push_warning("ItemShopUI: khong con o trong de tra item ve tui.")
+
+
+## Vao tran / ket thuc tran khi dang keo do: huy keo de khong bi ket ghost.
+func _on_phase_changed() -> void:
+	_cancel_drag()
 
 
 func _end_drag() -> void:
@@ -334,8 +434,8 @@ func _drop_at(global_pos: Vector2) -> void:
 		if _try_equip(rec, stack):
 			_end_drag()
 			return
-		_flash_hint("Tướng đã đủ 3 món!")
-		item_bench.put_at(from_slot, stack)
+		_flash_hint("This unit already has 3 items!")
+		_return_stack(stack, from_slot)
 		_end_drag()
 		return
 
@@ -348,13 +448,13 @@ func _drop_at(global_pos: Vector2) -> void:
 		return
 
 	# 4) Tha ra ngoai -> tra ve o cu.
-	item_bench.put_at(from_slot, stack)
+	_return_stack(stack, from_slot)
 	_end_drag()
 
 
 ## Mac item vao 1 UnitRec. Tra true khi da mac / ghep thanh cong.
 func _try_equip(rec: UnitRec, stack: ItemInstance) -> bool:
-	if rec == null or stack == null or stack.item == null or _is_battling():
+	if rec == null or stack == null or stack.item == null:
 		return false
 	var recipe := item_db.get_recipe_for_new_item(rec.items, stack.item)
 	if recipe != null:
@@ -386,8 +486,11 @@ func db_find(equipped: Array[ItemInstance], item: Item) -> int:
 
 
 func _slot_at(global_pos: Vector2) -> int:
+	if _scroll_container != null and not _scroll_container.get_global_rect().has_point(global_pos):
+		return -1
 	for i in _slot_views.size():
-		if _slot_views[i].get_global_rect().has_point(global_pos):
+		var view := _slot_views[i]
+		if view.is_visible_in_tree() and view.get_global_rect().has_point(global_pos):
 			return i
 	return -1
 
@@ -410,23 +513,19 @@ func _over_sell(global_pos: Vector2) -> bool:
 		sell_area.get_tile_from_global(global_pos))
 
 
-func _is_battling() -> bool:
-	return game_state != null and game_state.current_phase == GameState.Phase.BATTLE
-
-
 func _on_item_right_clicked(owner: Object, item_index: int) -> void:
-	if _is_battling():
-		return
 	var rec := owner as UnitRec
 	if rec == null:
 		return
 	var stack := rec.remove_item_at(item_index)
 	if stack == null:
 		return
-	if item_bench.add_item(stack) < 0:
+	var slot := item_bench.add_item(stack)
+	if slot < 0:
 		rec.items.insert(item_index, stack)
-		_flash_hint("Túi đồ đầy, không tháo được!")
+		_flash_hint("Inventory is full, cannot unequip!")
 		return
+	ensure_slot_visible(slot)
 	_play_sfx(AudioCues.UNIT_PLACE)
 
 

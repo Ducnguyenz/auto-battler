@@ -7,6 +7,6 @@
 script = ExtResource("1_trait")
 name = "Fighter"
 icon = ExtResource("2_coin")
-description = "Chien binh can chien, tang suc manh."
+description = "Frontline fighter, boosts strength."
 levels = 2
 unit_requirements = Array[int]([2, 5])

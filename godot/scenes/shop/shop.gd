@@ -101,7 +101,7 @@ func _setup_ui() -> void:
 	_xp_btn.pressed.connect(_on_xp_pressed)
 
 	_reroll_btn.subtext = str(reroll_cost)
-	_reroll_btn.tooltip_text = "Đổi 5 tướng (%d vàng)" % reroll_cost
+	_reroll_btn.tooltip_text = "Reroll 5 champions (%d gold)" % reroll_cost
 	_style_reroll_text()
 
 
@@ -211,9 +211,9 @@ func _on_lock_toggled(is_on: bool) -> void:
 	_lock_btn.button_pressed = is_on
 	_lock_btn.icon = PADLOCK if is_on else PADLOCK_OPEN
 	if is_on:
-		_lock_btn.tooltip_text = "Đang khóa: giữ nguyên shop khi sang vòng (bấm để mở)"
+		_lock_btn.tooltip_text = "Locked: keep this shop for the next round (click to unlock)"
 	else:
-		_lock_btn.tooltip_text = "Khóa shop: giữ nguyên khi sang vòng mới"
+		_lock_btn.tooltip_text = "Lock shop: keep these offers for the next round"
 	locked_changed.emit(is_on)
 
 

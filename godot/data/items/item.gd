@@ -58,7 +58,7 @@ func get_modifier_text() -> String:
 func get_start_effect_text() -> String:
 	if battle_start_damage <= 0:
 		return ""
-	return "Dau tran: ban %d sat thuong vao enemy gan nhat." % battle_start_damage
+	return "Battle start: deal %d damage to the nearest enemy." % battle_start_damage
 
 
 func get_tooltip() -> String:
@@ -79,15 +79,15 @@ func _stat_name(type: Modifier.Type) -> String:
 		Modifier.Type.UNIT_MAXMANA:
 			return "Mana"
 		Modifier.Type.UNIT_ATKSPEED:
-			return "Toc danh"
+			return "Attack Speed"
 		Modifier.Type.UNIT_AD:
 			return "AD"
 		Modifier.Type.UNIT_AP:
 			return "AP"
 		Modifier.Type.UNIT_ARMOR:
-			return "Giap"
+			return "Armor"
 		Modifier.Type.UNIT_MAGICRESIST:
-			return "Khang phep"
+			return "Magic Resist"
 		_:
 			return "?"
 

@@ -18,6 +18,6 @@ value = SubResource("Resource_i5u58")
 script = ExtResource("4_kvlov")
 name = "Gem"
 id = &"gem"
-description = "Đá quý tích mana."
+description = "Mana-charged gem."
 icon = ExtResource("1_1re7v")
 modifiers = Array[ExtResource("2_qc8yx")]([SubResource("Resource_dtoak")])
