@@ -8,6 +8,7 @@ extends Node
 const TRAITS_SCENE := preload("res://scenes/traits/traits.tscn")
 const TEAM_SIZE_SCENE := preload("res://scenes/team_size_ui/team_size_ui.tscn")
 const START_BATTLE_SCENE := preload("res://scenes/start_battle_button/start_battle_button.tscn")
+const BATTLE_RESULT_SCENE := preload("res://scenes/battle_result_ui/battle_result_ui.tscn")
 const PLAYER_STATS := preload("res://data/player/player_stats.tres")
 
 const TRAITS_NODE := "Traits"
@@ -16,6 +17,7 @@ const START_BATTLE_NODE := "StartBattleButton"
 const ITEM_SHOP_NODE := "ItemShopUI"
 const ITEM_FIELD_NODE := "ItemField"
 const TOOLTIP_TRIGGER_NODE := "TooltipTrigger"
+const BATTLE_RESULT_NODE := "BattleResultUI"
 
 
 func _ready() -> void:
@@ -64,6 +66,8 @@ func _attach_to_hud(hud: CanvasLayer) -> bool:
 		_add_item_shop(hud, arena, stats, handler)
 	if hud.get_node_or_null(TOOLTIP_TRIGGER_NODE) == null:
 		_add_tooltip_trigger(hud, arena, handler)
+	if hud.get_node_or_null(BATTLE_RESULT_NODE) == null:
+		_add_battle_result(hud, handler)
 	return true
 
 
@@ -190,6 +194,13 @@ func _add_tooltip_trigger(hud: CanvasLayer, arena: Node,
 	trigger.battle_handler = handler
 	trigger.play_areas = _prep_areas(arena)
 	hud.add_child(trigger)
+
+
+func _add_battle_result(hud: CanvasLayer, handler: BattleHandler) -> void:
+	var result_ui: Control = BATTLE_RESULT_SCENE.instantiate() as Control
+	result_ui.name = BATTLE_RESULT_NODE
+	result_ui.set("battle_handler", handler)
+	hud.add_child(result_ui)
 
 
 func _get_game_state(arena: Node) -> GameState:

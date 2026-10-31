@@ -83,6 +83,8 @@ const ENEMY_TILES: Array[Vector2i] = [
 
 signal player_won
 signal enemy_won
+## Phat khi tran dau ket thuc voi ket qua va tom tat so lieu (dung cho UI ket qua va he thong game).
+signal battle_resolved(result: GameState.BattleResult, summary: Dictionary)
 ## So unit cua doi hinh thay doi (vao tran / unit chet / ket thuc tran).
 signal units_changed
 
@@ -356,9 +358,15 @@ func _unhandled_input(event: InputEvent) -> void:
 			remove_team(UnitStats.Team.ENEMY)
 
 
+var _last_phase: GameState.Phase = GameState.Phase.PREPARATION
+
+
 func _on_game_state_changed() -> void:
 	if game_state == null:
 		return
+	if game_state.current_phase == _last_phase:
+		return
+	_last_phase = game_state.current_phase
 	if game_state.current_phase == GameState.Phase.BATTLE:
 		_prepare_fight()
 	else:
@@ -472,6 +480,8 @@ func _prepare_fight() -> void:
 	# vua trong va hien 0.
 	player_units = players
 	_active = true
+	if game_state != null:
+		game_state.last_battle_result = GameState.BattleResult.NONE
 	_arena_snapshot = arena.detach_units()
 	if enemy_area != null:
 		enemy_units = BattleRoster.build_enemy(ZOMBIE, enemy_area, ENEMY_TILES)
@@ -624,11 +634,36 @@ func _check_end() -> void:
 
 
 func _finish(player_is_winner: bool) -> void:
+	var result := GameState.BattleResult.VICTORY if player_is_winner else GameState.BattleResult.DEFEAT
+	var p_survivors := player_units.size()
+	var e_survivors := enemy_units.size()
+	var battle_time := battle_sim.time if battle_sim != null else 0.0
+
 	if battle_log != null and battle_log.is_open():
-		battle_log.end("player" if player_is_winner else "enemy",
-			battle_sim.time if battle_sim != null else 0.0, _all_units())
-	if game_state != null and game_state.current_phase == GameState.Phase.BATTLE:
-		game_state.current_phase = GameState.Phase.PREPARATION
+		battle_log.end("player" if player_is_winner else "enemy", battle_time, _all_units())
+
+	if game_state != null:
+		if game_state.current_phase == GameState.Phase.BATTLE:
+			game_state.current_phase = GameState.Phase.PREPARATION
+		game_state.last_battle_result = result
+		game_state.battle_count += 1
+		if player_is_winner:
+			game_state.streak = (game_state.streak + 1) if game_state.streak > 0 else 1
+		else:
+			game_state.streak = (game_state.streak - 1) if game_state.streak < 0 else -1
+
+	var summary := {
+		"result": result,
+		"is_winner": player_is_winner,
+		"winner_name": "PLAYER" if player_is_winner else "ENEMY",
+		"player_survivors": p_survivors,
+		"enemy_survivors": e_survivors,
+		"duration": battle_time,
+		"streak": game_state.streak if game_state != null else 0,
+		"battle_count": game_state.battle_count if game_state != null else 1,
+	}
+
+	battle_resolved.emit(result, summary)
 	if player_is_winner:
 		player_won.emit()
 	else:
