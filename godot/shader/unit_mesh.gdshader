@@ -12,7 +12,8 @@ shader_type canvas_item;
 // Skin cu: Unit scale 2 * Visuals 0.5 * Skin scale 2 = 2).
 //
 // INSTANCE_CUSTOM = (cot, band, co, phase)
-//   co: +1 = lat nguoc, +2 = ve vien  (nen 3 = lat + vien)
+//   co: bit 0 = lat nguoc, bit 1 = ve vien; cac bit cao (co / 4) = do chop do
+//       (0..15) khi unit vua nhan sat thuong -> khong can them kenh du lieu.
 //   phase: lech thoi gian de hieu ung vien (pulse/shimmer/sparkle) khong nhay
 //          cung nhip giua cac unit.
 
@@ -71,8 +72,12 @@ void vertex() {
 
 void fragment() {
 	vec2 px = 1.0 / vec2(textureSize(atlas, 0));   // 1 pixel sheet, theo UV
-	bool flip = mod(inst.z, 2.0) >= 1.0;
-	bool with_outline = inst.z >= 2.0;
+	float flags = floor(inst.z);
+	float low = mod(flags, 4.0);
+	bool flip = mod(low, 2.0) >= 1.0;
+	bool with_outline = low >= 2.0;
+	// bit 2..5 cua `co` = do chop do 0..15 (BattleField ghi khi unit bi danh).
+	float hurt = clamp(floor(flags / 4.0) / 15.0, 0.0, 1.0);
 
 	// Vung cua frame nay trong atlas.
 	vec2 lo = vec2(inst.x, inst.y) * frame_uv_size;
@@ -161,6 +166,9 @@ void fragment() {
 		ba = oa + src_a * (1.0 - oa);
 		bc = (occ * oa + src_rgb * src_a * (1.0 - oa)) / max(ba, 0.00001);
 	}
+
+	// Chop do nhe khi vua an don: chi nhuom phan da ve (khong lam sang nen trong).
+	bc = mix(bc, vec3(1.0, 0.16, 0.12), hurt * 0.45);
 
 	COLOR = vec4(bc, ba);
 }

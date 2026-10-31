@@ -43,6 +43,9 @@ signal hurt(dealt: float)
 signal health_reached_zero
 signal mana_bar_filled
 
+## Thoi gian unit chop do sau khi nhan sat thuong (giay).
+const HURT_FLASH_SECONDS := 0.18
+
 enum State {
 	IDLE,
 	CHASE,
@@ -103,6 +106,12 @@ var phase := 0.0
 ## Thanh HP/mana/stamina (don vi thuc: HP/mana tu UnitStats, stamina 0..100).
 var hp := 67.0
 var hp_max := 100.0
+## Lop "giap/mau trang" (item shield): an sat thuong TRUOC khi tru HP.
+## Chi ton tai trong tran, reset ve 0 moi tran (BattleUnitData tao moi).
+var shield := 0.0
+var shield_max := 0.0
+## > 0 = unit dang chop do (BattleField doc de to mau).
+var hurt_flash_left := 0.0
 var mp := 45.0
 var mp_max := 100.0
 var stamina := 100.0
@@ -159,6 +168,24 @@ func _init(p_stats: UnitStats = null, p_team: UnitStats.Team = UnitStats.Team.PL
 
 func hp_ratio() -> float:
 	return clampf(hp / maxf(hp_max, 0.001), 0.0, 1.0)
+
+
+## Ti le lop giap con lai (0..1) - BattleField ve overlay trang tren thanh HP.
+func shield_ratio() -> float:
+	return clampf(shield / maxf(shield_max, 0.001), 0.0, 1.0)
+
+
+## Cong them lop giap (item Shield). Goi luc gan trang bi truoc tran.
+func add_shield(amount: float) -> void:
+	if amount <= 0.0:
+		return
+	shield_max += amount
+	shield += amount
+
+
+## Do chop do 0..1 de shader nhuom mau khi vua nhan don.
+func hurt_flash_ratio() -> float:
+	return clampf(hurt_flash_left / HURT_FLASH_SECONDS, 0.0, 1.0)
 
 
 ## Ap modifier vao HP/mana toi da. Goi sau khi copy item + trait bonus luc vao
@@ -224,16 +251,31 @@ func is_dead() -> bool:
 	return dead
 
 
-## Nhan sat thuong (thay HurtBox.hurt cua khoa hoc). Tra ve luong HP thuc su bi
-## tru: 0 khi da chet / damage <= 0, khong bao gio tru qua 0.
+## Nhan sat thuong (thay HurtBox.hurt cua khoa hoc). Tra ve luong sat thuong
+## thuc su bi hap thu (giap + HP): 0 khi da chet / damage <= 0.
 ##
-## Thanh HP tren man hinh doc thang hp_ratio() nen khong can signal de ve lai.
+## Lop giap (shield) an TRUOC: con giap thi HP khong doi. Het giap moi tru HP.
+## Thanh HP tren man hinh doc thang hp_ratio() / shield_ratio() nen khong can
+## signal de ve lai.
 func take_damage(amount: float) -> float:
 	if dead or amount <= 0.0:
 		return 0.0
-	var dealt := minf(hp, amount)
-	hp -= dealt
-	hurt.emit(dealt)
+	var remaining := amount
+	var absorbed := 0.0
+	# 1) An vao lop giap truoc.
+	if shield > 0.0:
+		var blocked := minf(shield, remaining)
+		shield -= blocked
+		remaining -= blocked
+		absorbed += blocked
+	# 2) Con lai moi tru HP.
+	if remaining > 0.0:
+		var dealt := minf(hp, remaining)
+		hp -= dealt
+		absorbed += dealt
+	if absorbed > 0.0:
+		hurt_flash_left = HURT_FLASH_SECONDS
+		hurt.emit(absorbed)
 	if hp <= 0.0:
 		hp = 0.0
 		dead = true
@@ -241,7 +283,7 @@ func take_damage(amount: float) -> float:
 	else:
 		# Viking: khi HP xuong <= nguong thi cong bonus 1 lan.
 		try_activate_trait_bonuses()
-	return dealt
+	return absorbed
 
 
 ## Cong mana (thay stats.mana += MANA_PER_ATTACK cua khoa hoc). Bao

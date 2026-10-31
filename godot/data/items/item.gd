@@ -24,6 +24,9 @@ extends Resource
 @export var modifiers: Array[StatModifier] = []
 
 @export_category("Hieu ung khi vao tran")
+## > 0: cap 1 lop "giap/mau trang" (shield). Sat thuong an vao lop nay TRUOC
+## khi tru HP; lop chi ton tai trong tran va reset moi tran.
+@export var shield_health := 0.0
 ## > 0: ban 1 vien dan vao enemy gan nhat ngay dau tran (RingRing).
 @export var battle_start_damage := 0
 ## Anh vien dan cua hieu ung tren. De trong = dung icon cua item.
@@ -38,6 +41,8 @@ func apply_modifiers(battle_unit: BattleUnitData, source: String) -> void:
 			continue
 		battle_unit.modifiers.add_value(stat_modifier.type,
 			stat_modifier.value, source)
+	if shield_health > 0.0:
+		battle_unit.add_shield(shield_health)
 
 
 func remove_modifiers(battle_unit: BattleUnitData, source: String) -> void:
@@ -61,12 +66,20 @@ func get_start_effect_text() -> String:
 	return "Battle start: deal %d damage to the nearest enemy." % battle_start_damage
 
 
+func get_shield_text() -> String:
+	if shield_health <= 0.0:
+		return ""
+	return "Shield: %d (absorbs damage before HP)." % roundi(shield_health)
+
+
 func get_tooltip() -> String:
 	var lines := PackedStringArray([name])
 	if description != "":
 		lines.append(description)
 	if not modifiers.is_empty():
 		lines.append(get_modifier_text())
+	if shield_health > 0.0:
+		lines.append(get_shield_text())
 	if battle_start_damage > 0:
 		lines.append(get_start_effect_text())
 	return "\n".join(lines)

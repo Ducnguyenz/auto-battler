@@ -6,6 +6,7 @@ extends Node2D
 ## danh sach do, ghep atlas theo (sheet, animation) va ve:
 ##   Units : 1 instance / unit
 ##   Bars  : 2 instance / unit (HP + stamina + mana trong 1 quad, giong UnitField)
+##   Shield: 1 instance / unit = lop giap trang de len 2 pixel HP (item shield)
 ##   Fx    : 1 instance / unit = vet chan melee (ep7), ve bang shader thu tuc
 ##   Proj  : 1 instance / vien dan (ep8), 1 MultiMeshInstance2D / 1 texture
 ##   Skill : 1 instance / hieu ung ky nang (ep9, vet chem), 1 lop / texture
@@ -15,6 +16,9 @@ extends Node2D
 
 const UNIT_SHADER := preload("res://shader/unit_mesh.gdshader")
 const BAR_SHADER := preload("res://shader/unit_bar.gdshader")
+## Lop giap (shield) ve DE LEN thanh HP trong tran. Tach shader rieng de chi phu
+## 2 pixel HP, khong dung vien/stamina/mana cua unit_bar.
+const SHIELD_SHADER := preload("res://shader/unit_shield_bar.gdshader")
 ## Vet chan melee cua khoa hoc la attack_smear_effect.tscn (Area2D + Sprite2D +
 ## AnimationPlayer). Ban data-only ve bang 1 quad + shader thu tuc, khong node.
 const FX_SHADER := preload("res://shader/battle_attack_fx.gdshader")
@@ -59,9 +63,11 @@ var _last_anim_keys := {}
 
 var _units_mm: MultiMesh
 var _bars_mm: MultiMesh
+var _shield_mm: MultiMesh
 var _fx_mm: MultiMesh
 var _units_mat: ShaderMaterial
 var _bar_mats: Array[ShaderMaterial] = []
+var _shield_mat: ShaderMaterial
 var _fx_mat: ShaderMaterial
 
 ## texture path -> { "mm": MultiMesh, "node": MultiMeshInstance2D }. Moi texture
@@ -105,6 +111,18 @@ func _build_layers() -> void:
 	bars.material = _bar_mats[0]
 	bars.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	add_child(bars)
+
+	# Lop giap: cung quad voi thanh bar, ve SAU Bars nen nam de len phan HP.
+	_shield_mm = _make_multimesh(int(BAR_QUAD.x), int(BAR_QUAD.y))
+	_shield_mat = ShaderMaterial.new()
+	_shield_mat.shader = SHIELD_SHADER
+	_shield_mat.set_shader_parameter("quad_px", BAR_QUAD)
+	var shields := MultiMeshInstance2D.new()
+	shields.name = "ShieldBars"
+	shields.multimesh = _shield_mm
+	shields.material = _shield_mat
+	shields.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	add_child(shields)
 
 	_fx_mm = _make_multimesh(int(FX_QUAD), int(FX_QUAD))
 	_fx_mat = ShaderMaterial.new()
@@ -189,6 +207,7 @@ func sync_positions() -> void:
 		var band := int(_bands[key]["band"])
 		_write_unit(i, data, band, _clock_frame(key))
 		_write_bars(_bars_mm, i * 2, data)
+		_write_shield(i, data)
 		_write_fx(i, data)
 
 
@@ -323,6 +342,8 @@ func clear() -> void:
 		_units_mm.instance_count = 0
 	if _bars_mm != null:
 		_bars_mm.instance_count = 0
+	if _shield_mm != null:
+		_shield_mm.instance_count = 0
 	if _fx_mm != null:
 		_fx_mm.instance_count = 0
 	for key in _proj_layers:
@@ -385,6 +406,8 @@ func _rebuild() -> void:
 		_units_mm.instance_count = n
 	if _bars_mm.instance_count != n * 2:
 		_bars_mm.instance_count = n * 2
+	if _shield_mm.instance_count != n:
+		_shield_mm.instance_count = n
 	if _fx_mm.instance_count != n:
 		_fx_mm.instance_count = n
 
@@ -400,6 +423,7 @@ func _rebuild() -> void:
 		_last_anim_keys[data] = key
 		_write_unit(i, data, band, _clock_frame(key))
 		_write_bars(_bars_mm, i * 2, data)
+		_write_shield(i, data)
 		_write_fx(i, data)
 		(_bands[key]["slots"] as Array).append(i)
 
@@ -460,10 +484,18 @@ func _ensure_clock(sheet_key: String, anim: String, row: int, frames: int) -> Un
 
 
 func _write_unit(i: int, data: BattleUnitData, band: int, col: int) -> void:
+	# Bit 0 = lat, bit 1 = vien (tran khong dung), bit 2..5 = do chop do 0..15.
+	var flash_step := flash_step_for(data.hurt_flash_ratio())
 	var flags := 1.0 if data.flip else 0.0
+	flags += float(flash_step) * 4.0
 	_units_mm.set_instance_transform_2d(i,
 		Transform2D(0.0, SCALE, 0.0, data.pos + SPRITE_OFFSET))
 	_units_mm.set_instance_custom_data(i, Color(col, band, flags, data.phase))
+
+
+## Do chop do 0..1 -> 0..15 de nhet vao 4 bit cao cua `flags` (custom data unit).
+static func flash_step_for(ratio: float) -> int:
+	return clampi(roundi(clampf(ratio, 0.0, 1.0) * 15.0), 0, 15)
 
 
 func _write_bars(mm: MultiMesh, i: int, data: BattleUnitData) -> void:
@@ -474,6 +506,15 @@ func _write_bars(mm: MultiMesh, i: int, data: BattleUnitData) -> void:
 		tier = float(clampi(data.stats.tier, 1, 4) - 1) / 3.0
 	mm.set_instance_custom_data(i,
 		Color(data.hp_ratio(), data.mp_ratio(), data.stamina_ratio(), tier))
+
+
+## Lop giap trang de len thanh HP. INSTANCE_CUSTOM.x = ti le giap con lai;
+## 0 = shader tra ve trong suot (unit khong co item giap).
+func _write_shield(i: int, data: BattleUnitData) -> void:
+	_shield_mm.set_instance_transform_2d(i,
+		Transform2D(0.0, SCALE, 0.0, data.pos + BAR_OFFSET))
+	_shield_mm.set_instance_custom_data(i,
+		Color(data.shield_ratio(), 0.0, 0.0, 1.0))
 
 
 ## Vet chan melee (ep7). INSTANCE_CUSTOM = (dir_x, dir_y, progress, active):

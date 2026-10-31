@@ -187,6 +187,7 @@ func setup(p_grid: BattleGrid, p_units: Array[BattleUnitData]) -> void:
 		data.cast_left = 0.0
 		data.cast_hit_left = 0.0
 		data.cast_fired = false
+		data.hurt_flash_left = 0.0
 		if data.speed_tiles <= 0.0:
 			data.speed_tiles = MOVE_TILES_PER_SEC
 	_rebuild_alive()
@@ -259,6 +260,8 @@ func tick(delta: float) -> void:
 				_resolve_attack_hit(data)
 		if data.attack_fx_left > 0.0:
 			data.attack_fx_left = maxf(0.0, data.attack_fx_left - delta)
+		if data.hurt_flash_left > 0.0:
+			data.hurt_flash_left = maxf(0.0, data.hurt_flash_left - delta)
 		if data.cast_left > 0.0:
 			_tick_cast(data, delta)
 
@@ -307,6 +310,7 @@ func consume_actions() -> Array[Dictionary]:
 ##
 ## `magic = true` (ky nang / item phep): giam theo magic_resist; con lai giam
 ## theo armor. Cong thuc 100 / (100 + chi so) de +8 giap khong mien nhiem 100%.
+## Sau khi giam, take_damage() an vao lop giap (shield) truoc roi moi tru HP.
 func apply_damage(source: BattleUnitData, target: BattleUnitData,
 		amount: float, magic := false) -> float:
 	if target == null or not _alive.has(target) or target.is_dead():
@@ -327,6 +331,8 @@ func apply_damage(source: BattleUnitData, target: BattleUnitData,
 		"damage": snappedf(dealt, 0.01),
 		"hp": snappedf(target.hp, 0.01),
 		"hp_max": target.hp_max,
+		"shield": snappedf(target.shield, 0.01),
+		"shield_max": target.shield_max,
 		"magic": magic,
 	})
 	if target.is_dead():

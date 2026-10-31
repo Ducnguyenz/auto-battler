@@ -529,6 +529,34 @@ func _on_item_right_clicked(owner: Object, item_index: int) -> void:
 	_play_sfx(AudioCues.UNIT_PLACE)
 
 
+## Ban unit co trang bi: dua toan bo item tren unit ve tui. Tui day thi phan du
+## duoc ban lay vang (khong de mat item vi unit da bi thu hoi).
+func on_unit_sold(rec: UnitRec, _gold: int = 0) -> void:
+	if rec == null or item_bench == null:
+		return
+	var returned := 0
+	var spilled := 0
+	var spill_gold := 0
+	for stack: ItemInstance in rec.items.duplicate():
+		if stack == null:
+			continue
+		var slot := item_bench.add_item(stack)
+		if slot >= 0:
+			returned += 1
+			ensure_slot_visible(slot)
+			continue
+		spilled += 1
+		if stack.item != null:
+			spill_gold += maxi(stack.item.sell_value, 1)
+	rec.items.clear()
+	if spill_gold > 0 and player_stats != null:
+		player_stats.gold += spill_gold
+	if spilled > 0:
+		_flash_hint("Inventory full: %d item(s) auto-sold." % spilled)
+	if returned > 0:
+		_play_sfx(AudioCues.UNIT_PLACE)
+
+
 func _play_sfx(stream: AudioStream) -> void:
 	var player := get_node_or_null("/root/SFXPlayer")
 	if player != null and stream != null:
