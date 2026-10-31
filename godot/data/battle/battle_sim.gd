@@ -346,8 +346,9 @@ func apply_damage(source: BattleUnitData, target: BattleUnitData,
 	return dealt
 
 
-## Ep13: item co hieu ung "dau tran" (RingRing) ban 1 vien dan vao enemy gan
-## nhat. Goi 1 lan sau setup, truoc tick dau tien.
+## Ep13: goi hieu ung "vao tran" cua tung item dang mac. Item thuong khong lam
+## gi; item co bonus thi override Item.apply_bonus_effect() (xem dagger_item.gd,
+## ring_ring_item.gd) — them item moi khong phai sua ham nay.
 func trigger_battle_start_items() -> void:
 	if not running or grid == null or not grid.is_valid():
 		return
@@ -357,34 +358,46 @@ func trigger_battle_start_items() -> void:
 		for stack: ItemInstance in data.items:
 			if stack == null or stack.item == null:
 				continue
-			var item := stack.item
-			if item.battle_start_damage <= 0:
-				continue
-			var targets := _nearest_enemies(data, 1, 99)
-			if targets.is_empty():
-				continue
-			var target := targets[0]
-			var from := data.pos + PROJECTILE_SPAWN_OFFSET
-			var to := target.pos + PROJECTILE_SPAWN_OFFSET
-			_projectile_seq += 1
-			var p := BattleProjectile.new()
-			p.setup(_projectile_seq, data, target, data.team, from, to,
-				12.0 * grid.cell_size.x, float(item.battle_start_damage))
-			p.skill = true
-			p.style_name = "ITEM"
-			p.texture = item.battle_start_texture if item.battle_start_texture != null \
-				else item.icon
-			p.angle_offset = 0.0
-			p.rotates = false
-			p.visual_scale = 1.5
-			projectiles.append(p)
-			_add_action("item", data, data.tile, _anchor_of(target), {
-				"item": String(item.id),
-				"projectile": p.id,
-				"damage": item.battle_start_damage,
-			})
+			stack.item.apply_bonus_effect(data, self)
 
 
+## Ban 1 vien dan cua ITEM (bonus) vao enemy. Item quyet dinh khi nao ban va
+## ban bao nhieu sat thuong; BattleSim chi lo chon target, tao projectile va ghi
+## log. `pick_random` = chon enemy bat ky (Ring Ring) thay vi enemy gan nhat
+## (Dagger). Chon theo chi so tat dinh, khong dung randi() -> log tai lap duoc.
+func launch_item_projectile(data: BattleUnitData, item: Item, damage: float,
+		texture: Texture2D = null, pick_random := false) -> BattleProjectile:
+	if not running or grid == null or not grid.is_valid():
+		return null
+	if data == null or data.is_dead() or item == null or damage <= 0.0:
+		return null
+	var targets := _nearest_enemies(data, 99, 99)
+	if targets.is_empty():
+		return null
+	var target := targets[0]
+	if pick_random and targets.size() > 1:
+		var index := absi(data.id * 31 + _projectile_seq + data.attack_count) \
+			% targets.size()
+		target = targets[index]
+	var from := data.pos + PROJECTILE_SPAWN_OFFSET
+	var to := target.pos + PROJECTILE_SPAWN_OFFSET
+	_projectile_seq += 1
+	var p := BattleProjectile.new()
+	p.setup(_projectile_seq, data, target, data.team, from, to,
+		12.0 * grid.cell_size.x, damage)
+	p.skill = true
+	p.style_name = "ITEM"
+	p.texture = texture if texture != null else item.icon
+	p.angle_offset = 0.0
+	p.rotates = false
+	p.visual_scale = 1.5
+	projectiles.append(p)
+	_add_action("item", data, data.tile, _anchor_of(target), {
+		"item": String(item.id),
+		"projectile": p.id,
+		"damage": damage,
+	})
+	return p
 
 # ---------------------------------------------------------------------------
 # Quyet dinh cua 1 unit dang dung yen

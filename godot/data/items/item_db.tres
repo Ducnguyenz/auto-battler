@@ -18,6 +18,7 @@
 [ext_resource type="Resource" path="res://data/items/belt.tres" id="16_txtwg"]
 [ext_resource type="Resource" path="res://data/items/frost_ward.tres" id="17_sh6sr"]
 [ext_resource type="Resource" path="res://data/items/dagger.tres" id="18_xioxb"]
+[ext_resource type="Resource" path="res://data/items/ring_ring.tres" id="19_0hl8u"]
 [ext_resource type="Script" path="res://data/items/item_recipe.gd" id="21_8gm02"]
 [ext_resource type="Script" path="res://data/items/item_db.gd" id="22_k63lc"]
 
@@ -75,7 +76,13 @@ source_item_1 = ExtResource("2_j34t3")
 source_item_2 = ExtResource("3_0hl8u")
 result = ExtResource("18_xioxb")
 
+[sub_resource type="Resource" id="Resource_7yu3v"]
+script = ExtResource("21_8gm02")
+source_item_1 = ExtResource("5_r2m2c")
+source_item_2 = ExtResource("9_4u7qa")
+result = ExtResource("19_0hl8u")
+
 [resource]
 script = ExtResource("22_k63lc")
-items = Array[ExtResource("1_7yu3v")]([ExtResource("2_j34t3"), ExtResource("3_0hl8u"), ExtResource("4_7yu3v"), ExtResource("5_r2m2c"), ExtResource("6_xm85k"), ExtResource("7_sjkvb"), ExtResource("8_efnux"), ExtResource("9_4u7qa"), ExtResource("10_x5p28"), ExtResource("11_qimcn"), ExtResource("12_2eyc4"), ExtResource("13_5uig3"), ExtResource("14_h6nkq"), ExtResource("15_nuyu6"), ExtResource("16_txtwg"), ExtResource("17_sh6sr"), ExtResource("18_xioxb")])
-recipes = Array[ExtResource("21_8gm02")]([SubResource("Resource_jg537"), SubResource("Resource_4x4mi"), SubResource("Resource_hciav"), SubResource("Resource_rkwjq"), SubResource("Resource_rhftg"), SubResource("Resource_u0t8k"), SubResource("Resource_5pl0j"), SubResource("Resource_yblct"), SubResource("Resource_1uvm6")])
+items = Array[ExtResource("1_7yu3v")]([ExtResource("2_j34t3"), ExtResource("3_0hl8u"), ExtResource("4_7yu3v"), ExtResource("5_r2m2c"), ExtResource("6_xm85k"), ExtResource("7_sjkvb"), ExtResource("8_efnux"), ExtResource("9_4u7qa"), ExtResource("10_x5p28"), ExtResource("11_qimcn"), ExtResource("12_2eyc4"), ExtResource("13_5uig3"), ExtResource("14_h6nkq"), ExtResource("15_nuyu6"), ExtResource("16_txtwg"), ExtResource("17_sh6sr"), ExtResource("18_xioxb"), ExtResource("19_0hl8u")])
+recipes = Array[ExtResource("21_8gm02")]([SubResource("Resource_jg537"), SubResource("Resource_4x4mi"), SubResource("Resource_hciav"), SubResource("Resource_rkwjq"), SubResource("Resource_rhftg"), SubResource("Resource_u0t8k"), SubResource("Resource_5pl0j"), SubResource("Resource_yblct"), SubResource("Resource_1uvm6"), SubResource("Resource_7yu3v")])

@@ -8,6 +8,12 @@ extends Resource
 ## theo source rieng, nho vay ban unit / doi item khong lam ban resource goc.
 ##
 ## `icon` lay tu assets/rpg_8x8/rpg_8x8/individual_8x8/ (anh 8x8 pixel).
+##
+## 3 muc do "manh" cua 1 item, tu don gian den linh hoat:
+##   1. modifiers   — chi so cong vao unit (moi item deu co the).
+##   2. shield_health — lop giap/mau trang (field don gian, khong can script).
+##   3. apply_bonus_effect() — hieu ung dac biet, override o script con
+##      (dagger_item.gd, ring_ring_item.gd) => them item moi khong sua BattleSim.
 
 @export var name := ""
 @export var id: StringName
@@ -26,11 +32,26 @@ extends Resource
 @export_category("Hieu ung khi vao tran")
 ## > 0: cap 1 lop "giap/mau trang" (shield). Sat thuong an vao lop nay TRUOC
 ## khi tru HP; lop chi ton tai trong tran va reset moi tran.
+## Shield la hieu ung DON GIAN nen de san o day cho moi item.
 @export var shield_health := 0.0
-## > 0: ban 1 vien dan vao enemy gan nhat ngay dau tran (RingRing).
-@export var battle_start_damage := 0
-## Anh vien dan cua hieu ung tren. De trong = dung icon cua item.
-@export var battle_start_texture: Texture2D
+
+
+## VIRTUAL — hieu ung RIENG cua item, ngoai modifier + shield.
+##
+## Giong item bonus script cua bai giang S02E13 (`ringring.gd extends Item`):
+## item co hieu ung dac biet thi tao 1 script con `extends Item` va override ham
+## nay, roi tro file .tres cua item sang script do. Item thuong khong lam gi.
+##
+## Goi 1 lan cho MOI item dang mac khi vao tran (BattleSim.trigger_battle_start_items),
+## SAU khi modifier / trait da ap xong. Muon them hieu ung moi: them 1 file
+## nho (xem dagger_item.gd, ring_ring_item.gd), khong phai sua BattleSim.
+func apply_bonus_effect(_data: BattleUnitData, _sim: BattleSim) -> void:
+	pass
+
+
+## VIRTUAL — 1 dong mo ta bonus cho tooltip. "" = item khong co bonus.
+func get_bonus_text() -> String:
+	return ""
 
 
 func apply_modifiers(battle_unit: BattleUnitData, source: String) -> void:
@@ -60,12 +81,6 @@ func get_modifier_text() -> String:
 	return ", ".join(parts)
 
 
-func get_start_effect_text() -> String:
-	if battle_start_damage <= 0:
-		return ""
-	return "Battle start: deal %d damage to the nearest enemy." % battle_start_damage
-
-
 func get_shield_text() -> String:
 	if shield_health <= 0.0:
 		return ""
@@ -80,8 +95,9 @@ func get_tooltip() -> String:
 		lines.append(get_modifier_text())
 	if shield_health > 0.0:
 		lines.append(get_shield_text())
-	if battle_start_damage > 0:
-		lines.append(get_start_effect_text())
+	var bonus := get_bonus_text()
+	if bonus != "":
+		lines.append(bonus)
 	return "\n".join(lines)
 
 
