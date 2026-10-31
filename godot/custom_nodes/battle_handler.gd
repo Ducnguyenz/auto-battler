@@ -72,6 +72,13 @@ const ENEMY_TILES: Array[Vector2i] = [
 	Vector2i(1, 3),
 	Vector2i(0, 4),
 	Vector2i(1, 5),
+	Vector2i(0, 6),
+	Vector2i(1, 7),
+	Vector2i(0, 8),
+	Vector2i(1, 9),
+	Vector2i(0, 10),
+	Vector2i(1, 11),
+	Vector2i(0, 12),
 ]
 
 signal player_won
