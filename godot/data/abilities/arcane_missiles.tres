@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="BattleAbility" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://data/units/battle_ability.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/rpg_8x8/rpg_8x8/individual_8x8/arcane_spark.png" id="2_tex"]
+[ext_resource type="AudioStream" uid="uid://cx5yhlj5e3d76" path="res://assets/sound/skill.mp3" id="3_sound"]
+
+[resource]
+script = ExtResource("1_script")
+name = "Arcane Missiles"
+style = 1
+cast_anim = "cast"
+sound = ExtResource("3_sound")
+damage_ratio = 0.8
+texture = ExtResource("2_tex")
+texture_angle = 0.0
+rotate = false
+scale = 1.3
+speed = 13.0
+range_tiles = 6
+orb_count = 4
+orb_interval = 0.1
+orbit_time = 0.3
+orbit_radius = 24.0

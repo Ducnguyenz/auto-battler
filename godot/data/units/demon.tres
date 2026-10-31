@@ -1,6 +1,7 @@
-[gd_resource type="Resource" script_class="UnitStats" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="UnitStats" load_steps=3 format=3]
 
 [ext_resource type="Script" uid="uid://fafauto4nd4o" path="res://data/units/unit_stats.gd" id="1_uh664"]
+[ext_resource type="Resource" path="res://data/abilities/hellfire_burst.tres" id="2_ability"]
 
 [resource]
 script = ExtResource("1_uh664")
@@ -12,11 +13,12 @@ pool_count = 30
 skin_path = "res://assets/monsters/demon.png"
 max_health = Array[int]([50, 66, 84, 108])
 max_mana = 80
-starting_mana = 0
+starting_mana = 10
 attack_damage = Array[int]([5, 8, 12, 17])
 ability_power = 0
 attack_speed = 0.8
 armor = 2
 magic_resist = 3
 attack_range = 1
+ability = ExtResource("2_ability")
 metadata/_custom_type_script = "uid://fafauto4nd4o"

@@ -1,6 +1,7 @@
-[gd_resource type="Resource" script_class="UnitStats" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="UnitStats" load_steps=3 format=3]
 
 [ext_resource type="Script" uid="uid://fafauto4nd4o" path="res://data/units/unit_stats.gd" id="1_uh664"]
+[ext_resource type="Resource" path="res://data/abilities/radiant_strike.tres" id="2_ability"]
 
 [resource]
 script = ExtResource("1_uh664")
@@ -11,12 +12,13 @@ traits = Array[String](["Human", "Noble"])
 pool_count = 30
 skin_path = "res://assets/Free_Hero_Sprite_Sheet.png"
 max_health = Array[int]([40, 52, 66, 84])
-max_mana = 70
-starting_mana = 5
+max_mana = 65
+starting_mana = 15
 attack_damage = Array[int]([4, 6, 9, 13])
 ability_power = 0
 attack_speed = 0.9
 armor = 1
 magic_resist = 1
 attack_range = 1
+ability = ExtResource("2_ability")
 metadata/_custom_type_script = "uid://fafauto4nd4o"

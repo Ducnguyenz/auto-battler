@@ -57,6 +57,10 @@ var visual_scale := 1.0
 ## Da trung target (chi de test / log).
 var hit := false
 
+## Toc do tu xoay quanh tam (radian / giay). Dung cho phi tieu Ninja (Shuriken).
+var spin_speed := 0.0
+var current_spin := 0.0
+
 ## ---- Ep9: dan cua ky nang -------------------------------------------------
 ## true = dan xuyen qua moi enemy tren duong bay (khong dung o target dau tien).
 var pierce := false
@@ -155,6 +159,8 @@ func progress() -> float:
 ## Bay them delta giay. Tra ve true khi vua toi diem nham (hoac het delay xoay).
 func tick(delta: float) -> bool:
 	prev_pos = pos
+	if spin_speed != 0.0:
+		current_spin += spin_speed * delta
 	if launch_delay > 0.0:
 		launch_delay = maxf(0.0, launch_delay - delta)
 		pos = hold_center + Vector2.from_angle(hold_angle) * hold_radius
@@ -169,8 +175,8 @@ func tick(delta: float) -> bool:
 	return traveled >= distance
 
 
-## Goc xoay de ve texture: huong bay - goc goc cua anh.
+## Goc xoay de ve texture: huong bay - goc goc cua anh (+ spin neu co).
 func visual_rotation() -> float:
 	if not rotates:
 		return 0.0
-	return dir.angle() - angle_offset
+	return dir.angle() - angle_offset + current_spin

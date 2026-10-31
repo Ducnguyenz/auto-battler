@@ -834,6 +834,16 @@ func _execute_ability(data: BattleUnitData) -> void:
 	var ability := data.stats.ability
 	if ability == null:
 		return
+	if ability.self_shield > 0.0:
+		var power := data.modifiers.get_modified_value(
+			float(data.stats.ability_power), Modifier.Type.UNIT_AP)
+		var shield_amount := ability.shield_for_power(data.stats, power)
+		if shield_amount > 0.0:
+			data.add_shield(shield_amount)
+			_add_action("shield", data, data.tile, data.tile, {
+				"amount": shield_amount,
+				"total": data.shield,
+			})
 	match ability.style:
 		BattleAbility.Style.PIERCING_ARROW:
 			_cast_piercing_arrow(data, ability)
@@ -841,6 +851,10 @@ func _execute_ability(data: BattleUnitData) -> void:
 			_cast_orb_volley(data, ability)
 		BattleAbility.Style.CLEAVE:
 			_cast_cleave(data, ability)
+		BattleAbility.Style.AREA_BURST:
+			_cast_area_burst(data, ability)
+		BattleAbility.Style.SPREAD_SHOT:
+			_cast_spread_shot(data, ability)
 
 
 ## Sat thuong 1 lan trung cua ky nang. AD/AP da qua modifier cua item + trait.
@@ -891,6 +905,7 @@ func _make_skill_projectile(data: BattleUnitData, ability: BattleAbility,
 	p.angle_offset = deg_to_rad(ability.texture_angle)
 	p.rotates = ability.rotate
 	p.visual_scale = ability.scale
+	p.spin_speed = ability.spin_speed
 	return p
 
 
@@ -1034,6 +1049,104 @@ func _spawn_cleave_fx(data: BattleUnitData, ability: BattleAbility,
 		ability.scale, ability.fx_duration)
 	fx.pivot = ability.texture_pivot
 	ability_fx.append(fx)
+
+
+## AREA_BURST: No dien rong gay sat thuong + day lui cac enemy xung quanh tam.
+func _cast_area_burst(data: BattleUnitData, ability: BattleAbility) -> void:
+	var center := data.pos
+	if ability.burst_on_target and data.target != null and is_instance_valid(data.target):
+		center = data.target.pos
+	var radius_px := float(ability.burst_radius_tiles) * maxf(grid.cell_size.x, grid.cell_size.y)
+	var damage := ability_damage_of(data)
+	var hit: Array[BattleUnitData] = []
+	for other: BattleUnitData in units:
+		if other == null or other == data or other.is_dead():
+			continue
+		if not _is_valid_target(data, other):
+			continue
+		if other.pos.distance_to(center) <= radius_px:
+			hit.append(other)
+	for other: BattleUnitData in hit:
+		var dealt := apply_damage(data, other, damage)
+		if dealt <= 0.0:
+			continue
+		_add_ability_hit(data, other, dealt, ability.style_name())
+		if not other.is_dead() and ability.burst_knockback > 0:
+			var dir_v := other.pos - center
+			var push_dir: Vector2i
+			if dir_v.length_squared() < 0.01:
+				push_dir = Vector2i.LEFT if data.flip else Vector2i.RIGHT
+			else:
+				push_dir = Vector2i(signi(roundf(dir_v.x)), signi(roundf(dir_v.y)))
+			if push_dir == Vector2i.ZERO:
+				push_dir = Vector2i.LEFT if data.flip else Vector2i.RIGHT
+			_knockback(data, other, push_dir, ability)
+	_spawn_area_burst_fx(data, ability, center)
+	_add_action("ability", data, data.tile, grid.to_tile(center), {
+		"style": ability.style_name(),
+		"damage": snappedf(damage, 0.01),
+		"hits": hit.size(),
+		"radius": ability.burst_radius_tiles,
+	})
+
+
+## Tao hieu ung no dien rong (MultiMesh quad tai tam no + cac hat toa ra).
+func _spawn_area_burst_fx(data: BattleUnitData, ability: BattleAbility, center: Vector2) -> void:
+	if ability.texture == null:
+		return
+	_fx_seq += 1
+	var fx := BattleAbilityFx.new()
+	var fx_pos := center + Vector2(0, -12)
+	fx.setup(_fx_seq, data, ability.texture, fx_pos, 0.0, 0.0,
+		ability.scale, ability.fx_duration)
+	fx.pivot = ability.texture_pivot
+	ability_fx.append(fx)
+
+	if ability.burst_ring_count > 0:
+		var count := ability.burst_ring_count
+		var speed := ability.burst_ring_speed
+		for i in count:
+			_fx_seq += 1
+			var angle := TAU * float(i) / float(count)
+			var ring_fx := BattleAbilityFx.new()
+			var rot := angle if ability.rotate else 0.0
+			ring_fx.setup(_fx_seq, data, ability.texture, fx_pos, rot, rot,
+				ability.scale * 0.75, ability.fx_duration)
+			ring_fx.velocity = Vector2.from_angle(angle) * speed
+			ring_fx.pivot = ability.texture_pivot
+			ability_fx.append(ring_fx)
+
+
+## SPREAD_SHOT: Ban mot chum dan toa ra theo hinh non (phi tieu, mua ten).
+func _cast_spread_shot(data: BattleUnitData, ability: BattleAbility) -> void:
+	var target := data.target
+	var center_dir := _aim_dir(data, target)
+	var base_angle := center_dir.angle()
+	var count := maxi(ability.projectile_count, 1)
+	var spread_rad := deg_to_rad(ability.spread_angle)
+	var half_spread := spread_rad * 0.5
+	var damage := ability_damage_of(data)
+
+	for i in count:
+		var angle := base_angle
+		if count > 1:
+			angle = base_angle - half_spread + (float(i) / float(count - 1)) * spread_rad
+		var dir_i := Vector2.from_angle(angle)
+		var from_pos := data.pos + PROJECTILE_SPAWN_OFFSET + dir_i * PROJECTILE_SPAWN_FORWARD
+		var to_pos := from_pos + dir_i * (float(ability.range_tiles) * grid.cell_size.x)
+		var p := _make_skill_projectile(data, ability, target, from_pos, to_pos, damage)
+		p.pierce = true
+		p.max_targets = ability.max_targets
+		p.hit_radius = ability.hit_radius
+		projectiles.append(p)
+
+	_add_action("ability", data, data.tile,
+		_anchor_of(target) if target != null else data.tile, {
+			"style": ability.style_name(),
+			"count": count,
+			"damage": snappedf(damage, 0.01),
+			"range": ability.range_tiles,
+		})
 
 
 ## Dem lui hieu ung ky nang, go cai nao het thoi gian.

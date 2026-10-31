@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="BattleAbility" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://data/units/battle_ability.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/Pixel Swords Assets 16x16/Pixel Swords Assets 16x16/Assets/28.png" id="2_tex"]
+[ext_resource type="AudioStream" uid="uid://dk8h5sq5c8hjp" path="res://assets/sound/slash.mp3" id="3_sound"]
+
+[resource]
+script = ExtResource("1_script")
+name = "Radiant Strike"
+style = 2
+cast_anim = "attack"
+sound = ExtResource("3_sound")
+damage_ratio = 1.8
+self_shield = 25.0
+texture = ExtResource("2_tex")
+texture_angle = -45.0
+rotate = true
+scale = 2.2
+texture_pivot = Vector2(-5.5, 4.5)
+cleave_tiles = 2
+cleave_sweep = 140.0
+fx_duration = 0.28
+knockback_tiles = 1
+knockback_seconds = 0.16

@@ -1,6 +1,7 @@
-[gd_resource type="Resource" script_class="UnitStats" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="UnitStats" load_steps=3 format=3]
 
 [ext_resource type="Script" uid="uid://fafauto4nd4o" path="res://data/units/unit_stats.gd" id="1_uh664"]
+[ext_resource type="Resource" path="res://data/abilities/ground_slam.tres" id="2_ability"]
 
 [resource]
 script = ExtResource("1_uh664")
@@ -11,12 +12,13 @@ traits = Array[String](["Viking", "Fighter"])
 pool_count = 30
 skin_path = "res://assets/pets/hunter_bear.png"
 max_health = Array[int]([60, 78, 98, 125])
-max_mana = 0
-starting_mana = 0
+max_mana = 70
+starting_mana = 20
 attack_damage = Array[int]([4, 7, 10, 14])
 ability_power = 0
 attack_speed = 0.6
 armor = 3
 magic_resist = 0
 attack_range = 1
+ability = ExtResource("2_ability")
 metadata/_custom_type_script = "uid://fafauto4nd4o"

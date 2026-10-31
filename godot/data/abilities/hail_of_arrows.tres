@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="BattleAbility" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://data/units/battle_ability.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://assets/Pixel Swords Assets 16x16/Pixel Swords Assets 16x16/Assets/19.png" id="2_tex"]
+[ext_resource type="AudioStream" uid="uid://cx5yhlj5e3d76" path="res://assets/sound/skill.mp3" id="3_sound"]
+
+[resource]
+script = ExtResource("1_script")
+name = "Hail of Arrows"
+style = 4
+cast_anim = "shoot"
+sound = ExtResource("3_sound")
+damage_ratio = 1.1
+texture = ExtResource("2_tex")
+texture_angle = -45.0
+rotate = true
+scale = 1.5
+speed = 15.0
+range_tiles = 8
+projectile_count = 5
+spread_angle = 42.0
+max_targets = 1
+hit_radius = 11.0

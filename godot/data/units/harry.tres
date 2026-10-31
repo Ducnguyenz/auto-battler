@@ -1,6 +1,7 @@
-[gd_resource type="Resource" script_class="UnitStats" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="UnitStats" load_steps=3 format=3]
 
 [ext_resource type="Script" uid="uid://fafauto4nd4o" path="res://data/units/unit_stats.gd" id="1_uh664"]
+[ext_resource type="Resource" path="res://data/abilities/arcane_missiles.tres" id="2_ability"]
 
 [resource]
 script = ExtResource("1_uh664")
@@ -12,7 +13,7 @@ pool_count = 30
 skin_path = "uid://cc1w5mcuwpv01"
 max_health = Array[int]([22, 29, 37, 48])
 max_mana = 60
-starting_mana = 10
+starting_mana = 20
 attack_damage = Array[int]([3, 5, 7, 10])
 ability_power = 0
 attack_speed = 0.85
@@ -21,4 +22,5 @@ magic_resist = 1
 attack_range = 3
 attack_anim = "cast"
 projectile_speed = 8.0
+ability = ExtResource("2_ability")
 metadata/_custom_type_script = "uid://fafauto4nd4o"

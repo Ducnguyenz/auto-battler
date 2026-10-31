@@ -23,7 +23,7 @@ extends Resource
 ## Ky nang CUA 1 UNIT nam o UnitStats.ability. De trong = unit khong co ky nang
 ## (chay y nhu ep8).
 
-enum Style { PIERCING_ARROW, ORB_VOLLEY, CLEAVE }
+enum Style { PIERCING_ARROW, ORB_VOLLEY, CLEAVE, AREA_BURST, SPREAD_SHOT }
 
 @export var name := ""
 @export var style: Style = Style.PIERCING_ARROW
@@ -34,11 +34,16 @@ enum Style { PIERCING_ARROW, ORB_VOLLEY, CLEAVE }
 ## Mana can de dung. 0 = phai day thanh mana (CastState cua khoa hoc dat mana=0).
 @export var mana_cost := 0
 
-@export_category("Damage")
+@export_category("Damage & Shield")
+## Mo ta tuy chon cua ky nang (hien thi o tooltip TFT).
+@export_multiline var description := ""
 ## Sat thuong = attack_damage cua nguoi dung * damage_ratio + ability_power.
 ## Neu damage_per_tier co phan tu thi dung so do thay cho attack_damage * ratio.
 @export var damage_ratio := 1.5
 @export var damage_per_tier: Array[int] = []
+## Luong giap tu than nhan duoc khi dung ky nang (nhan them 100% AP).
+@export var self_shield := 0.0
+@export var shield_per_tier: Array[int] = []
 
 @export_category("Visual")
 ## Anh cua dan / vet chem. De trong = khong ve (van gay sat thuong).
@@ -50,6 +55,8 @@ enum Style { PIERCING_ARROW, ORB_VOLLEY, CLEAVE }
 ## duoi nen = (-5.5, 4.5) de kiem quay quanh can tay, khong quay quanh than.
 @export var texture_pivot := Vector2.ZERO
 @export var rotate := true
+## Toc do tu xoay dan quanh tam (radian / giay).
+@export var spin_speed := 0.0
 ## 1.0 = 1 pixel texture = 2 pixel man hinh (cung ti le voi unit).
 @export_range(0.25, 4.0) var scale := 1.0
 
@@ -87,6 +94,24 @@ enum Style { PIERCING_ARROW, ORB_VOLLEY, CLEAVE }
 ## Thoi gian truot khi bi day (giay / o).
 @export var knockback_seconds := 0.18
 
+@export_category("Area burst")
+## Ban kinh vung no (so o).
+@export_range(0.5, 5.0, 0.5) var burst_radius_tiles := 1.5
+## So o day lui ke dich xung quanh tam no (0 = khong day).
+@export_range(0, 4) var burst_knockback := 0
+## true = no tai vi tri muc tieu; false = no quanh nguoi dung ky nang.
+@export var burst_on_target := false
+## So luong hat hieu ung toa ra thanh vong tron (0 = chi hien tam).
+@export_range(0, 8) var burst_ring_count := 0
+## Toc do toa ra cua hat (pixel / giay).
+@export var burst_ring_speed := 100.0
+
+@export_category("Spread shot")
+## So luong vien dan ban ra theo hinh non.
+@export_range(2, 9) var projectile_count := 3
+## Tong goc toa cua hinh non (do).
+@export_range(10.0, 180.0) var spread_angle := 35.0
+
 
 ## Ten kieu de ghi log / test ("PIERCING_ARROW", ...).
 func style_name() -> String:
@@ -117,4 +142,15 @@ func damage_for_power(stats: UnitStats, base_attack: float,
 	if not damage_per_tier.is_empty():
 		var idx := clampi(stats.tier - 1, 0, damage_per_tier.size() - 1)
 		base = float(damage_per_tier[idx])
+	return maxf(0.0, base + power)
+
+
+## Luong giap tu than nhan duoc, da cong ability_power (100% AP scaling chuan TFT).
+func shield_for_power(stats: UnitStats, power: float) -> float:
+	if stats == null or self_shield <= 0.0:
+		return 0.0
+	var base := self_shield
+	if not shield_per_tier.is_empty():
+		var idx := clampi(stats.tier - 1, 0, shield_per_tier.size() - 1)
+		base = float(shield_per_tier[idx])
 	return maxf(0.0, base + power)

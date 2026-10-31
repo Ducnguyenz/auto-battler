@@ -16,6 +16,8 @@ var id := 0
 ## Nguoi dung ky nang (co the null neu chi test hinh).
 var source: BattleUnitData
 var pos := Vector2.ZERO
+## Van toc di chuyen cua hat hieu ung (pixel/giay), dung cho shockwave/vong no toa ra.
+var velocity := Vector2.ZERO
 var texture: Texture2D
 var visual_scale := 1.0
 var duration := 0.3
@@ -59,4 +61,5 @@ func alpha() -> float:
 ## Tick them delta. Tra ve true khi het thoi gian (go khoi danh sach).
 func tick(delta: float) -> bool:
 	elapsed += delta
+	pos += velocity * delta
 	return elapsed >= duration
