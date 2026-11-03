@@ -198,6 +198,10 @@ func _draw() -> void:
 		if inspected.path.size() > 1:
 			_draw_path_tiles(inspected, offset, cell, true)
 
+		# Duong noi muc tieu (Target Line) va khung ngam tren o ke dich dang bi focus
+		if inspected.target != null and not inspected.target.is_dead():
+			_draw_target_focus(inspected, offset, cell)
+
 		# Tam danh co ban tren o co
 		_draw_attack_range_tiles(inspected, offset, cell, size)
 
@@ -205,7 +209,7 @@ func _draw() -> void:
 		if inspected.stats != null and inspected.stats.ability != null:
 			_draw_ability_grid(inspected, offset, cell, size, active_units, true)
 
-		# Card thong so chi tiet
+		# Card thong so chi tiet (Co dinh goc phai tren)
 		var mouse_pos := get_local_mouse_position()
 		var card_pos := _calc_card_position(inspected, offset, cell, size, mouse_pos)
 		_draw_unit_hover_info(inspected, card_pos)
@@ -271,6 +275,48 @@ func _draw_unit_facing(data: BattleUnitData, block_rect: Rect2) -> void:
 	draw_colored_polygon(PackedVector2Array([tip, p1, p2]), col)
 
 
+func _draw_target_focus(data: BattleUnitData, offset: Vector2, cell: Vector2) -> void:
+	if data == null or data.target == null or data.target.is_dead():
+		return
+	var tgt := data.target
+	var from_pos := data.pos - global_position
+	var to_pos := tgt.pos - global_position
+	var tgt_col := Color(1.0, 0.32, 0.22, 0.95)
+	var tgt_rect := Rect2(offset + Vector2(tgt.tile) * cell, cell)
+
+	# 1. Khung ngam (Reticle) tren o cua Target dang bi focus
+	draw_rect(tgt_rect, Color(1.0, 0.2, 0.1, 0.18), true)
+	draw_rect(tgt_rect, tgt_col, false, 1.5)
+	var corner_len := cell.x * 0.28
+	var tl := tgt_rect.position
+	var tr := tgt_rect.position + Vector2(tgt_rect.size.x, 0)
+	var bl := tgt_rect.position + Vector2(0, tgt_rect.size.y)
+	var br := tgt_rect.position + tgt_rect.size
+	draw_line(tl, tl + Vector2(corner_len, 0), tgt_col, 2.5)
+	draw_line(tl, tl + Vector2(0, corner_len), tgt_col, 2.5)
+	draw_line(tr, tr - Vector2(corner_len, 0), tgt_col, 2.5)
+	draw_line(tr, tr + Vector2(0, corner_len), tgt_col, 2.5)
+	draw_line(bl, bl + Vector2(corner_len, 0), tgt_col, 2.5)
+	draw_line(bl, bl - Vector2(0, corner_len), tgt_col, 2.5)
+	draw_line(br, br - Vector2(corner_len, 0), tgt_col, 2.5)
+	draw_line(br, br - Vector2(0, corner_len), tgt_col, 2.5)
+
+	# Label nho "TARGET" ngay tren o muc tieu
+	var lbl_pos := tgt_rect.position + Vector2(2.0, -4.0)
+	_draw_debug_label(lbl_pos, "TARGET", tgt_col)
+
+	# 2. Line noi tu unit dang inspect toi target voi mui ten chi huong
+	var diff := to_pos - from_pos
+	if diff.length_squared() > 16.0:
+		draw_line(from_pos, to_pos, Color(1.0, 0.35, 0.25, 0.85), 2.0, true)
+		var dir := diff.normalized()
+		var arrow_tip := to_pos - dir * (cell.x * 0.38)
+		var perp := Vector2(-dir.y, dir.x)
+		var p1 := arrow_tip - dir * 8.0 + perp * 5.0
+		var p2 := arrow_tip - dir * 8.0 - perp * 5.0
+		draw_colored_polygon(PackedVector2Array([arrow_tip, p1, p2]), tgt_col)
+
+
 func _draw_path_tiles(data: BattleUnitData, offset: Vector2, cell: Vector2, is_hovered: bool) -> void:
 	var color := ENEMY_PATH if data.team == UnitStats.Team.ENEMY else PLAYER_PATH
 	var points := PackedVector2Array()
@@ -282,11 +328,18 @@ func _draw_path_tiles(data: BattleUnitData, offset: Vector2, cell: Vector2, is_h
 		if not data.moving or step_idx > 0:
 			points.append(t_center)
 		if step_idx > 0:
+			var is_dest := (step_idx == data.path.size() - 1)
 			var t_rect := Rect2(offset + Vector2(t) * cell, cell)
-			draw_rect(t_rect, Color(color.r, color.g, color.b, 0.20 if is_hovered else 0.08), true)
-			draw_rect(t_rect, Color(color.r, color.g, color.b, 0.75 if is_hovered else 0.25), false, 1.0)
-			if is_hovered:
-				draw_string(FONT, t_center + Vector2(-3, 4), str(step_idx), HORIZONTAL_ALIGNMENT_CENTER, -1, 13, color)
+			if is_dest:
+				draw_rect(t_rect, Color(0.2, 1.0, 0.5, 0.28 if is_hovered else 0.12), true)
+				draw_rect(t_rect, Color(0.2, 1.0, 0.5, 0.95 if is_hovered else 0.45), false, 1.5)
+				if is_hovered:
+					draw_string(FONT, t_center + Vector2(-10, 4), "GOAL", HORIZONTAL_ALIGNMENT_CENTER, -1, 11, Color(0.2, 1.0, 0.5))
+			else:
+				draw_rect(t_rect, Color(color.r, color.g, color.b, 0.20 if is_hovered else 0.08), true)
+				draw_rect(t_rect, Color(color.r, color.g, color.b, 0.75 if is_hovered else 0.25), false, 1.0)
+				if is_hovered:
+					draw_string(FONT, t_center + Vector2(-3, 4), str(step_idx), HORIZONTAL_ALIGNMENT_CENTER, -1, 13, color)
 	if points.size() > 1:
 		draw_polyline(points, Color(color.r, color.g, color.b, 0.9 if is_hovered else 0.45), 1.5 if is_hovered else 1.0, true)
 
@@ -451,27 +504,31 @@ func _draw_debug_label(pos: Vector2, text: String, color: Color) -> void:
 	draw_string(FONT, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
 
 
-func _calc_card_position(data: BattleUnitData, offset: Vector2, cell: Vector2, size: Vector2i, _mouse_pos: Vector2) -> Vector2:
-	var unit_local := data.pos - global_position
-	var box_w := 240.0
-	var box_h := 115.0
+func _calc_card_position(_data: BattleUnitData, offset: Vector2, cell: Vector2, size: Vector2i, _mouse_pos: Vector2) -> Vector2:
+	var box_w := 268.0
+	var screen_w := 1080.0
+	if is_inside_tree():
+		var vp := get_viewport()
+		if vp != null:
+			var vr := vp.get_visible_rect()
+			if vr.size.x > 0.0:
+				screen_w = vr.size.x
 
-	var pos_x: float
-	if data.tile.x < size.x / 2:
-		pos_x = unit_local.x + cell.x * 1.0
-	else:
-		pos_x = unit_local.x - cell.x * 1.0 - box_w
+	var right_margin := 16.0
+	var top_margin := 16.0
+	var target_viewport_pos := Vector2(screen_w - box_w - right_margin, top_margin)
+	var world_pos := target_viewport_pos
+	if is_inside_tree():
+		world_pos = get_canvas_transform().affine_inverse() * target_viewport_pos
 
-	var pos_y := unit_local.y - box_h * 0.5
-	var min_x := offset.x + 4.0
-	var max_x := offset.x + float(size.x) * cell.x - box_w - 4.0
-	var min_y := offset.y + 4.0
-	var max_y := offset.y + float(size.y) * cell.y - box_h - 4.0
-
-	return Vector2(clampf(pos_x, min_x, max_x), clampf(pos_y, min_y, max_y))
+	var local_pos := world_pos - global_position
+	var grid_right := offset.x + float(size.x) * cell.x
+	var pos_x := maxf(grid_right + 12.0, local_pos.x)
+	var pos_y := maxf(12.0, local_pos.y)
+	return Vector2(pos_x, pos_y)
 
 
-func _draw_unit_hover_info(data: BattleUnitData, mouse_pos: Vector2) -> void:
+func _draw_unit_hover_info(data: BattleUnitData, box_pos: Vector2) -> void:
 	if data == null or data.stats == null:
 		return
 	var ability := data.stats.ability
@@ -479,10 +536,48 @@ func _draw_unit_hover_info(data: BattleUnitData, mouse_pos: Vector2) -> void:
 	var team_col := PLAYER_BLOCK.lightened(0.6) if data.team == UnitStats.Team.PLAYER else ENEMY_BLOCK.lightened(0.6)
 
 	var lines := PackedStringArray()
-	lines.append("[%s] (%s)" % [data.stats.name, team_str])
-	lines.append("HP: %d/%d  Shield: %d  MP: %d/%d" % [
-		int(data.hp), int(data.hp_max), int(data.shield), int(data.mp), int(data.mp_max)
+	var line_colors: Array[Color] = []
+
+	# 1. Header: Tier & Name & Phe & Trang thai AI
+	var tier_stars := "★".repeat(clampi(data.stats.tier, 1, 4))
+	lines.append("[%s %s] (%s) - %s" % [tier_stars, data.stats.name, team_str, data.state_name()])
+	line_colors.append(team_col)
+
+	# 2. Toa do o & Di chuyen & Tam danh
+	var tile_info := "Tile: (%d, %d)" % [data.tile.x, data.tile.y]
+	if data.moving:
+		tile_info += " -> (%d, %d)" % [data.move_tile.x, data.move_tile.y]
+	elif not data.path.is_empty():
+		var dest: Vector2i = data.path[data.path.size() - 1]
+		if dest != data.tile:
+			tile_info += " -> Dest (%d, %d)" % [dest.x, dest.y]
+	var rng: int = data.stats.attack_range
+	tile_info += " | Range: %d" % rng
+	lines.append(tile_info)
+	line_colors.append(Color(0.85, 0.92, 1.0))
+
+	# 3. Target hien tai dang lock
+	if data.target != null and not data.target.is_dead():
+		var t_name := data.target.stats.name if data.target.stats != null else "Enemy"
+		var t_dist := maxi(absi(data.target.tile.x - data.tile.x), absi(data.target.tile.y - data.tile.y))
+		lines.append("Target: %s (HP %d/%d, dist %d)" % [
+			t_name, int(data.target.hp), int(data.target.hp_max), t_dist
+		])
+		line_colors.append(Color(1.0, 0.45, 0.35))
+	else:
+		lines.append("Target: None (Searching)")
+		line_colors.append(Color(0.7, 0.7, 0.7))
+
+	# 4. HP, Shield & MP
+	var shield_str := ""
+	if data.shield > 0.0:
+		shield_str = " (+%d)" % int(data.shield)
+	lines.append("HP: %d/%d%s | MP: %d/%d" % [
+		int(data.hp), int(data.hp_max), shield_str, int(data.mp), int(data.mp_max)
 	])
+	line_colors.append(Color(0.4, 0.95, 0.4))
+
+	# 5. Chi so chien dau co ban
 	var ad := float(data.stats.get_attack_damage())
 	var ap := float(data.stats.ability_power)
 	var armor := float(data.stats.armor)
@@ -495,7 +590,17 @@ func _draw_unit_hover_info(data: BattleUnitData, mouse_pos: Vector2) -> void:
 	lines.append("AD: %d  AP: %d  Armor: %d  MR: %d" % [
 		int(ad), int(ap), int(armor), int(mr)
 	])
+	line_colors.append(Color(1.0, 0.85, 0.4))
 
+	# 6. Toc do danh
+	var base_as := data.stats.attack_speed
+	var eff_as := base_as
+	if data.modifiers != null:
+		eff_as = data.modifiers.get_modified_value(base_as, Modifier.Type.UNIT_ATTACK_SPEED)
+	lines.append("AS: %.2f/s (delay %.2fs)" % [eff_as, 1.0 / maxf(0.1, eff_as)])
+	line_colors.append(Color(0.95, 0.8, 0.6))
+
+	# 7. Trang bi
 	if not data.items.is_empty():
 		var item_names := PackedStringArray()
 		for it in data.items:
@@ -504,41 +609,44 @@ func _draw_unit_hover_info(data: BattleUnitData, mouse_pos: Vector2) -> void:
 		lines.append("Items: %s" % ", ".join(item_names))
 	else:
 		lines.append("Items: None")
+	line_colors.append(Color(0.9, 0.7, 1.0))
 
+	# 8. Ky nang & Sat thuong
 	if ability != null:
 		var dmg := _calc_ability_damage(data)
 		var style_str := ability.style_name()
-		lines.append("Ability: %s [%s]" % [ability.name, style_str])
+		lines.append("Skill: %s [%s]" % [ability.name, style_str])
+		line_colors.append(Color(0.4, 0.9, 1.0))
 		lines.append("Dmg: %d | %s" % [dmg, _get_ability_range_desc(ability)])
+		line_colors.append(Color(0.5, 0.85, 1.0))
 
-	var font_size := 14
-	var max_w := 0.0
+	# 9. Huong dan thao tac
+	lines.append("[R-Click unit to inspect | R-Click empty to close]")
+	line_colors.append(Color(0.55, 0.62, 0.72))
+
+	var font_size := 12
+	var line_spacing := 15.0
+	var max_w := 240.0
 	for line in lines:
 		var w := FONT.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 		if w > max_w:
 			max_w = w
-	var box_w := max_w + 14.0
-	var box_h := float(lines.size()) * 16.0 + 8.0
-	var box_pos := mouse_pos
+	var box_w := max_w + 16.0
+	var box_h := float(lines.size()) * line_spacing + 10.0
 
 	var box_rect := Rect2(box_pos, Vector2(box_w, box_h))
-	draw_rect(box_rect, Color(0.04, 0.05, 0.08, 0.92), true)
+	draw_rect(box_rect, Color(0.04, 0.05, 0.09, 0.93), true)
 	draw_rect(box_rect, team_col, false, 1.5)
 
+	# Header tint bar
+	var header_rect := Rect2(box_pos, Vector2(box_w, line_spacing + 3.0))
+	draw_rect(header_rect, Color(team_col.r, team_col.g, team_col.b, 0.20), true)
+	draw_line(box_pos + Vector2(0, line_spacing + 3.0), box_pos + Vector2(box_w, line_spacing + 3.0), Color(team_col.r, team_col.g, team_col.b, 0.5), 1.0)
+
 	for idx in lines.size():
-		var col := Color.WHITE
-		if idx == 0:
-			col = team_col
-		elif idx == 1:
-			col = Color(0.4, 0.9, 0.4)
-		elif idx == 2:
-			col = Color(1.0, 0.85, 0.4)
-		elif idx == 3:
-			col = Color(0.9, 0.7, 1.0)
-		elif idx >= 4:
-			col = Color(0.4, 0.9, 1.0)
-		var line_y := box_pos.y + 14.0 + float(idx) * 16.0
-		draw_string(FONT, Vector2(box_pos.x + 7.0, line_y), lines[idx], HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, col)
+		var col: Color = line_colors[idx]
+		var line_y := box_pos.y + 13.0 + float(idx) * line_spacing
+		draw_string(FONT, Vector2(box_pos.x + 8.0, line_y), lines[idx], HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, col)
 
 
 func _get_ability_range_desc(ability: BattleAbility) -> String:
