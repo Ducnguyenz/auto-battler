@@ -18,20 +18,32 @@ extends Node2D
 
 const FONT: Font = preload("res://assets/fonts/m5x7.ttf")
 
-const GRID_COLOR := Color(1, 1, 1, 0.08)
-const SOLID_COLOR := Color(1, 0.2, 0.2, 0.18)
-const PLAYER_BLOCK := Color(0.2, 0.8, 1.0, 0.22)
-const ENEMY_BLOCK := Color(1.0, 0.55, 0.2, 0.22)
-const STUCK_BLOCK := Color(1.0, 0.15, 0.15, 0.4)
-const ATTACK_BLOCK := Color(1.0, 0.95, 0.2, 0.35)
-const PLAYER_PATH := Color(0.4, 0.9, 1.0, 0.9)
-const ENEMY_PATH := Color(1.0, 0.45, 0.35, 0.9)
+## Mau sac cac o hien thi duoc thiet ke doc lap, khong trung lap:
+const GRID_COLOR := Color(1, 1, 1, 0.06)
+const SOLID_COLOR := Color(0.20, 0.23, 0.30, 0.50)    # Xam da tram (chuong ngai vat)
+const SOLID_BORDER := Color(0.35, 0.40, 0.50, 0.75)   # Vien xam da
 
-const AOE_COLOR := Color(1.0, 0.45, 0.15)
-const CLEAVE_COLOR := Color(1.0, 0.85, 0.2)
-const PIERCE_COLOR := Color(0.2, 0.85, 1.0)
-const SPREAD_COLOR := Color(0.3, 1.0, 0.5)
-const ORB_COLOR := Color(0.85, 0.4, 1.0)
+# Phe va trang thai unit tren o co:
+const PLAYER_BLOCK := Color(0.18, 0.68, 1.0, 0.25)    # Xanh lam nhat (Player)
+const ENEMY_BLOCK := Color(1.0, 0.56, 0.12, 0.25)     # Cam ho phach (Enemy)
+const STUCK_BLOCK := Color(0.46, 0.38, 0.34, 0.50)    # Nau tro (Bi ket/stuck)
+const ATTACK_BLOCK := Color(1.0, 0.88, 0.20, 0.35)    # Vang sang (Dang danh)
+const CAST_BLOCK := Color(0.75, 0.35, 0.90, 0.40)      # Tim phong lan (Dang dung chieu)
+
+# Path di chuyen cua phe:
+const PLAYER_PATH := Color(0.25, 0.80, 1.0, 0.90)     # Xanh lam
+const ENEMY_PATH := Color(1.0, 0.55, 0.20, 0.90)      # Cam
+
+# Muc tieu bi focus (Doc quyen MAU DO tuoi - khong trung mau voi bat ky o nao khac):
+const TARGET_COLOR := Color(1.0, 0.18, 0.18, 0.95)    # Do tuoi
+const TARGET_FILL := Color(1.0, 0.15, 0.15, 0.32)     # Nen do trong suot
+
+# 5 Style ky nang voi 5 mau rieng biet:
+const AOE_COLOR := Color(0.96, 0.20, 0.58)             # Magenta / Hong sen (No vung)
+const CLEAVE_COLOR := Color(0.70, 0.92, 0.15)          # Lime / Xanh non chuoi (Chem lan)
+const PIERCE_COLOR := Color(0.08, 0.85, 1.0)           # Laser Cyan / Xanh lo (Ban xuyen)
+const SPREAD_COLOR := Color(0.05, 0.90, 0.45)          # Mint Emerald / Xanh ngoc (Ban tia)
+const ORB_COLOR := Color(0.68, 0.32, 1.0)              # Royal Purple / Tim dam (Cau bay)
 
 var handler: BattleHandler
 var selected_unit: BattleUnitData = null
@@ -148,15 +160,16 @@ func _draw() -> void:
 		draw_line(Vector2(offset.x, py),
 			Vector2(offset.x + float(size.x) * cell.x, py), GRID_COLOR, 1.0)
 
-	# 2) O bi chan (solid)
+	# 2) O bi chan (solid) - mau xam da tram
 	if handler.battle_nav != null:
 		for y in size.y:
 			for x in size.x:
 				var tile := Vector2i(x, y)
 				if not handler.battle_nav.is_solid(tile):
 					continue
-				draw_rect(Rect2(offset + Vector2(tile) * cell, cell),
-					SOLID_COLOR, true)
+				var s_rect := Rect2(offset + Vector2(tile) * cell, cell)
+				draw_rect(s_rect, SOLID_COLOR, true)
+				draw_rect(s_rect, SOLID_BORDER, false, 1.0)
 
 	var active_units := _get_active_units()
 	if active_units.is_empty():
@@ -184,7 +197,7 @@ func _draw() -> void:
 		elif data.state == BattleUnitData.State.AUTO_ATTACK:
 			block_color = ATTACK_BLOCK
 		elif data.state == BattleUnitData.State.CAST:
-			block_color = Color(1.0, 0.3, 0.9, 0.45)
+			block_color = CAST_BLOCK
 		var block_rect := Rect2(offset + Vector2(data.tile) * cell, cell)
 		draw_rect(block_rect, block_color, true)
 		draw_rect(block_rect, block_color.lightened(0.35), false, 1.0)
@@ -285,40 +298,35 @@ func _draw_target_focus(data: BattleUnitData, offset: Vector2, cell: Vector2) ->
 	var tgt := data.target
 	var from_pos := data.pos - global_position
 	var to_pos := tgt.pos - global_position
-	var tgt_col := Color(1.0, 0.32, 0.22, 0.95)
 	var tgt_rect := Rect2(offset + Vector2(tgt.tile) * cell, cell)
 
-	# 1. Khung ngam (Reticle) tren o cua Target dang bi focus
-	draw_rect(tgt_rect, Color(1.0, 0.2, 0.1, 0.18), true)
-	draw_rect(tgt_rect, tgt_col, false, 1.5)
+	# 1. O mau do (Red tile) cho Target - khong can ghi chu
+	draw_rect(tgt_rect, TARGET_FILL, true)
+	draw_rect(tgt_rect, TARGET_COLOR, false, 2.0)
 	var corner_len := cell.x * 0.28
 	var tl := tgt_rect.position
 	var tr := tgt_rect.position + Vector2(tgt_rect.size.x, 0)
 	var bl := tgt_rect.position + Vector2(0, tgt_rect.size.y)
 	var br := tgt_rect.position + tgt_rect.size
-	draw_line(tl, tl + Vector2(corner_len, 0), tgt_col, 2.5)
-	draw_line(tl, tl + Vector2(0, corner_len), tgt_col, 2.5)
-	draw_line(tr, tr - Vector2(corner_len, 0), tgt_col, 2.5)
-	draw_line(tr, tr + Vector2(0, corner_len), tgt_col, 2.5)
-	draw_line(bl, bl + Vector2(corner_len, 0), tgt_col, 2.5)
-	draw_line(bl, bl - Vector2(0, corner_len), tgt_col, 2.5)
-	draw_line(br, br - Vector2(corner_len, 0), tgt_col, 2.5)
-	draw_line(br, br - Vector2(0, corner_len), tgt_col, 2.5)
-
-	# Label nho "TARGET" ngay tren o muc tieu
-	var lbl_pos := tgt_rect.position + Vector2(2.0, -4.0)
-	_draw_debug_label(lbl_pos, "TARGET", tgt_col)
+	draw_line(tl, tl + Vector2(corner_len, 0), TARGET_COLOR, 2.5)
+	draw_line(tl, tl + Vector2(0, corner_len), TARGET_COLOR, 2.5)
+	draw_line(tr, tr - Vector2(corner_len, 0), TARGET_COLOR, 2.5)
+	draw_line(tr, tr + Vector2(0, corner_len), TARGET_COLOR, 2.5)
+	draw_line(bl, bl + Vector2(corner_len, 0), TARGET_COLOR, 2.5)
+	draw_line(bl, bl - Vector2(0, corner_len), TARGET_COLOR, 2.5)
+	draw_line(br, br - Vector2(corner_len, 0), TARGET_COLOR, 2.5)
+	draw_line(br, br - Vector2(0, corner_len), TARGET_COLOR, 2.5)
 
 	# 2. Line noi tu unit dang inspect toi target voi mui ten chi huong
 	var diff := to_pos - from_pos
 	if diff.length_squared() > 16.0:
-		draw_line(from_pos, to_pos, Color(1.0, 0.35, 0.25, 0.85), 2.0, true)
+		draw_line(from_pos, to_pos, Color(TARGET_COLOR.r, TARGET_COLOR.g, TARGET_COLOR.b, 0.85), 2.0, true)
 		var dir := diff.normalized()
 		var arrow_tip := to_pos - dir * (cell.x * 0.38)
 		var perp := Vector2(-dir.y, dir.x)
 		var p1 := arrow_tip - dir * 8.0 + perp * 5.0
 		var p2 := arrow_tip - dir * 8.0 - perp * 5.0
-		draw_colored_polygon(PackedVector2Array([arrow_tip, p1, p2]), tgt_col)
+		draw_colored_polygon(PackedVector2Array([arrow_tip, p1, p2]), TARGET_COLOR)
 
 
 func _draw_path_tiles(data: BattleUnitData, offset: Vector2, cell: Vector2, is_hovered: bool) -> void:
@@ -335,15 +343,21 @@ func _draw_path_tiles(data: BattleUnitData, offset: Vector2, cell: Vector2, is_h
 			var is_dest := (step_idx == data.path.size() - 1)
 			var t_rect := Rect2(offset + Vector2(t) * cell, cell)
 			if is_dest:
-				draw_rect(t_rect, Color(0.2, 1.0, 0.5, 0.28 if is_hovered else 0.12), true)
-				draw_rect(t_rect, Color(0.2, 1.0, 0.5, 0.95 if is_hovered else 0.45), false, 1.5)
-				if is_hovered:
-					draw_string(FONT, t_center + Vector2(-10, 4), "GOAL", HORIZONTAL_ALIGNMENT_CENTER, -1, 11, Color(0.2, 1.0, 0.5))
+				# O dich den: vien dam cung mau voi phe, bieu tuong kim cuong (khong can chu)
+				draw_rect(t_rect, Color(color.r, color.g, color.b, 0.32 if is_hovered else 0.15), true)
+				draw_rect(t_rect, color, false, 2.0)
+				var r := 4.0
+				draw_colored_polygon(PackedVector2Array([
+					t_center + Vector2(0, -r),
+					t_center + Vector2(r, 0),
+					t_center + Vector2(0, r),
+					t_center + Vector2(-r, 0)
+				]), color)
 			else:
-				draw_rect(t_rect, Color(color.r, color.g, color.b, 0.20 if is_hovered else 0.08), true)
-				draw_rect(t_rect, Color(color.r, color.g, color.b, 0.75 if is_hovered else 0.25), false, 1.0)
-				if is_hovered:
-					draw_string(FONT, t_center + Vector2(-3, 4), str(step_idx), HORIZONTAL_ALIGNMENT_CENTER, -1, 13, color)
+				# Cac buoc di chuyen: cham tron nho, o vien nhe (khong can chu/so lam roi mat)
+				draw_rect(t_rect, Color(color.r, color.g, color.b, 0.16 if is_hovered else 0.08), true)
+				draw_rect(t_rect, Color(color.r, color.g, color.b, 0.55 if is_hovered else 0.20), false, 1.0)
+				draw_circle(t_center, 2.5, Color(color.r, color.g, color.b, 0.85))
 	if points.size() > 1:
 		draw_polyline(points, Color(color.r, color.g, color.b, 0.9 if is_hovered else 0.45), 1.5 if is_hovered else 1.0, true)
 
@@ -375,7 +389,6 @@ func _draw_ability_grid(data: BattleUnitData, offset: Vector2, cell: Vector2, si
 	if ability == null:
 		return
 	var facing_left := data.flip
-	var dmg := _calc_ability_damage(data)
 
 	match ability.style:
 		BattleAbility.Style.AREA_BURST:
@@ -393,10 +406,6 @@ func _draw_ability_grid(data: BattleUnitData, offset: Vector2, cell: Vector2, si
 						var t_rect := Rect2(offset + Vector2(t) * cell, cell)
 						draw_rect(t_rect, Color(AOE_COLOR.r, AOE_COLOR.g, AOE_COLOR.b, 0.28 if is_highlight else 0.08), true)
 						draw_rect(t_rect, Color(AOE_COLOR.r, AOE_COLOR.g, AOE_COLOR.b, 0.90 if is_highlight else 0.30), false, 1.0)
-			if is_highlight:
-				var label := "%s: AoE %.1f tiles (%d dmg)" % [ability.name, ability.burst_radius_tiles, dmg]
-				var c_pos := offset + (Vector2(center_tile) + Vector2(0.5, -float(r_int) - 0.2)) * cell
-				_draw_debug_label(c_pos, label, AOE_COLOR)
 
 		BattleAbility.Style.CLEAVE:
 			var dir := Vector2i.LEFT if facing_left else Vector2i.RIGHT
@@ -411,10 +420,6 @@ func _draw_ability_grid(data: BattleUnitData, offset: Vector2, cell: Vector2, si
 				var t_rect := Rect2(offset + Vector2(t) * cell, cell)
 				draw_rect(t_rect, Color(CLEAVE_COLOR.r, CLEAVE_COLOR.g, CLEAVE_COLOR.b, 0.32 if is_highlight else 0.10), true)
 				draw_rect(t_rect, Color(CLEAVE_COLOR.r, CLEAVE_COLOR.g, CLEAVE_COLOR.b, 0.95 if is_highlight else 0.35), false, 1.2)
-			if is_highlight:
-				var label := "%s: Cleave %d tiles (%d dmg)" % [ability.name, ability.cleave_tiles, dmg]
-				var l_pos := offset + (Vector2(data.tile) + Vector2(0.5, -0.6)) * cell
-				_draw_debug_label(l_pos, label, CLEAVE_COLOR)
 
 		BattleAbility.Style.PIERCING_ARROW:
 			var target := data.target if (data.target != null and not data.target.is_dead()) else null
@@ -436,9 +441,8 @@ func _draw_ability_grid(data: BattleUnitData, offset: Vector2, cell: Vector2, si
 				draw_rect(t_rect, Color(PIERCE_COLOR.r, PIERCE_COLOR.g, PIERCE_COLOR.b, 0.30 if is_highlight else 0.08), true)
 				draw_rect(t_rect, Color(PIERCE_COLOR.r, PIERCE_COLOR.g, PIERCE_COLOR.b, 0.90 if is_highlight else 0.30), false, 1.0)
 			if is_highlight:
-				var label := "%s: Line %d tiles (%d dmg)" % [ability.name, ability.range_tiles, dmg]
-				var l_pos := offset + (Vector2(data.tile) + Vector2(0.5, -0.6)) * cell
-				_draw_debug_label(l_pos, label, PIERCE_COLOR)
+				var start_pt := data.pos - global_position
+				draw_line(start_pt, start_pt + aim_v * (float(ability.range_tiles) * cell.x), Color(PIERCE_COLOR.r, PIERCE_COLOR.g, PIERCE_COLOR.b, 0.70), 1.5, true)
 
 		BattleAbility.Style.SPREAD_SHOT:
 			var target := data.target if (data.target != null and not data.target.is_dead()) else null
@@ -468,10 +472,6 @@ func _draw_ability_grid(data: BattleUnitData, offset: Vector2, cell: Vector2, si
 				var t_rect := Rect2(offset + Vector2(t) * cell, cell)
 				draw_rect(t_rect, Color(SPREAD_COLOR.r, SPREAD_COLOR.g, SPREAD_COLOR.b, 0.22 if is_highlight else 0.06), true)
 				draw_rect(t_rect, Color(SPREAD_COLOR.r, SPREAD_COLOR.g, SPREAD_COLOR.b, 0.85 if is_highlight else 0.25), false, 1.0)
-			if is_highlight:
-				var label := "%s: Fan %d proj (%d dmg)" % [ability.name, ability.projectile_count, dmg]
-				var l_pos := offset + (Vector2(data.tile) + Vector2(0.5, -0.6)) * cell
-				_draw_debug_label(l_pos, label, SPREAD_COLOR)
 
 		BattleAbility.Style.ORB_VOLLEY:
 			for other: BattleUnitData in active_units:
@@ -482,10 +482,21 @@ func _draw_ability_grid(data: BattleUnitData, offset: Vector2, cell: Vector2, si
 					var t_rect := Rect2(offset + Vector2(other.tile) * cell, cell)
 					draw_rect(t_rect, Color(ORB_COLOR.r, ORB_COLOR.g, ORB_COLOR.b, 0.30 if is_highlight else 0.10), true)
 					draw_rect(t_rect, Color(ORB_COLOR.r, ORB_COLOR.g, ORB_COLOR.b, 0.95 if is_highlight else 0.35), false, 1.2)
-			if is_highlight:
-				var label := "%s: %d Orbs (%d dmg)" % [ability.name, ability.orb_count, dmg]
-				var l_pos := offset + (Vector2(data.tile) + Vector2(0.5, -0.6)) * cell
-				_draw_debug_label(l_pos, label, ORB_COLOR)
+
+
+func _get_ability_color(style: BattleAbility.Style) -> Color:
+	match style:
+		BattleAbility.Style.AREA_BURST:
+			return AOE_COLOR
+		BattleAbility.Style.CLEAVE:
+			return CLEAVE_COLOR
+		BattleAbility.Style.PIERCING_ARROW:
+			return PIERCE_COLOR
+		BattleAbility.Style.SPREAD_SHOT:
+			return SPREAD_COLOR
+		BattleAbility.Style.ORB_VOLLEY:
+			return ORB_COLOR
+	return Color(1.0, 1.0, 1.0)
 
 
 func _draw_ability_shape(data: BattleUnitData, center: Vector2, cell: Vector2, is_highlight: bool) -> void:
@@ -567,7 +578,7 @@ func _draw_unit_hover_info(data: BattleUnitData, box_pos: Vector2) -> void:
 		lines.append("Target: %s (HP %d/%d, dist %d)" % [
 			t_name, int(data.target.hp), int(data.target.hp_max), t_dist
 		])
-		line_colors.append(Color(1.0, 0.45, 0.35))
+		line_colors.append(TARGET_COLOR)
 	else:
 		lines.append("Target: None (Searching)")
 		line_colors.append(Color(0.7, 0.7, 0.7))
@@ -619,10 +630,11 @@ func _draw_unit_hover_info(data: BattleUnitData, box_pos: Vector2) -> void:
 	if ability != null:
 		var dmg := _calc_ability_damage(data)
 		var style_str := ability.style_name()
+		var ab_col := _get_ability_color(ability.style)
 		lines.append("Skill: %s [%s]" % [ability.name, style_str])
-		line_colors.append(Color(0.4, 0.9, 1.0))
+		line_colors.append(ab_col)
 		lines.append("Dmg: %d | %s" % [dmg, _get_ability_range_desc(ability)])
-		line_colors.append(Color(0.5, 0.85, 1.0))
+		line_colors.append(ab_col.lightened(0.25))
 
 	# 9. Huong dan thao tac
 	lines.append("[R-Click unit to inspect | R-Click empty to close]")
