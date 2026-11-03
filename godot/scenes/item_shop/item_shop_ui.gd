@@ -163,7 +163,7 @@ func _build_ui() -> void:
 		var view := SLOT_VIEW.new() as ItemSlotView
 		view.name = "Slot%d" % i
 		var col := i % SLOT_COLUMNS
-		var row := i / SLOT_COLUMNS
+		var row := int(float(i) / float(SLOT_COLUMNS))
 		view.position = Vector2(6 + col * (SLOT_SIZE + SLOT_GAP), row * (SLOT_SIZE + SLOT_GAP))
 		view.size = Vector2(SLOT_SIZE, SLOT_SIZE)
 		view.slot_index = i
@@ -570,11 +570,11 @@ func _over_sell(global_pos: Vector2) -> bool:
 		sell_area.get_tile_from_global(global_pos))
 
 
-func _on_item_right_clicked(owner: Object, item_index: int) -> void:
-	var rec := owner as UnitRec
+func _on_item_right_clicked(item_owner: Object, item_index: int) -> void:
+	var rec := item_owner as UnitRec
 	if rec == null:
 		# Trong tran icon ve theo BattleUnitData -> doi ve record goc.
-		var data := owner as BattleUnitData
+		var data := item_owner as BattleUnitData
 		if data != null:
 			rec = data.source_rec
 	if rec == null:

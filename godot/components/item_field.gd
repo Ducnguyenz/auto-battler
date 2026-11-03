@@ -154,18 +154,18 @@ func item_at(global_pos: Vector2) -> Dictionary:
 	for entry: Dictionary in _entries:
 		if not (entry["rect"] as Rect2).has_point(global_pos):
 			continue
-		var owner: Object = entry["owner"]
+		var item_owner: Object = entry["owner"]
 		var index := int(entry["index"])
 		var stack: ItemInstance = null
-		if owner is UnitRec:
-			var rec := owner as UnitRec
+		if item_owner is UnitRec:
+			var rec := item_owner as UnitRec
 			if index >= 0 and index < rec.items.size():
 				stack = rec.items[index]
-		elif owner is BattleUnitData:
-			var data := owner as BattleUnitData
+		elif item_owner is BattleUnitData:
+			var data := item_owner as BattleUnitData
 			if index >= 0 and index < data.items.size():
 				stack = data.items[index]
 		if stack == null or stack.item == null:
 			continue
-		return {"owner": owner, "index": index, "stack": stack}
+		return {"owner": item_owner, "index": index, "stack": stack}
 	return {}

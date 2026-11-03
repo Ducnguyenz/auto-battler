@@ -110,25 +110,25 @@ func is_mouse_over_tooltip() -> bool:
 # vua hien bi node kia an mat - moi ben chi tat cai minh da bat.
 # `owner == null` = lenh ep buoc (dung cho hide_all / code cu).
 # ---------------------------------------------------------------------------
-func show_hover_item(item: Item, at: Vector2, owner: Object = null) -> void:
+func show_hover_item(item: Item, at: Vector2, requester: Object = null) -> void:
 	if item == null:
 		return
-	_hover_owner = owner
+	_hover_owner = requester
 	popup_2.show_popup(make_item_tooltip(item), at, false)
 
 
-func hide_hover_item(owner: Object = null) -> void:
-	if owner != null and _hover_owner != null and owner != _hover_owner:
+func hide_hover_item(requester: Object = null) -> void:
+	if requester != null and _hover_owner != null and requester != _hover_owner:
 		return
 	_hover_owner = null
 	if popup_2 != null:
 		popup_2.hide_popup()
 
 
-func show_hover_trait(trait_data: Trait, at: Vector2, owner: Object = null) -> void:
+func show_hover_trait(trait_data: Trait, at: Vector2, requester: Object = null) -> void:
 	if trait_data == null:
 		return
-	_hover_owner = owner
+	_hover_owner = requester
 	popup_2.show_popup(make_trait_tooltip(trait_data), at, false)
 
 

@@ -68,6 +68,8 @@ func _attach_to_hud(hud: CanvasLayer) -> bool:
 		_add_tooltip_trigger(hud, arena, handler)
 	if hud.get_node_or_null(BATTLE_RESULT_NODE) == null:
 		_add_battle_result(hud, handler)
+	if handler != null and handler.has_method("is_debug_ui_active") and handler.is_debug_ui_active():
+		hud.visible = false
 	return true
 
 

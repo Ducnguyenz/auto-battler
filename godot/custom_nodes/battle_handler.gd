@@ -132,7 +132,7 @@ func _ready() -> void:
 	battle_nav_debug.name = "BattleNavigationDebug"
 	battle_nav_debug.handler = self
 	add_child(battle_nav_debug)
-	battle_nav_debug.set_debug_visible(_nav_debug_enabled())
+	set_debug_ui_visible(_nav_debug_enabled())
 
 
 ## So unit cua doi hinh. Luc chuan bi tinh theo arena; trong tran lay tu
@@ -247,6 +247,8 @@ func get_field_tile(team: UnitStats.Team, world_pos: Vector2) -> Vector2i:
 # API luoi CHUNG 16x14 (dung cho navigation / train AI)
 # ---------------------------------------------------------------------------
 func get_battle_grid() -> BattleGrid:
+	if battle_grid == null and arena != null and enemy_area != null:
+		battle_grid = BattleGrid.from_areas(arena, enemy_area)
 	return battle_grid
 
 
@@ -342,12 +344,11 @@ func get_battle_log_path() -> String:
 # ---------------------------------------------------------------------------
 # Vong doi tran
 # ---------------------------------------------------------------------------
-## Debug nhanh: B bat/tat path, Q loai player, E loai enemy.
+## Debug nhanh: B bat/tat debug va an/hien UI, Q loai player, E loai enemy.
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
-		if event.physical_keycode == KEY_B:
-			if battle_nav_debug != null:
-				battle_nav_debug.toggle()
+		if event.physical_keycode == KEY_B or event.keycode == KEY_B:
+			toggle_debug_ui()
 			return
 	if not _active:
 		return
@@ -356,6 +357,69 @@ func _unhandled_input(event: InputEvent) -> void:
 			remove_team(UnitStats.Team.PLAYER)
 		elif event.physical_keycode == KEY_E:
 			remove_team(UnitStats.Team.ENEMY)
+
+
+## Bat / tat debug navigation va an / hien toan bo UI (shop, item, trait, HUD).
+func toggle_debug_ui() -> void:
+	if battle_nav_debug != null:
+		battle_nav_debug.toggle()
+		_apply_debug_ui_state(battle_nav_debug.visible)
+	else:
+		var hud := get_hud()
+		if hud != null:
+			hud.visible = not hud.visible
+
+
+## Dat trang thai debug navigation va an / hien UI.
+func set_debug_ui_visible(is_debug: bool) -> void:
+	if battle_nav_debug != null:
+		battle_nav_debug.set_debug_visible(is_debug)
+	_apply_debug_ui_state(is_debug)
+
+
+## Kiem tra che do debug navigation + an UI co dang bat khong.
+func is_debug_ui_active() -> bool:
+	return battle_nav_debug != null and battle_nav_debug.visible
+
+
+## Lay CanvasLayer HUD cua arena.
+func get_hud() -> CanvasLayer:
+	if arena != null:
+		var curr: Node = arena
+		while curr != null:
+			var h := curr.get_node_or_null("HUD") as CanvasLayer
+			if h != null:
+				return h
+			curr = curr.get_parent()
+	if is_inside_tree():
+		return get_tree().root.find_child("HUD", true, false) as CanvasLayer
+	return null
+
+
+func _apply_debug_ui_state(is_debug: bool) -> void:
+	var hud := get_hud()
+	if hud != null:
+		hud.visible = not is_debug
+		for child_name in ["Shop", "ItemShopUI", "Traits"]:
+			var c := hud.get_node_or_null(child_name) as CanvasItem
+			if c != null:
+				c.visible = not is_debug
+	else:
+		_set_ui_node_visible("Shop", not is_debug)
+		_set_ui_node_visible("ItemShopUI", not is_debug)
+		_set_ui_node_visible("Traits", not is_debug)
+	if is_debug:
+		var tooltip_handler := get_node_or_null("/root/TooltipHandler")
+		if tooltip_handler != null and tooltip_handler.has_method("hide_all"):
+			tooltip_handler.hide_all()
+
+
+func _set_ui_node_visible(node_name: String, is_vis: bool) -> void:
+	if not is_inside_tree():
+		return
+	var target_node := get_tree().root.find_child(node_name, true, false) as CanvasItem
+	if target_node != null:
+		target_node.visible = is_vis
 
 
 var _last_phase: GameState.Phase = GameState.Phase.PREPARATION

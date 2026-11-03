@@ -42,7 +42,15 @@ func _on_popup_visibility_changed() -> void:
 		_shown = false
 
 
+func _is_debug_active() -> bool:
+	if battle_handler != null and battle_handler.has_method("is_debug_ui_active"):
+		return battle_handler.is_debug_ui_active()
+	return false
+
+
 func _unhandled_input(event: InputEvent) -> void:
+	if _is_debug_active():
+		return
 	if not (event is InputEventMouseButton):
 		return
 	# Dang keo unit: chuot phai la HUY KEO (UnitField), khong mo inspect.
@@ -90,6 +98,11 @@ func _process(delta: float) -> void:
 	if handler == null:
 		return
 
+	if _is_debug_active():
+		_locked_source = null
+		_reset(handler)
+		return
+
 	# Dang keo unit -> khong hien tooltip nao.
 	if unit_field != null and unit_field.is_dragging():
 		_locked_source = null
@@ -120,8 +133,8 @@ func _process(delta: float) -> void:
 	# 1) Icon item dang mac (uu tien hon tooltip unit).
 	var icon := _equipped_item_at(world_pos)
 	if not icon.is_empty():
-		var owner: Object = icon["owner"]
-		var key := "item:%d:%d" % [owner.get_instance_id(), int(icon["index"])]
+		var item_owner: Object = icon["owner"]
+		var key := "item:%d:%d" % [item_owner.get_instance_id(), int(icon["index"])]
 		if key != _key:
 			_key = key
 			_hover_time = 0.0

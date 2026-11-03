@@ -1077,7 +1077,7 @@ func _cast_area_burst(data: BattleUnitData, ability: BattleAbility) -> void:
 			if dir_v.length_squared() < 0.01:
 				push_dir = Vector2i.LEFT if data.flip else Vector2i.RIGHT
 			else:
-				push_dir = Vector2i(signi(roundf(dir_v.x)), signi(roundf(dir_v.y)))
+				push_dir = Vector2i(signi(roundi(dir_v.x)), signi(roundi(dir_v.y)))
 			if push_dir == Vector2i.ZERO:
 				push_dir = Vector2i.LEFT if data.flip else Vector2i.RIGHT
 			_knockback(data, other, push_dir, ability)
