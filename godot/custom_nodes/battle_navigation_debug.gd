@@ -325,11 +325,11 @@ func _draw_unit_hover_info(data: BattleUnitData, mouse_pos: Vector2) -> void:
 	var lines := PackedStringArray()
 	lines.append("[%s] (%s)" % [data.stats.name, team_str])
 	lines.append("HP: %d/%d  Shield: %d  MP: %d/%d" % [
-		int(data.hp), int(data.max_hp), int(data.shield), int(data.mp), int(data.max_mp)
+		int(data.hp), int(data.hp_max), int(data.shield), int(data.mp), int(data.mp_max)
 	])
 	var ad := float(data.stats.get_attack_damage())
 	var ap := float(data.stats.ability_power)
-	var armor := float(data.stats.get_armor())
+	var armor := float(data.stats.armor)
 	var mr := float(data.stats.magic_resist)
 	if data.modifiers != null:
 		ad = data.modifiers.get_modified_value(ad, Modifier.Type.UNIT_AD)
