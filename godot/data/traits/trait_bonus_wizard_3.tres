@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="TraitBonus" format=3]
+
+[ext_resource type="Script" path="res://data/traits/trait_bonus.gd" id="1_0p76h"]
+[ext_resource type="Script" path="res://components/stat_modifier.gd" id="2_mfc8d"]
+[ext_resource type="Script" path="res://components/modifier_value.gd" id="3_47xva"]
+
+[sub_resource type="Resource" id="Resource_of8ia"]
+script = ExtResource("3_47xva")
+flat_value = 70.0
+source = "trait_bonus_wizard_3"
+
+[sub_resource type="Resource" id="Resource_nwedm"]
+script = ExtResource("2_mfc8d")
+type = 4
+value = SubResource("Resource_of8ia")
+
+[resource]
+script = ExtResource("1_0p76h")
+source = "trait_bonus_wizard_3"
+description = "+70 Ability Power."
+stat_modifiers = Array[ExtResource("2_mfc8d")]([SubResource("Resource_nwedm")])

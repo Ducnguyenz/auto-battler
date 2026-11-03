@@ -90,6 +90,6 @@ func _build_tooltip() -> String:
 		if effect != "":
 			lines.append("%d: %s" % [req, effect])
 		else:
-			lines.append("%d: Kích hoạt hiệu ứng hệ %s" % [req, trait_data.name])
+			lines.append("%d: Activates %s trait effect" % [req, trait_data.name])
 	return "\n".join(lines)
 

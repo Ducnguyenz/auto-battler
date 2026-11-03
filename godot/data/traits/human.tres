@@ -1,12 +1,17 @@
-[gd_resource type="Resource" script_class="Trait" load_steps=3 format=3]
+[gd_resource type="Resource" script_class="Trait" format=3]
 
 [ext_resource type="Script" path="res://data/traits/trait.gd" id="1_trait"]
-[ext_resource type="Texture2D" uid="uid://b38a313oxpfc3" path="res://assets/rpg_8x8/rpg_8x8/individual_8x8/coin.png" id="2_coin"]
+[ext_resource type="Texture2D" path="res://assets/rpg_8x8/rpg_8x8/individual_8x8/coin.png" id="2_coin"]
+[ext_resource type="Script" path="res://data/traits/trait_bonus.gd" id="3_gwd0b"]
+[ext_resource type="Resource" path="res://data/traits/trait_bonus_human_1.tres" id="4_w1ub2"]
+[ext_resource type="Resource" path="res://data/traits/trait_bonus_human_2.tres" id="5_wfru4"]
+[ext_resource type="Resource" path="res://data/traits/trait_bonus_human_3.tres" id="6_rb0m8"]
 
 [resource]
 script = ExtResource("1_trait")
 name = "Human"
 icon = ExtResource("2_coin")
-description = "Ordinary folk, fits into any team."
+description = "Resilient and disciplined, humans gain Max Health and Starting Mana."
 levels = 3
 unit_requirements = Array[int]([2, 4, 6])
+trait_bonuses = Array[ExtResource("3_gwd0b")]([ExtResource("4_w1ub2"), ExtResource("5_wfru4"), ExtResource("6_rb0m8")])

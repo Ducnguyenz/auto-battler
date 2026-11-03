@@ -73,6 +73,6 @@ func get_effect_text() -> String:
 			parts.append(stat_modifier.describe_full())
 	var text := ", ".join(parts)
 	if hp_threshold > 0.0:
-		text += " khi HP <= %d%%" % roundi(hp_threshold * 100.0)
+		text += " when HP <= %d%%" % roundi(hp_threshold * 100.0)
 	return text
 

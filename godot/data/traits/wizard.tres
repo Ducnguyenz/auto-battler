@@ -1,12 +1,17 @@
-[gd_resource type="Resource" script_class="Trait" load_steps=3 format=3]
+[gd_resource type="Resource" script_class="Trait" format=3]
 
 [ext_resource type="Script" path="res://data/traits/trait.gd" id="1_trait"]
-[ext_resource type="Texture2D" uid="uid://b38a313oxpfc3" path="res://assets/rpg_8x8/rpg_8x8/individual_8x8/coin.png" id="2_coin"]
+[ext_resource type="Texture2D" path="res://assets/rpg_8x8/rpg_8x8/individual_8x8/coin.png" id="2_coin"]
+[ext_resource type="Script" path="res://data/traits/trait_bonus.gd" id="3_intlr"]
+[ext_resource type="Resource" path="res://data/traits/trait_bonus_wizard_1.tres" id="4_8xrmf"]
+[ext_resource type="Resource" path="res://data/traits/trait_bonus_wizard_2.tres" id="5_1aoku"]
+[ext_resource type="Resource" path="res://data/traits/trait_bonus_wizard_3.tres" id="6_5wi5j"]
 
 [resource]
 script = ExtResource("1_trait")
 name = "Wizard"
 icon = ExtResource("2_coin")
-description = "Mage, master of magic power."
+description = "Masters of arcane arts gain bonus Ability Power."
 levels = 3
 unit_requirements = Array[int]([2, 4, 6])
+trait_bonuses = Array[ExtResource("3_intlr")]([ExtResource("4_8xrmf"), ExtResource("5_1aoku"), ExtResource("6_5wi5j")])

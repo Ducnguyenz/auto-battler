@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="TraitBonus" format=3]
+
+[ext_resource type="Script" path="res://data/traits/trait_bonus.gd" id="1_wljlk"]
+[ext_resource type="Script" path="res://components/stat_modifier.gd" id="2_l4n0o"]
+[ext_resource type="Script" path="res://components/modifier_value.gd" id="3_uiigo"]
+
+[sub_resource type="Resource" id="Resource_qyewr"]
+script = ExtResource("3_uiigo")
+flat_value = 8.0
+source = "trait_bonus_fighter_1"
+
+[sub_resource type="Resource" id="Resource_yuowg"]
+script = ExtResource("2_l4n0o")
+value = SubResource("Resource_qyewr")
+
+[resource]
+script = ExtResource("1_wljlk")
+source = "trait_bonus_fighter_1"
+description = "+8 Attack Damage."
+stat_modifiers = Array[ExtResource("2_l4n0o")]([SubResource("Resource_yuowg")])

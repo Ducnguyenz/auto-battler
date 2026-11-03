@@ -1,12 +1,14 @@
-[gd_resource type="Resource" script_class="Trait" load_steps=3 format=3]
+[gd_resource type="Resource" script_class="Trait" format=3]
 
 [ext_resource type="Script" path="res://data/traits/trait.gd" id="1_trait"]
-[ext_resource type="Texture2D" uid="uid://b38a313oxpfc3" path="res://assets/rpg_8x8/rpg_8x8/individual_8x8/coin.png" id="2_coin"]
+[ext_resource type="Texture2D" path="res://assets/rpg_8x8/rpg_8x8/individual_8x8/coin.png" id="2_coin"]
+[ext_resource type="Script" path="res://data/traits/trait_bonus.gd" id="3_1g87t"]
+[ext_resource type="Resource" path="res://data/traits/trait_bonus_noble_1.tres" id="4_fqdb8"]
 
 [resource]
 script = ExtResource("1_trait")
 name = "Noble"
 icon = ExtResource("2_coin")
-description = "Aristocrat, supports allies."
-levels = 1
+description = "Noble champions empower themselves with extra Health and Attack Damage."
 unit_requirements = Array[int]([1])
+trait_bonuses = Array[ExtResource("3_1g87t")]([ExtResource("4_fqdb8")])

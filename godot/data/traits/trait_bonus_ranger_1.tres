@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="TraitBonus" format=3]
+
+[ext_resource type="Script" path="res://data/traits/trait_bonus.gd" id="1_sxb1k"]
+[ext_resource type="Script" path="res://components/stat_modifier.gd" id="2_gkd5l"]
+[ext_resource type="Script" path="res://components/modifier_value.gd" id="3_hlqdf"]
+
+[sub_resource type="Resource" id="Resource_172fw"]
+script = ExtResource("3_hlqdf")
+type = 0
+percent_value = 0.2
+source = "trait_bonus_ranger_1"
+
+[sub_resource type="Resource" id="Resource_o3xsd"]
+script = ExtResource("2_gkd5l")
+type = 2
+value = SubResource("Resource_172fw")
+
+[resource]
+script = ExtResource("1_sxb1k")
+source = "trait_bonus_ranger_1"
+description = "+20% Attack Speed."
+stat_modifiers = Array[ExtResource("2_gkd5l")]([SubResource("Resource_o3xsd")])

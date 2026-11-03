@@ -182,7 +182,7 @@ func make_trait_tooltip(trait_data: Trait) -> DetailedTooltip:
 		if effect != "":
 			lines.append("[color=#fafa82]%d[/color]: %s" % [req, effect])
 		else:
-			lines.append("[color=#fafa82]%d[/color]: Kích hoạt hiệu ứng hệ %s" % [req, trait_data.name])
+			lines.append("[color=#fafa82]%d[/color]: Activates %s trait effect" % [req, trait_data.name])
 	data.details = "\n".join(lines)
 	data.min_size_x = 150.0
 	tooltip.setup(data)

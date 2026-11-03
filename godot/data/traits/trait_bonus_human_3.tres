@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="TraitBonus" format=3]
+
+[ext_resource type="Script" path="res://data/traits/trait_bonus.gd" id="1_1mp6j"]
+[ext_resource type="Script" path="res://components/stat_modifier.gd" id="2_kxgi2"]
+[ext_resource type="Script" path="res://components/modifier_value.gd" id="3_h2grl"]
+
+[sub_resource type="Resource" id="Resource_hpj00"]
+script = ExtResource("3_h2grl")
+flat_value = 150.0
+source = "trait_bonus_human_3"
+
+[sub_resource type="Resource" id="Resource_3rh6e"]
+script = ExtResource("2_kxgi2")
+type = 0
+value = SubResource("Resource_hpj00")
+
+[sub_resource type="Resource" id="Resource_ndvvg"]
+script = ExtResource("3_h2grl")
+flat_value = 45.0
+source = "trait_bonus_human_3"
+
+[sub_resource type="Resource" id="Resource_qq8fe"]
+script = ExtResource("2_kxgi2")
+type = 7
+value = SubResource("Resource_ndvvg")
+
+[resource]
+script = ExtResource("1_1mp6j")
+source = "trait_bonus_human_3"
+description = "+150 Max Health and +45 Starting Mana."
+stat_modifiers = Array[ExtResource("2_kxgi2")]([SubResource("Resource_3rh6e"), SubResource("Resource_qq8fe")])

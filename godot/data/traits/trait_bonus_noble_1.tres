@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="TraitBonus" format=3]
+
+[ext_resource type="Script" path="res://data/traits/trait_bonus.gd" id="1_bpbsd"]
+[ext_resource type="Script" path="res://components/stat_modifier.gd" id="2_or5if"]
+[ext_resource type="Script" path="res://components/modifier_value.gd" id="3_pqxk6"]
+
+[sub_resource type="Resource" id="Resource_r087d"]
+script = ExtResource("3_pqxk6")
+flat_value = 25.0
+source = "trait_bonus_noble_1"
+
+[sub_resource type="Resource" id="Resource_itvbs"]
+script = ExtResource("2_or5if")
+type = 0
+value = SubResource("Resource_r087d")
+
+[sub_resource type="Resource" id="Resource_w73vl"]
+script = ExtResource("3_pqxk6")
+flat_value = 6.0
+source = "trait_bonus_noble_1"
+
+[sub_resource type="Resource" id="Resource_dg35m"]
+script = ExtResource("2_or5if")
+value = SubResource("Resource_w73vl")
+
+[resource]
+script = ExtResource("1_bpbsd")
+source = "trait_bonus_noble_1"
+description = "+25 Max Health and +6 Attack Damage."
+stat_modifiers = Array[ExtResource("2_or5if")]([SubResource("Resource_itvbs"), SubResource("Resource_dg35m")])
