@@ -592,28 +592,20 @@ func _draw_unit_hover_info(data: BattleUnitData, box_pos: Vector2) -> void:
 	])
 	line_colors.append(Color(0.4, 0.95, 0.4))
 
-	# 5. Chi so chien dau co ban
+	# 5. Chi so chien dau cot loi (Thong nhat: ATK, AP, SPD, RNG)
 	var ad := float(data.stats.get_attack_damage())
 	var ap := float(data.stats.ability_power)
-	var armor := float(data.stats.armor)
-	var mr := float(data.stats.magic_resist)
 	if data.modifiers != null:
 		ad = data.modifiers.get_modified_value(ad, Modifier.Type.UNIT_AD)
 		ap = data.modifiers.get_modified_value(ap, Modifier.Type.UNIT_AP)
-		armor = data.modifiers.get_modified_value(armor, Modifier.Type.UNIT_ARMOR)
-		mr = data.modifiers.get_modified_value(mr, Modifier.Type.UNIT_MAGICRESIST)
-	lines.append("AD: %d  AP: %d  Armor: %d  MR: %d" % [
-		int(ad), int(ap), int(armor), int(mr)
-	])
-	line_colors.append(Color(1.0, 0.85, 0.4))
-
-	# 6. Toc do danh
 	var base_as := data.stats.attack_speed
 	var eff_as := base_as
 	if data.modifiers != null:
 		eff_as = data.modifiers.get_modified_value(base_as, Modifier.Type.UNIT_ATTACK_SPEED)
-	lines.append("AS: %.2f/s (delay %.2fs)" % [eff_as, 1.0 / maxf(0.1, eff_as)])
-	line_colors.append(Color(0.95, 0.8, 0.6))
+	lines.append("ATK: %d  |  AP: %d  |  SPD: %.2f/s  |  RNG: %d" % [
+		int(ad), int(ap), eff_as, rng
+	])
+	line_colors.append(Color(1.0, 0.85, 0.4))
 
 	# 7. Trang bi
 	if not data.items.is_empty():

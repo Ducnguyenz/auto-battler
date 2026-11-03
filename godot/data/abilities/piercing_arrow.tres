@@ -10,6 +10,7 @@ name = "Piercing Arrow"
 style = 0
 cast_anim = "shoot"
 sound = ExtResource("3_sound")
+description = "Ban mui ten xuyen thau gay {dmg} sat thuong len moi ke dich tren duong bay."
 damage_ratio = 1.6
 texture = ExtResource("2_tex")
 texture_angle = -45.0

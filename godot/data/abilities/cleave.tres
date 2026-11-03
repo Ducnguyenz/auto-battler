@@ -10,6 +10,7 @@ name = "Cleave"
 style = 2
 cast_anim = "attack"
 sound = ExtResource("3_sound")
+description = "Chem quet 3 o phia truoc gay {dmg} sat thuong va day lui 1 o."
 damage_ratio = 1.5
 texture = ExtResource("2_tex")
 texture_angle = -45.0

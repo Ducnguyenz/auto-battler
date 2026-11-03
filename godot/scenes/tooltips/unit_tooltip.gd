@@ -569,9 +569,9 @@ func _refresh() -> void:
 		_mp_bar.ratio = mp / mp_max
 		_mp_label.text = "%d / %d" % [roundi(mp), roundi(mp_max)]
 
-	# Stats (2 dong can xung, size 16)
-	_stats_line1.text = "ATK: %d      ARM: %d      SPD: %.2f" % [roundi(atk), roundi(armor), atk_speed]
-	_stats_line2.text = "AP:  %d      MR:  %d      RNG: %d" % [roundi(ap), roundi(mr), atk_range]
+	# Stats (2 dong can xung, size 16 - tap trung bo chi so cot loi)
+	_stats_line1.text = "ATK: %d        AP: %d" % [roundi(atk), roundi(ap)]
+	_stats_line2.text = "SPD: %.2f/s     RNG: %d" % [atk_speed, atk_range]
 
 	# Items
 	for i in ITEM_SLOTS:
