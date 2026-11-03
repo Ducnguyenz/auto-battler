@@ -9,9 +9,12 @@ extends Node2D
 ##   - luoi chung 16x14
 ##   - o dang bi chan (solid) mau do mo
 ##   - o cua TAT CA unit: player xanh, enemy cam, stuck do, attack vang
-##   - path hien tai cua tung unit
-##   - PHAM VI DAME KY NANG (AoE circle, Cleave cone, Pierce line, Fan cone, Orbs)
-##   - Debug card chi tiet khi hover chuot len unit (Stats, Items, Ability Dmg, Range)
+##   - CHUOT PHAI vao unit de KHOA XEM (Inspect):
+##       * Path di chuyen cua rieng unit do (tung o co so buoc 1, 2, 3...)
+##       * Pham vi dame ky nang (AoE, Cleave, Pierce, Spread, Orbs)
+##       * Tam danh co ban tren o co
+##       * Card thong so chi tiet (Stats, Items, Ability)
+##   - Chuot phai lai hoac chuot phai ra ngoai o trong de bo chon.
 
 const FONT: Font = preload("res://assets/fonts/m5x7.ttf")
 
@@ -31,6 +34,7 @@ const SPREAD_COLOR := Color(0.3, 1.0, 0.5)
 const ORB_COLOR := Color(0.85, 0.4, 1.0)
 
 var handler: BattleHandler
+var selected_unit: BattleUnitData = null
 var debug_hover_target: BattleUnitData = null
 
 
@@ -47,6 +51,8 @@ func toggle() -> void:
 func set_debug_visible(value: bool) -> void:
 	visible = value
 	set_process(value)
+	if not value:
+		selected_unit = null
 	if value:
 		queue_redraw()
 
@@ -54,6 +60,67 @@ func set_debug_visible(value: bool) -> void:
 func _process(_delta: float) -> void:
 	if visible:
 		queue_redraw()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not visible:
+		return
+	if not (event is InputEventMouseButton):
+		return
+	var mouse := event as InputEventMouseButton
+	if not mouse.pressed:
+		return
+
+	var world_pos := mouse.global_position
+	if mouse.button_index == MOUSE_BUTTON_RIGHT:
+		var clicked := _find_unit_at_position(world_pos)
+		if clicked != null:
+			if selected_unit == clicked:
+				selected_unit = null
+			else:
+				selected_unit = clicked
+			get_viewport().set_input_as_handled()
+			queue_redraw()
+		elif selected_unit != null:
+			selected_unit = null
+			get_viewport().set_input_as_handled()
+			queue_redraw()
+	elif mouse.button_index == MOUSE_BUTTON_LEFT:
+		if selected_unit != null:
+			var clicked := _find_unit_at_position(world_pos)
+			if clicked == null:
+				selected_unit = null
+				queue_redraw()
+
+
+func _find_unit_at_position(world_pos: Vector2) -> BattleUnitData:
+	if handler == null:
+		return null
+	var active_units := _get_active_units()
+	if active_units.is_empty():
+		return null
+
+	var grid := handler.get_battle_grid()
+	if grid != null and grid.is_valid():
+		var clicked_tile := grid.to_tile(world_pos)
+		if grid.is_in_bounds(clicked_tile):
+			for data: BattleUnitData in active_units:
+				if data != null and not data.is_dead() and data.tile == clicked_tile:
+					return data
+
+	# Kiem tra khoang cach toi tam sprite unit
+	var cell_size := grid.cell_size.x if (grid != null and grid.is_valid()) else 16.0
+	var best_unit: BattleUnitData = null
+	var best_dist := cell_size * 0.85
+	for data: BattleUnitData in active_units:
+		if data == null or data.is_dead():
+			continue
+		var dist := world_pos.distance_to(data.pos)
+		if dist < best_dist:
+			best_dist = dist
+			best_unit = data
+
+	return best_unit
 
 
 func _draw() -> void:
@@ -91,6 +158,18 @@ func _draw() -> void:
 	if active_units.is_empty():
 		return
 
+	# Xac dinh unit dang duoc inspect (Right-clicked hoac debug_hover_target cho test)
+	var inspected: BattleUnitData = selected_unit
+	if inspected != null and inspected.is_dead():
+		selected_unit = null
+		inspected = null
+	if inspected == null:
+		inspected = debug_hover_target
+		if inspected != null and inspected.is_dead():
+			inspected = null
+
+	var hovered_unit := _find_unit_at_position(get_global_mouse_position())
+
 	# 3) O dang dung cua tung unit + Mui ten huong mat tren o co
 	for data: BattleUnitData in active_units:
 		if data == null or data.is_dead():
@@ -107,48 +186,33 @@ func _draw() -> void:
 		draw_rect(block_rect, block_color.lightened(0.35), false, 1.0)
 		_draw_unit_facing(data, block_rect)
 
-	# 4) Path tim duong cua tung unit (Grid cells + connect line + step numbers)
-	var mouse_pos := get_local_mouse_position()
-	var hovered_data: BattleUnitData = null
-	var hovered_dist := 36.0
+		# Highlight o co cua unit duoc inspect hoac dang hover
+		if data == inspected:
+			draw_rect(block_rect, Color(1.0, 0.88, 0.25, 0.95), false, 2.0)
+		elif data == hovered_unit and inspected == null:
+			draw_rect(block_rect, Color(1.0, 1.0, 1.0, 0.50), false, 1.0)
 
-	for data: BattleUnitData in active_units:
-		if data == null or data.is_dead():
-			continue
-		var unit_pos := data.pos - global_position
-		var d := unit_pos.distance_to(mouse_pos)
-		if d < hovered_dist:
-			hovered_dist = d
-			hovered_data = data
+	# 4) CHI HIEN THI DI CHUYEN & CHIEU THUC CHO UNIT DUOC CHUOT PHAI (INSPECTED):
+	if inspected != null and not inspected.is_dead():
+		# Di chuyen (Path) cua rieng unit nay voi so buoc [1], [2], [3]...
+		if inspected.path.size() > 1:
+			_draw_path_tiles(inspected, offset, cell, true)
 
-	if debug_hover_target != null and not debug_hover_target.is_dead():
-		hovered_data = debug_hover_target
+		# Tam danh co ban tren o co
+		_draw_attack_range_tiles(inspected, offset, cell, size)
 
-	for data: BattleUnitData in active_units:
-		if data == null or data.is_dead() or data.path.size() <= 1:
-			continue
-		var is_hovered := (data == hovered_data)
-		_draw_path_tiles(data, offset, cell, is_hovered)
+		# Pham vi dame chieu thuc tren o co
+		if inspected.stats != null and inspected.stats.ability != null:
+			_draw_ability_grid(inspected, offset, cell, size, active_units, true)
 
-	# 5) Pham vi dame chieu & AoE cua unit (To mau cac o co tren luoi)
-	for data: BattleUnitData in active_units:
-		if data == null or data.is_dead() or data.stats == null or data.stats.ability == null:
-			continue
-		var is_casting := data.state == BattleUnitData.State.CAST
-		var is_hovered := (data == hovered_data)
-		if is_hovered:
-			continue # Se ve noi bat o buoc sau
-		_draw_ability_grid(data, offset, cell, size, active_units, is_casting)
-
-	# 6) Unit hover: highlight tam danh co ban theo O + chieu thuc + Debug card
-	if hovered_data != null and not hovered_data.is_dead():
-		# To mau cac O CO trong tam danh co ban (Grid-based Attack Range)
-		_draw_attack_range_tiles(hovered_data, offset, cell, size)
-		# Pham vi dame ky nang tren o co
-		if hovered_data.stats != null and hovered_data.stats.ability != null:
-			_draw_ability_grid(hovered_data, offset, cell, size, active_units, true)
 		# Card thong so chi tiet
-		_draw_unit_hover_info(hovered_data, mouse_pos)
+		var mouse_pos := get_local_mouse_position()
+		var card_pos := _calc_card_position(inspected, offset, cell, size, mouse_pos)
+		_draw_unit_hover_info(inspected, card_pos)
+	else:
+		# Ghi chu huong dan thao tac o mep duoi
+		var hint_pos := offset + Vector2(4.0, float(size.y) * cell.y + 12.0)
+		_draw_debug_label(hint_pos, "[Right-Click unit to inspect Path & Ability | Press B to toggle debug]", Color(0.75, 0.85, 1.0, 0.75))
 
 
 func _get_active_units() -> Array[BattleUnitData]:
@@ -362,6 +426,26 @@ func _draw_debug_label(pos: Vector2, text: String, color: Color) -> void:
 	draw_string(FONT, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
 
 
+func _calc_card_position(data: BattleUnitData, offset: Vector2, cell: Vector2, size: Vector2i, _mouse_pos: Vector2) -> Vector2:
+	var unit_local := data.pos - global_position
+	var box_w := 240.0
+	var box_h := 115.0
+
+	var pos_x: float
+	if data.tile.x < size.x / 2:
+		pos_x = unit_local.x + cell.x * 1.0
+	else:
+		pos_x = unit_local.x - cell.x * 1.0 - box_w
+
+	var pos_y := unit_local.y - box_h * 0.5
+	var min_x := offset.x + 4.0
+	var max_x := offset.x + float(size.x) * cell.x - box_w - 4.0
+	var min_y := offset.y + 4.0
+	var max_y := offset.y + float(size.y) * cell.y - box_h - 4.0
+
+	return Vector2(clampf(pos_x, min_x, max_x), clampf(pos_y, min_y, max_y))
+
+
 func _draw_unit_hover_info(data: BattleUnitData, mouse_pos: Vector2) -> void:
 	if data == null or data.stats == null:
 		return
@@ -410,7 +494,7 @@ func _draw_unit_hover_info(data: BattleUnitData, mouse_pos: Vector2) -> void:
 			max_w = w
 	var box_w := max_w + 14.0
 	var box_h := float(lines.size()) * 16.0 + 8.0
-	var box_pos := mouse_pos + Vector2(16, 16)
+	var box_pos := mouse_pos
 
 	var box_rect := Rect2(box_pos, Vector2(box_w, box_h))
 	draw_rect(box_rect, Color(0.04, 0.05, 0.08, 0.92), true)
