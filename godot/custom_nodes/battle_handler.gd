@@ -81,67 +81,67 @@ const ENEMY_TILES: Array[Vector2i] = [
 	Vector2i(0, 12),
 ]
 
-## Doi hinh enemy mac dinh: cac unit thuc thu kem trang bi tuong ung (phe khac).
+## Doi hinh enemy mac dinh: toan bo la Hero va khong co trang bi.
 const DEFAULT_ENEMY_LOADOUT: Array[Dictionary] = [
 	{
-		"unit": "res://data/units/bear.tres",
+		"unit": "res://data/units/hero.tres",
 		"tile": Vector2i(1, 1),
-		"items": ["res://data/items/fire_shield.tres", "res://data/items/plate_boot.tres"],
+		"items": [],
 	},
 	{
-		"unit": "res://data/units/knight.tres",
+		"unit": "res://data/units/hero.tres",
 		"tile": Vector2i(0, 2),
-		"items": ["res://data/items/sword.tres", "res://data/items/gold_visored_helm.tres"],
+		"items": [],
 	},
 	{
 		"unit": "res://data/units/hero.tres",
 		"tile": Vector2i(1, 3),
-		"items": ["res://data/items/fire_shield.tres", "res://data/items/belt.tres"],
+		"items": [],
 	},
 	{
-		"unit": "res://data/units/ninja.tres",
+		"unit": "res://data/units/hero.tres",
 		"tile": Vector2i(0, 4),
-		"items": ["res://data/items/crossed_blades.tres", "res://data/items/hastened_foot.tres"],
+		"items": [],
 	},
 	{
-		"unit": "res://data/units/demon.tres",
+		"unit": "res://data/units/hero.tres",
 		"tile": Vector2i(1, 5),
-		"items": ["res://data/items/blessed_ring.tres", "res://data/items/gem.tres"],
+		"items": [],
 	},
 	{
-		"unit": "res://data/units/bear.tres",
+		"unit": "res://data/units/hero.tres",
 		"tile": Vector2i(0, 6),
-		"items": ["res://data/items/belt.tres", "res://data/items/plate_boot.tres"],
+		"items": [],
 	},
 	{
-		"unit": "res://data/units/knight.tres",
+		"unit": "res://data/units/hero.tres",
 		"tile": Vector2i(1, 7),
-		"items": ["res://data/items/sword.tres", "res://data/items/amulet.tres"],
+		"items": [],
 	},
 	{
 		"unit": "res://data/units/hero.tres",
 		"tile": Vector2i(0, 8),
-		"items": ["res://data/items/gold_visored_helm.tres", "res://data/items/sword.tres"],
+		"items": [],
 	},
 	{
-		"unit": "res://data/units/ninja.tres",
+		"unit": "res://data/units/hero.tres",
 		"tile": Vector2i(1, 9),
-		"items": ["res://data/items/hastened_foot.tres", "res://data/items/sword.tres"],
+		"items": [],
 	},
 	{
-		"unit": "res://data/units/demon.tres",
+		"unit": "res://data/units/hero.tres",
 		"tile": Vector2i(0, 10),
-		"items": ["res://data/items/ring.tres", "res://data/items/crown_scepter.tres"],
+		"items": [],
 	},
 	{
-		"unit": "res://data/units/knight.tres",
+		"unit": "res://data/units/hero.tres",
 		"tile": Vector2i(1, 11),
-		"items": ["res://data/items/plate_boot.tres"],
+		"items": [],
 	},
 	{
 		"unit": "res://data/units/hero.tres",
 		"tile": Vector2i(0, 12),
-		"items": ["res://data/items/frost_ward.tres"],
+		"items": [],
 	},
 ]
 
