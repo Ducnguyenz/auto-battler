@@ -90,7 +90,11 @@ func _rebuild() -> void:
 			collected.append({"pos": rec.pos, "items": rec.get_items(), "owner": rec})
 	if battle_handler != null:
 		for data: BattleUnitData in battle_handler.player_units:
-			if data == null or data.items.is_empty():
+			if data == null or data.is_dead() or data.items.is_empty():
+				continue
+			collected.append({"pos": data.pos, "items": data.items, "owner": data})
+		for data: BattleUnitData in battle_handler.enemy_units:
+			if data == null or data.is_dead() or data.items.is_empty():
 				continue
 			collected.append({"pos": data.pos, "items": data.items, "owner": data})
 

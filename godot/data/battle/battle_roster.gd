@@ -64,6 +64,52 @@ static func build_enemy(stats: UnitStats, area: PlayArea,
 	return out
 
 
+## Du lieu doi hinh enemy gom nhieu loai unit va trang bi rieng biet.
+## `loadout`: Array[Dictionary], moi phan tu co:
+##   - "unit": UnitStats hoac String path (vd "res://data/units/bear.tres")
+##   - "tile": Vector2i (toa do LOCAL cua enemy_area)
+##   - "items": Array[Item] hoac Array[String] path (vd ["res://data/items/fire_shield.tres"])
+##   - "tier": int (tuy chon, mac dinh 1)
+static func build_enemy_team(area: PlayArea, loadout: Array[Dictionary],
+		team: UnitStats.Team = UnitStats.Team.ENEMY) -> Array[BattleUnitData]:
+	var out: Array[BattleUnitData] = []
+	if area == null:
+		return out
+	for i in loadout.size():
+		var cfg: Dictionary = loadout[i]
+		var stats: UnitStats = null
+		if cfg.has("unit"):
+			var u_val = cfg["unit"]
+			if u_val is UnitStats:
+				stats = u_val as UnitStats
+			elif u_val is String and ResourceLoader.exists(u_val):
+				stats = load(u_val) as UnitStats
+		if stats == null:
+			continue
+		var tile: Vector2i = cfg.get("tile", Vector2i.ZERO)
+		if not area.is_tile_in_bounds(tile):
+			continue
+		var data := BattleUnitData.new(stats, team)
+		data.id = 100000 + out.size()
+		data.pos = area.get_global_from_tile(tile)
+		data.anim = "idle"
+		data.flip = team == UnitStats.Team.ENEMY
+		
+		# Gan trang bi cho unit enemy
+		if cfg.has("items"):
+			var items_list: Array = cfg["items"]
+			for it_val in items_list:
+				var item_res: Item = null
+				if it_val is Item:
+					item_res = it_val as Item
+				elif it_val is String and ResourceLoader.exists(it_val):
+					item_res = load(it_val) as Item
+				if item_res != null:
+					data.items.append(ItemInstance.new(item_res))
+		out.append(data)
+	return out
+
+
 static func _records_of(area: PlayArea) -> Array[UnitRec]:
 	var out: Array[UnitRec] = []
 	if area == null or area.grid == null:
