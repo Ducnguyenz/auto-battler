@@ -91,7 +91,7 @@ func _draw() -> void:
 	if active_units.is_empty():
 		return
 
-	# 3) O dang dung cua tung unit
+	# 3) O dang dung cua tung unit + Mui ten huong mat tren o co
 	for data: BattleUnitData in active_units:
 		if data == null or data.is_dead():
 			continue
@@ -105,18 +105,9 @@ func _draw() -> void:
 		var block_rect := Rect2(offset + Vector2(data.tile) * cell, cell)
 		draw_rect(block_rect, block_color, true)
 		draw_rect(block_rect, block_color.lightened(0.35), false, 1.0)
+		_draw_unit_facing(data, block_rect)
 
-	# 4) Path tim duong cua tung unit
-	for data: BattleUnitData in active_units:
-		if data == null or data.is_dead() or data.path.size() <= 1:
-			continue
-		var points := PackedVector2Array()
-		for tile: Vector2i in data.path:
-			points.append(offset + (Vector2(tile) + Vector2(0.5, 0.5)) * cell)
-		var color := ENEMY_PATH if data.team == UnitStats.Team.ENEMY else PLAYER_PATH
-		draw_polyline(points, color, 1.5, true)
-
-	# 5) Pham vi dame chieu & AoE cua unit
+	# 4) Path tim duong cua tung unit (Grid cells + connect line + step numbers)
 	var mouse_pos := get_local_mouse_position()
 	var hovered_data: BattleUnitData = null
 	var hovered_dist := 36.0
@@ -133,31 +124,29 @@ func _draw() -> void:
 	if debug_hover_target != null and not debug_hover_target.is_dead():
 		hovered_data = debug_hover_target
 
-	# Ve cac chieu dang cast hoac subtle preview
+	for data: BattleUnitData in active_units:
+		if data == null or data.is_dead() or data.path.size() <= 1:
+			continue
+		var is_hovered := (data == hovered_data)
+		_draw_path_tiles(data, offset, cell, is_hovered)
+
+	# 5) Pham vi dame chieu & AoE cua unit (To mau cac o co tren luoi)
 	for data: BattleUnitData in active_units:
 		if data == null or data.is_dead() or data.stats == null or data.stats.ability == null:
 			continue
-		var unit_pos := data.pos - global_position
 		var is_casting := data.state == BattleUnitData.State.CAST
-		var is_hovered := data == hovered_data
+		var is_hovered := (data == hovered_data)
 		if is_hovered:
-			continue # Se ve noi bat nhat o buoc sau
-		if is_casting:
-			_draw_ability_shape(data, unit_pos, cell, true)
-		else:
-			# Ve pham vi mo (subtle) de xem do bao phu cua unit
-			_draw_ability_shape(data, unit_pos, cell, false)
+			continue # Se ve noi bat o buoc sau
+		_draw_ability_grid(data, offset, cell, size, active_units, is_casting)
 
-	# Ve unit duoc hover chuot: highlight dame chieu + tam danh + debug card
+	# 6) Unit hover: highlight tam danh co ban theo O + chieu thuc + Debug card
 	if hovered_data != null and not hovered_data.is_dead():
-		var h_pos := hovered_data.pos - global_position
-		# Tam danh co ban
-		if hovered_data.stats != null and hovered_data.stats.attack_range > 0:
-			var atk_range_px := float(hovered_data.stats.attack_range) * cell.x
-			draw_arc(h_pos, atk_range_px, 0.0, TAU, 36, Color(1, 1, 1, 0.35), 1.0)
-		# Pham vi dame ky nang
+		# To mau cac O CO trong tam danh co ban (Grid-based Attack Range)
+		_draw_attack_range_tiles(hovered_data, offset, cell, size)
+		# Pham vi dame ky nang tren o co
 		if hovered_data.stats != null and hovered_data.stats.ability != null:
-			_draw_ability_shape(hovered_data, h_pos, cell, true)
+			_draw_ability_grid(hovered_data, offset, cell, size, active_units, true)
 		# Card thong so chi tiet
 		_draw_unit_hover_info(hovered_data, mouse_pos)
 
@@ -199,7 +188,61 @@ func _calc_ability_damage(data: BattleUnitData) -> int:
 	return int(roundf(base_dmg + ap))
 
 
-func _draw_ability_shape(data: BattleUnitData, center: Vector2, cell: Vector2, is_highlight: bool) -> void:
+func _draw_unit_facing(data: BattleUnitData, block_rect: Rect2) -> void:
+	var dir := Vector2.LEFT if data.flip else Vector2.RIGHT
+	if data.target != null and not data.target.is_dead():
+		var d := data.target.tile - data.tile
+		if d != Vector2i.ZERO:
+			dir = Vector2(signf(float(d.x)), signf(float(d.y))).normalized()
+	var center := block_rect.get_center()
+	var tip := center + dir * (block_rect.size.x * 0.44)
+	var perp := Vector2(-dir.y, dir.x)
+	var p1 := tip - dir * 6.0 + perp * 4.0
+	var p2 := tip - dir * 6.0 - perp * 4.0
+	var col := Color(1.0, 1.0, 0.3, 0.95) if data.state == BattleUnitData.State.AUTO_ATTACK else Color(1.0, 1.0, 1.0, 0.8)
+	draw_colored_polygon(PackedVector2Array([tip, p1, p2]), col)
+
+
+func _draw_path_tiles(data: BattleUnitData, offset: Vector2, cell: Vector2, is_hovered: bool) -> void:
+	var color := ENEMY_PATH if data.team == UnitStats.Team.ENEMY else PLAYER_PATH
+	var points := PackedVector2Array()
+	for step_idx in data.path.size():
+		var t: Vector2i = data.path[step_idx]
+		var t_center := offset + (Vector2(t) + Vector2(0.5, 0.5)) * cell
+		points.append(t_center)
+		if step_idx > 0:
+			var t_rect := Rect2(offset + Vector2(t) * cell, cell)
+			draw_rect(t_rect, Color(color.r, color.g, color.b, 0.20 if is_hovered else 0.08), true)
+			draw_rect(t_rect, Color(color.r, color.g, color.b, 0.75 if is_hovered else 0.25), false, 1.0)
+			if is_hovered:
+				draw_string(FONT, t_center + Vector2(-3, 4), str(step_idx), HORIZONTAL_ALIGNMENT_CENTER, -1, 13, color)
+	if points.size() > 1:
+		draw_polyline(points, Color(color.r, color.g, color.b, 0.9 if is_hovered else 0.45), 1.5 if is_hovered else 1.0, true)
+
+
+func _draw_attack_range_tiles(data: BattleUnitData, offset: Vector2, cell: Vector2, size: Vector2i) -> void:
+	if data.stats == null or data.stats.attack_range <= 0:
+		return
+	var rng: int = data.stats.attack_range
+	var u_tile: Vector2i = data.tile
+	for dy in range(-rng, rng + 1):
+		for dx in range(-rng, rng + 1):
+			var t := u_tile + Vector2i(dx, dy)
+			if t.x < 0 or t.x >= size.x or t.y < 0 or t.y >= size.y:
+				continue
+			var in_rng := false
+			if handler != null and handler.battle_nav != null:
+				in_rng = handler.battle_nav.in_attack_range(u_tile, t, rng)
+			else:
+				in_rng = (absi(dx) + absi(dy)) <= rng
+			if in_rng:
+				var t_rect := Rect2(offset + Vector2(t) * cell, cell)
+				draw_rect(t_rect, Color(1.0, 1.0, 1.0, 0.12), true)
+				draw_rect(t_rect, Color(1.0, 1.0, 1.0, 0.38), false, 1.0)
+
+
+func _draw_ability_grid(data: BattleUnitData, offset: Vector2, cell: Vector2, size: Vector2i,
+		active_units: Array[BattleUnitData], is_highlight: bool) -> void:
 	var ability := data.stats.ability
 	if ability == null:
 		return
@@ -208,102 +251,106 @@ func _draw_ability_shape(data: BattleUnitData, center: Vector2, cell: Vector2, i
 
 	match ability.style:
 		BattleAbility.Style.AREA_BURST:
-			var radius_px := float(ability.burst_radius_tiles) * cell.x
-			var label := "%s: AoE %.1f (%d dmg)" % [ability.name, ability.burst_radius_tiles, dmg]
-			var fill := Color(AOE_COLOR.r, AOE_COLOR.g, AOE_COLOR.b, 0.22 if is_highlight else 0.06)
-			var outline := Color(AOE_COLOR.r, AOE_COLOR.g, AOE_COLOR.b, 0.9 if is_highlight else 0.25)
-			draw_circle(center, radius_px, fill)
-			draw_arc(center, radius_px, 0.0, TAU, 36, outline, 2.0 if is_highlight else 1.0)
+			var center_tile := data.tile
+			if ability.burst_on_target and data.target != null and not data.target.is_dead():
+				center_tile = data.target.tile
+			var r_tiles := ability.burst_radius_tiles
+			var r_int := int(ceil(r_tiles))
+			for dy in range(-r_int, r_int + 1):
+				for dx in range(-r_int, r_int + 1):
+					var t := center_tile + Vector2i(dx, dy)
+					if t.x < 0 or t.x >= size.x or t.y < 0 or t.y >= size.y:
+						continue
+					if Vector2(dx, dy).length() <= r_tiles + 0.35:
+						var t_rect := Rect2(offset + Vector2(t) * cell, cell)
+						draw_rect(t_rect, Color(AOE_COLOR.r, AOE_COLOR.g, AOE_COLOR.b, 0.28 if is_highlight else 0.08), true)
+						draw_rect(t_rect, Color(AOE_COLOR.r, AOE_COLOR.g, AOE_COLOR.b, 0.90 if is_highlight else 0.30), false, 1.0)
 			if is_highlight:
-				_draw_debug_label(center + Vector2(-radius_px, -radius_px - 4.0), label, AOE_COLOR)
+				var label := "%s: AoE %.1f tiles (%d dmg)" % [ability.name, ability.burst_radius_tiles, dmg]
+				var c_pos := offset + (Vector2(center_tile) + Vector2(0.5, -float(r_int) - 0.2)) * cell
+				_draw_debug_label(c_pos, label, AOE_COLOR)
 
 		BattleAbility.Style.CLEAVE:
-			var length_px := float(ability.cleave_tiles) * cell.x
-			var base_angle := PI if facing_left else 0.0
-			var half_sweep := deg_to_rad(ability.cleave_sweep) * 0.5
-			var start_angle := base_angle - half_sweep
-			var end_angle := base_angle + half_sweep
-			var fill := Color(CLEAVE_COLOR.r, CLEAVE_COLOR.g, CLEAVE_COLOR.b, 0.22 if is_highlight else 0.06)
-			var outline := Color(CLEAVE_COLOR.r, CLEAVE_COLOR.g, CLEAVE_COLOR.b, 0.9 if is_highlight else 0.25)
-
-			var poly := PackedVector2Array()
-			poly.append(center)
-			var segs := 16
-			for s in range(segs + 1):
-				var a := start_angle + (end_angle - start_angle) * (float(s) / float(segs))
-				poly.append(center + Vector2(cos(a), sin(a)) * length_px)
-			draw_colored_polygon(poly, fill)
-			draw_polyline(poly, outline, 2.0 if is_highlight else 1.0)
-			draw_line(poly[poly.size() - 1], center, outline, 2.0 if is_highlight else 1.0)
+			var dir := Vector2i.LEFT if facing_left else Vector2i.RIGHT
+			if data.target != null and not data.target.is_dead():
+				var d := data.target.tile - data.tile
+				if d != Vector2i.ZERO:
+					dir = Vector2i(signi(d.x), signi(d.y))
+			for s in range(1, ability.cleave_tiles + 1):
+				var t := data.tile + dir * s
+				if t.x < 0 or t.x >= size.x or t.y < 0 or t.y >= size.y:
+					continue
+				var t_rect := Rect2(offset + Vector2(t) * cell, cell)
+				draw_rect(t_rect, Color(CLEAVE_COLOR.r, CLEAVE_COLOR.g, CLEAVE_COLOR.b, 0.32 if is_highlight else 0.10), true)
+				draw_rect(t_rect, Color(CLEAVE_COLOR.r, CLEAVE_COLOR.g, CLEAVE_COLOR.b, 0.95 if is_highlight else 0.35), false, 1.2)
 			if is_highlight:
-				var label := "%s: Cleave %d (%d dmg)" % [ability.name, ability.cleave_tiles, dmg]
-				var l_offset := Vector2(-length_px * 0.7 if facing_left else length_px * 0.3, -length_px * 0.4)
-				_draw_debug_label(center + l_offset, label, CLEAVE_COLOR)
+				var label := "%s: Cleave %d tiles (%d dmg)" % [ability.name, ability.cleave_tiles, dmg]
+				var l_pos := offset + (Vector2(data.tile) + Vector2(0.5, -0.6)) * cell
+				_draw_debug_label(l_pos, label, CLEAVE_COLOR)
 
 		BattleAbility.Style.PIERCING_ARROW:
-			var length_px := float(ability.range_tiles) * cell.x
-			var hit_radius := ability.hit_radius
-			var dir := Vector2.LEFT if facing_left else Vector2.RIGHT
-			var perp := Vector2(-dir.y, dir.x)
-			var p1 := center + perp * hit_radius
-			var p2 := center - perp * hit_radius
-			var p3 := center + dir * length_px - perp * hit_radius
-			var p4 := center + dir * length_px + perp * hit_radius
-
-			var fill := Color(PIERCE_COLOR.r, PIERCE_COLOR.g, PIERCE_COLOR.b, 0.22 if is_highlight else 0.06)
-			var outline := Color(PIERCE_COLOR.r, PIERCE_COLOR.g, PIERCE_COLOR.b, 0.9 if is_highlight else 0.25)
-			draw_colored_polygon(PackedVector2Array([p1, p4, p3, p2]), fill)
-			draw_polyline(PackedVector2Array([p1, p4, p3, p2, p1]), outline, 2.0 if is_highlight else 1.0)
-			draw_line(center, center + dir * length_px, outline, 1.5)
+			var dir := Vector2i.LEFT if facing_left else Vector2i.RIGHT
+			if data.target != null and not data.target.is_dead():
+				var d := data.target.tile - data.tile
+				if absi(d.x) >= absi(d.y):
+					dir = Vector2i(signi(d.x), 0)
+				else:
+					dir = Vector2i(0, signi(d.y))
+			if dir == Vector2i.ZERO:
+				dir = Vector2i.LEFT if facing_left else Vector2i.RIGHT
+			for s in range(1, ability.range_tiles + 1):
+				var t := data.tile + dir * s
+				if t.x < 0 or t.x >= size.x or t.y < 0 or t.y >= size.y:
+					continue
+				var t_rect := Rect2(offset + Vector2(t) * cell, cell)
+				draw_rect(t_rect, Color(PIERCE_COLOR.r, PIERCE_COLOR.g, PIERCE_COLOR.b, 0.30 if is_highlight else 0.08), true)
+				draw_rect(t_rect, Color(PIERCE_COLOR.r, PIERCE_COLOR.g, PIERCE_COLOR.b, 0.90 if is_highlight else 0.30), false, 1.0)
 			if is_highlight:
-				var label := "%s: Line %d (%d dmg)" % [ability.name, ability.range_tiles, dmg]
-				var txt_pos := center + Vector2(-length_px if facing_left else 10.0, -hit_radius - 8.0)
-				_draw_debug_label(txt_pos, label, PIERCE_COLOR)
+				var label := "%s: Line %d tiles (%d dmg)" % [ability.name, ability.range_tiles, dmg]
+				var l_pos := offset + (Vector2(data.tile) + Vector2(0.5, -0.6)) * cell
+				_draw_debug_label(l_pos, label, PIERCE_COLOR)
 
 		BattleAbility.Style.SPREAD_SHOT:
-			var length_px := float(ability.range_tiles) * cell.x
-			var base_angle := PI if facing_left else 0.0
-			var half_cone := deg_to_rad(ability.spread_angle) * 0.5
-			var start_angle := base_angle - half_cone
-			var end_angle := base_angle + half_cone
-
-			var fill := Color(SPREAD_COLOR.r, SPREAD_COLOR.g, SPREAD_COLOR.b, 0.20 if is_highlight else 0.06)
-			var outline := Color(SPREAD_COLOR.r, SPREAD_COLOR.g, SPREAD_COLOR.b, 0.9 if is_highlight else 0.25)
-
-			var poly := PackedVector2Array()
-			poly.append(center)
-			var segs := 16
-			for s in range(segs + 1):
-				var a := start_angle + (end_angle - start_angle) * (float(s) / float(segs))
-				poly.append(center + Vector2(cos(a), sin(a)) * length_px)
-			draw_colored_polygon(poly, fill)
-			draw_polyline(poly, outline, 1.5 if is_highlight else 1.0)
-			draw_line(poly[poly.size() - 1], center, outline, 1.5 if is_highlight else 1.0)
-
-			if ability.projectile_count > 1:
-				for p in ability.projectile_count:
-					var t := float(p) / float(ability.projectile_count - 1)
-					var a := start_angle + (end_angle - start_angle) * t
-					draw_line(center, center + Vector2(cos(a), sin(a)) * length_px, outline, 1.0 if not is_highlight else 1.5)
+			var facing_dir := -1 if facing_left else 1
+			for s in range(1, ability.range_tiles + 1):
+				var half_w := int(roundf(float(s) * tan(deg_to_rad(ability.spread_angle * 0.5))))
+				half_w = maxi(half_w, 1)
+				for w in range(-half_w, half_w + 1):
+					var t := data.tile + Vector2i(facing_dir * s, w)
+					if t.x < 0 or t.x >= size.x or t.y < 0 or t.y >= size.y:
+						continue
+					var t_rect := Rect2(offset + Vector2(t) * cell, cell)
+					draw_rect(t_rect, Color(SPREAD_COLOR.r, SPREAD_COLOR.g, SPREAD_COLOR.b, 0.22 if is_highlight else 0.06), true)
+					draw_rect(t_rect, Color(SPREAD_COLOR.r, SPREAD_COLOR.g, SPREAD_COLOR.b, 0.85 if is_highlight else 0.25), false, 1.0)
 			if is_highlight:
-				var label := "%s: Fan %d proj (%d dmg)" % [ability.name, ability.projectile_count, dmg]
-				var l_offset := Vector2(-length_px * 0.7 if facing_left else length_px * 0.3, -length_px * 0.4)
-				_draw_debug_label(center + l_offset, label, SPREAD_COLOR)
+				var label := "%s: Fan %d tiles (%d dmg)" % [ability.name, ability.range_tiles, dmg]
+				var l_pos := offset + (Vector2(data.tile) + Vector2(0.5, -0.6)) * cell
+				_draw_debug_label(l_pos, label, SPREAD_COLOR)
 
 		BattleAbility.Style.ORB_VOLLEY:
-			var target_r := float(ability.range_tiles) * cell.x
-			var orbit_r := ability.orbit_radius
-			var fill := Color(ORB_COLOR.r, ORB_COLOR.g, ORB_COLOR.b, 0.14 if is_highlight else 0.04)
-			var outline := Color(ORB_COLOR.r, ORB_COLOR.g, ORB_COLOR.b, 0.9 if is_highlight else 0.25)
-			draw_circle(center, target_r, fill)
-			draw_arc(center, target_r, 0.0, TAU, 36, outline, 1.5 if is_highlight else 0.8)
-			draw_arc(center, orbit_r, 0.0, TAU, 24, outline.lightened(0.3), 2.0 if is_highlight else 1.0)
-			for o in ability.orb_count:
-				var a := float(o) / float(ability.orb_count) * TAU
-				draw_circle(center + Vector2(cos(a), sin(a)) * orbit_r, 3.0, outline.lightened(0.5))
+			for other: BattleUnitData in active_units:
+				if other == null or other == data or other.is_dead() or other.team == data.team:
+					continue
+				var dist_tiles := maxi(absi(other.tile.x - data.tile.x), absi(other.tile.y - data.tile.y))
+				if dist_tiles <= ability.range_tiles:
+					var t_rect := Rect2(offset + Vector2(other.tile) * cell, cell)
+					draw_rect(t_rect, Color(ORB_COLOR.r, ORB_COLOR.g, ORB_COLOR.b, 0.30 if is_highlight else 0.10), true)
+					draw_rect(t_rect, Color(ORB_COLOR.r, ORB_COLOR.g, ORB_COLOR.b, 0.95 if is_highlight else 0.35), false, 1.2)
 			if is_highlight:
 				var label := "%s: %d Orbs (%d dmg)" % [ability.name, ability.orb_count, dmg]
-				_draw_debug_label(center + Vector2(-target_r * 0.7, -target_r - 4.0), label, ORB_COLOR)
+				var l_pos := offset + (Vector2(data.tile) + Vector2(0.5, -0.6)) * cell
+				_draw_debug_label(l_pos, label, ORB_COLOR)
+
+
+func _draw_ability_shape(data: BattleUnitData, center: Vector2, cell: Vector2, is_highlight: bool) -> void:
+	var offset := center - Vector2(data.tile) * cell
+	var size := Vector2i(16, 14)
+	if handler != null:
+		var grid := handler.get_battle_grid()
+		if grid != null and grid.is_valid():
+			offset = grid.origin - global_position
+			size = grid.size
+	_draw_ability_grid(data, offset, cell, size, _get_active_units(), is_highlight)
 
 
 func _draw_debug_label(pos: Vector2, text: String, color: Color) -> void:
