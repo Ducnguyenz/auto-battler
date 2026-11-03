@@ -71,7 +71,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not mouse.pressed:
 		return
 
-	var world_pos := mouse.global_position
+	var world_pos := mouse.position
+	if is_inside_tree() and get_viewport() != null:
+		world_pos = get_viewport().get_canvas_transform().affine_inverse() * mouse.position
+
 	if mouse.button_index == MOUSE_BUTTON_RIGHT:
 		var clicked := _find_unit_at_position(world_pos)
 		if clicked != null:
@@ -105,17 +108,18 @@ func _find_unit_at_position(world_pos: Vector2) -> BattleUnitData:
 		var clicked_tile := grid.to_tile(world_pos)
 		if grid.is_in_bounds(clicked_tile):
 			for data: BattleUnitData in active_units:
-				if data != null and not data.is_dead() and data.tile == clicked_tile:
-					return data
+				if data != null and not data.is_dead():
+					if data.tile == clicked_tile or (data.moving and data.move_tile == clicked_tile):
+						return data
 
-	# Kiem tra khoang cach toi tam sprite unit
-	var cell_size := grid.cell_size.x if (grid != null and grid.is_valid()) else 16.0
+	# Kiem tra click vao phan than/dau sprite cua unit (nam phia tren o chan tam 18..24px)
 	var best_unit: BattleUnitData = null
-	var best_dist := cell_size * 0.85
+	var best_dist := 18.0
 	for data: BattleUnitData in active_units:
 		if data == null or data.is_dead():
 			continue
-		var dist := world_pos.distance_to(data.pos)
+		var sprite_center := data.pos + Vector2(0, -18)
+		var dist := world_pos.distance_to(sprite_center)
 		if dist < best_dist:
 			best_dist = dist
 			best_unit = data

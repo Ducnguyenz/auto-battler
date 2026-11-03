@@ -67,9 +67,17 @@ func _unhandled_input(event: InputEvent) -> void:
 	var world_pos := get_viewport().get_canvas_transform().affine_inverse() * screen_pos
 
 	if mouse.button_index == MOUSE_BUTTON_RIGHT:
-		# Neu click phai vao icon item tren unit -> ItemField da xu ly thao do
-		if not _equipped_item_at(world_pos).is_empty():
-			return
+		# Neu click phai vao icon item cua unit PLAYER co the thao do -> de ItemField xu ly
+		var item_icon := _equipped_item_at(world_pos)
+		if not item_icon.is_empty():
+			var item_owner: Object = item_icon.get("owner", null)
+			var is_player_item := false
+			if item_owner is UnitRec:
+				is_player_item = true
+			elif item_owner is BattleUnitData and (item_owner as BattleUnitData).team == UnitStats.Team.PLAYER and (item_owner as BattleUnitData).source_rec != null:
+				is_player_item = true
+			if is_player_item:
+				return
 
 		var target := unit_at(world_pos)
 		if not target.is_empty():
@@ -190,19 +198,36 @@ func _check_battle_units(units: Array[BattleUnitData], global_pos: Vector2,
 	if not best.is_empty():
 		var source: Object = best["source"]
 		if source is BattleUnitData:
-			best_distance = UnitRec.pick_distance((source as BattleUnitData).pos,
-				global_pos)
+			best_distance = _battle_unit_distance(source as BattleUnitData, global_pos)
 		else:
 			return best
 	for data: BattleUnitData in units:
 		if data == null or data.is_dead() or data.stats == null:
 			continue
-		var distance := UnitRec.pick_distance(data.pos, global_pos)
+		var distance := _battle_unit_distance(data, global_pos)
 		if distance > 0.0 or distance >= best_distance:
 			continue
 		best_distance = distance
 		best = {"key": "battle:%d" % data.id, "source": data}
 	return best
+
+
+func _battle_unit_distance(data: BattleUnitData, global_pos: Vector2) -> float:
+	# 1. Kiem tra vung pick_rect mo rong (grow=8.0) de bao trum ca o co va de click khi unit di chuyen
+	var rect := UnitRec.pick_rect_at(data.pos, 8.0)
+	if rect.has_point(global_pos):
+		return 0.0
+	# 2. Kiem tra o tren battle grid ma unit dang dung hoac dang buoc toi
+	if battle_handler != null and battle_handler.battle_grid != null and battle_handler.battle_grid.is_valid():
+		var click_tile := battle_handler.battle_grid.to_tile(global_pos)
+		if click_tile == data.tile or (data.moving and click_tile == data.move_tile):
+			return 0.0
+	# 3. Kiem tra khoang cach toi tam sprite (tam sprite cao hon chan 20px)
+	var sprite_dist := global_pos.distance_to(data.pos + Vector2(0, -20))
+	if sprite_dist <= 24.0:
+		return 0.0
+	var delta := (global_pos - rect.get_center()).abs() - rect.size * 0.5
+	return Vector2(maxf(delta.x, 0.0), maxf(delta.y, 0.0)).length()
 
 
 ## Source con tren ban / con trong tran khong? Dung de tu dong dong inspect
@@ -218,10 +243,13 @@ func _source_still_exists(source: Object) -> bool:
 				return true
 		return false
 	if source is BattleUnitData:
+		var data := source as BattleUnitData
+		if data.is_dead():
+			return false
 		if battle_handler == null:
 			return false
-		return battle_handler.player_units.has(source) \
-			or battle_handler.enemy_units.has(source)
+		return battle_handler.player_units.has(data) \
+			or battle_handler.enemy_units.has(data)
 	return true
 
 

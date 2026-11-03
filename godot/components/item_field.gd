@@ -143,9 +143,16 @@ func _unhandled_input(event: InputEvent) -> void:
 	var mouse := event as InputEventMouseButton
 	if not mouse.pressed or mouse.button_index != MOUSE_BUTTON_RIGHT:
 		return
+	# Neu debug navigation dang bat -> de BattleNavigationDebug xu ly chuot phai
+	if battle_handler != null and battle_handler.has_method("is_debug_ui_active") and battle_handler.is_debug_ui_active():
+		return
 	var at := get_global_mouse_position()
 	for entry: Dictionary in _entries:
 		if (entry["rect"] as Rect2).has_point(at):
+			var owner_obj: Object = entry.get("owner", null)
+			# Enemy unit khong the thao do -> khong chan event chuot phai (de UnitTooltipTrigger / NavDebug inspect)
+			if owner_obj is BattleUnitData and (owner_obj as BattleUnitData).team == UnitStats.Team.ENEMY:
+				continue
 			item_right_clicked.emit(entry["owner"], int(entry["index"]))
 			get_viewport().set_input_as_handled()
 			return
