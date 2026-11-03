@@ -3,8 +3,8 @@
 [ext_resource type="Script" uid="uid://bslnqiqxlbw31" path="res://scenes/arena/arena_camera.gd" id="1_camera"]
 [ext_resource type="Script" uid="uid://l5000h14tu7p" path="res://scenes/arena/weather_bake.gd" id="2_bake"]
 [ext_resource type="Script" uid="uid://dck5e6cayjfso" path="res://scenes/arena/weather_overlay.gd" id="3_weather"]
-[ext_resource type="Resource" uid="uid://4lpya60d0vr7" path="res://data/units/knight.tres" id="5_knight"]
-[ext_resource type="Resource" uid="uid://cco1oq8anvkrf" path="res://data/units/archers.tres" id="6_archers"]
+[ext_resource type="Resource" path="res://data/units/rival.tres" id="5_rival"]
+[ext_resource type="Resource" path="res://data/units/bear.tres" id="6_bear"]
 [ext_resource type="Script" uid="uid://cu1ihkuo8cjh7" path="res://custom_nodes/unit_grid.gd" id="9_6w4xk"]
 [ext_resource type="Texture2D" uid="uid://djipriyx3jed" path="res://scenes/arena/baked/arena_baked.png" id="9_ground"]
 [ext_resource type="Script" uid="uid://dhv1h1d2sy6dl" path="res://scenes/arena/baked_map_watch.gd" id="10_watch"]
@@ -22,15 +22,17 @@
 [ext_resource type="FontFile" uid="uid://x0ntkotj58vs" path="res://assets/fonts/m5x7.ttf" id="24_font"]
 [ext_resource type="PackedScene" uid="uid://dh7d1585bu01c" path="res://scenes/shop/shop.tscn" id="30_shop"]
 
-[sub_resource type="Resource" id="Placement_knight"]
+[sub_resource type="Resource" id="Placement_rival"]
 script = ExtResource("21_placement")
-stats = ExtResource("5_knight")
+stats = ExtResource("5_rival")
+tier = 4
 area = 1
 tile = Vector2i(0, 0)
 
-[sub_resource type="Resource" id="Placement_archers"]
+[sub_resource type="Resource" id="Placement_bear"]
 script = ExtResource("21_placement")
-stats = ExtResource("6_archers")
+stats = ExtResource("6_bear")
+tier = 4
 area = 1
 tile = Vector2i(1, 0)
 
@@ -178,7 +180,7 @@ script = ExtResource("17_pool")
 script = ExtResource("15_spawner")
 bench = NodePath("../../Fields/BenchPlayArea")
 game_area = NodePath("../../Fields/ArenaPlayArea")
-initial_placements = Array[ExtResource("21_placement")]([SubResource("Placement_knight"), SubResource("Placement_archers")])
+initial_placements = Array[ExtResource("21_placement")]([SubResource("Placement_rival"), SubResource("Placement_bear")])
 pool = NodePath("../UnitPool")
 
 [node name="ArenaCamera" type="Camera2D" parent="." unique_id=501239619]

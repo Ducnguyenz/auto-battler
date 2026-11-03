@@ -178,12 +178,16 @@ func spawn_placement(pl: UnitPlacement) -> UnitRec:
 	if pick.is_empty():
 		push_warning("UnitSpawner: khong xep duoc %s (het cho / O ngoai luoi)." % pl.stats.resource_name)
 		return null
-	return _place(pl.stats, pick[0], pick[1], pl.anim, pl.flip)
+	var rec := _place(pl.stats, pick[0], pick[1], pl.anim, pl.flip)
+	if rec != null and pl.tier > 1 and rec.stats != null:
+		rec.stats.tier = pl.tier
+		rec.reset_battle_stats()
+	return rec
 
 
 ## Sinh 1 unit tu `stats` (auto: bench truoc, het cho thi arena).
 ## Tra ve record vua sinh, hoac null neu het cho / du lieu sai.
-func spawn_unit(stats: UnitStats, anim := "") -> UnitRec:
+func spawn_unit(stats: UnitStats, anim := "", tier := 1) -> UnitRec:
 	if stats == null:
 		push_warning("UnitSpawner: UnitStats = null, khong sinh duoc unit.")
 		return null
@@ -199,7 +203,11 @@ func spawn_unit(stats: UnitStats, anim := "") -> UnitRec:
 		else:
 			push_warning("UnitSpawner: het cho (bench lan arena deu day) -> khong sinh unit.")
 		return null
-	return _place(stats, pick[0], pick[1], anim, false)
+	var rec := _place(stats, pick[0], pick[1], anim, false)
+	if rec != null and tier > 1 and rec.stats != null:
+		rec.stats.tier = tier
+		rec.reset_battle_stats()
+	return rec
 
 
 ## Mua tu shop. Bench day nhung mua con nay se du bo 3 -> gop ngay nhu TFT,

@@ -166,6 +166,15 @@ func _add_item_shop(hud: CanvasLayer, arena: Node, stats: PlayerStats,
 	ui.play_areas = _prep_areas(arena)
 	ui.sell_area = arena.get_node_or_null(
 		"SellPlace/SellPlayArea") as PlayArea
+
+	# Cap san vao inventory: 4 Belt va 6 Hastened Foot
+	var belt_res: Item = load("res://data/items/belt.tres")
+	var foot_res: Item = load("res://data/items/hastened_foot.tres")
+	for i in 4:
+		ui.initial_items.append(belt_res)
+	for i in 6:
+		ui.initial_items.append(foot_res)
+
 	hud.add_child(ui)
 
 	# Ban unit co trang bi -> item quay ve tui (Shop.return_unit chi lo phan unit).

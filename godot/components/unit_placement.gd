@@ -38,3 +38,6 @@ enum Area {
 
 ## Animation luc bat dau ("" = theo UnitSpawner.initial_anim, mac dinh "idle").
 @export var anim := ""
+
+## Tier cua unit luc sinh ra (1..4). Mac dinh = 1.
+@export_range(1, 4) var tier := 1

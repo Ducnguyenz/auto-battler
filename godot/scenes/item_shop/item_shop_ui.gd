@@ -36,6 +36,8 @@ var item_bench: ItemBench
 @export var play_areas: Array[PlayArea] = []
 ## Vung ban item (SellPlace.SellPlayArea). De trong = khong ban bang keo.
 @export var sell_area: PlayArea
+## Danh sach item co san trong tui khi khoi tao.
+@export var initial_items: Array[Item] = []
 
 var offers: Array[Item] = []
 
@@ -58,6 +60,9 @@ func _ready() -> void:
 		item_db = load(DEFAULT_DB) as ItemDB
 	if item_bench == null:
 		item_bench = ItemBench.new()
+	for item_res: Item in initial_items:
+		if item_res != null:
+			item_bench.add_item(ItemInstance.new(item_res))
 	if player_stats == null:
 		var shop := get_node_or_null("../../Shop") as Shop
 		if shop != null:
