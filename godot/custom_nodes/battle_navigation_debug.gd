@@ -31,6 +31,7 @@ const SPREAD_COLOR := Color(0.3, 1.0, 0.5)
 const ORB_COLOR := Color(0.85, 0.4, 1.0)
 
 var handler: BattleHandler
+var debug_hover_target: BattleUnitData = null
 
 
 func _ready() -> void:
@@ -129,6 +130,9 @@ func _draw() -> void:
 			hovered_dist = d
 			hovered_data = data
 
+	if debug_hover_target != null and not debug_hover_target.is_dead():
+		hovered_data = debug_hover_target
+
 	# Ve cac chieu dang cast hoac subtle preview
 	for data: BattleUnitData in active_units:
 		if data == null or data.is_dead() or data.stats == null or data.stats.ability == null:
@@ -148,8 +152,8 @@ func _draw() -> void:
 	if hovered_data != null and not hovered_data.is_dead():
 		var h_pos := hovered_data.pos - global_position
 		# Tam danh co ban
-		if hovered_data.stats != null and hovered_data.stats.range > 0:
-			var atk_range_px := float(hovered_data.stats.range) * cell.x
+		if hovered_data.stats != null and hovered_data.stats.attack_range > 0:
+			var atk_range_px := float(hovered_data.stats.attack_range) * cell.x
 			draw_arc(h_pos, atk_range_px, 0.0, TAU, 36, Color(1, 1, 1, 0.35), 1.0)
 		# Pham vi dame ky nang
 		if hovered_data.stats != null and hovered_data.stats.ability != null:
