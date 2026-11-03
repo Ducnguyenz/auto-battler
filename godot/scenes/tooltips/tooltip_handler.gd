@@ -52,14 +52,15 @@ func _make_popup(node_name: String) -> GamePopup:
 # Tooltip unit
 # ---------------------------------------------------------------------------
 const FIXED_UNIT_POS := Vector2(228, 48)
+const FIXED_UNIT_POS_RIGHT := Vector2(530, 48)
 
-## Hien tooltip unit o vi tri co dinh (TFT style) hoac `at`.
+## Hien tooltip unit o vi tri thong minh (TFT style, khong che unit dang xem) hoac `at`.
 ## `source` = UnitRec (ngoai tran) hoac BattleUnitData (trong tran).
 func show_unit(source: Object, at: Vector2 = Vector2.ZERO) -> void:
 	if source == null:
 		return
-	if at == Vector2.ZERO:
-		at = FIXED_UNIT_POS
+	if at == Vector2.ZERO or at == FIXED_UNIT_POS:
+		at = get_optimal_unit_pos(source)
 	if popup.visible and popup.content_container.get_child_count() > 0:
 		var existing := popup.content_container.get_child(0) as UnitTooltip
 		if existing != null and existing.source == source:
@@ -81,6 +82,21 @@ func show_unit(source: Object, at: Vector2 = Vector2.ZERO) -> void:
 	timer.stop()
 	# block_mouse = true de hover duoc icon item va bam nut close ben trong tooltip
 	popup.show_popup(tooltip, at, true)
+
+
+## Tinh toan vi tri thong minh: khong che unit dang duoc xem (TFT style).
+## Neu unit o nua trai man hinh (< 540) -> mo ben phai (530, 48).
+## Neu unit o nua phai man hinh (>= 540) -> mo ben trai (228, 48).
+func get_optimal_unit_pos(source: Object) -> Vector2:
+	if source != null and "pos" in source:
+		var pos_val: Variant = source.get("pos")
+		if pos_val is Vector2:
+			var world_x: float = (pos_val as Vector2).x
+			if world_x < 540.0:
+				return FIXED_UNIT_POS_RIGHT
+			else:
+				return FIXED_UNIT_POS
+	return FIXED_UNIT_POS
 
 
 func hide_unit() -> void:

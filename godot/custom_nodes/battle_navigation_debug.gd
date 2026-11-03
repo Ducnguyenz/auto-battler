@@ -258,6 +258,10 @@ func _draw_unit_facing(data: BattleUnitData, block_rect: Rect2) -> void:
 		var d := data.target.tile - data.tile
 		if d != Vector2i.ZERO:
 			dir = Vector2(signf(float(d.x)), signf(float(d.y))).normalized()
+	elif data.moving:
+		var d := data.move_tile - data.tile
+		if d != Vector2i.ZERO:
+			dir = Vector2(signf(float(d.x)), signf(float(d.y))).normalized()
 	var center := block_rect.get_center()
 	var tip := center + dir * (block_rect.size.x * 0.44)
 	var perp := Vector2(-dir.y, dir.x)
@@ -270,10 +274,13 @@ func _draw_unit_facing(data: BattleUnitData, block_rect: Rect2) -> void:
 func _draw_path_tiles(data: BattleUnitData, offset: Vector2, cell: Vector2, is_hovered: bool) -> void:
 	var color := ENEMY_PATH if data.team == UnitStats.Team.ENEMY else PLAYER_PATH
 	var points := PackedVector2Array()
+	if data.moving:
+		points.append(data.pos - global_position)
 	for step_idx in data.path.size():
 		var t: Vector2i = data.path[step_idx]
 		var t_center := offset + (Vector2(t) + Vector2(0.5, 0.5)) * cell
-		points.append(t_center)
+		if not data.moving or step_idx > 0:
+			points.append(t_center)
 		if step_idx > 0:
 			var t_rect := Rect2(offset + Vector2(t) * cell, cell)
 			draw_rect(t_rect, Color(color.r, color.g, color.b, 0.20 if is_hovered else 0.08), true)
@@ -353,19 +360,21 @@ func _draw_ability_grid(data: BattleUnitData, offset: Vector2, cell: Vector2, si
 				_draw_debug_label(l_pos, label, CLEAVE_COLOR)
 
 		BattleAbility.Style.PIERCING_ARROW:
-			var dir := Vector2i.LEFT if facing_left else Vector2i.RIGHT
-			if data.target != null and not data.target.is_dead():
-				var d := data.target.tile - data.tile
-				if absi(d.x) >= absi(d.y):
-					dir = Vector2i(signi(d.x), 0)
-				else:
-					dir = Vector2i(0, signi(d.y))
-			if dir == Vector2i.ZERO:
-				dir = Vector2i.LEFT if facing_left else Vector2i.RIGHT
+			var target := data.target if (data.target != null and not data.target.is_dead()) else null
+			var aim_v := Vector2.LEFT if facing_left else Vector2.RIGHT
+			if target != null:
+				var diff := target.pos - data.pos
+				if diff.length_squared() > 0.01:
+					aim_v = diff.normalized()
+			var marked_tiles := {}
+			var grid_orig := handler.get_battle_grid().origin if handler != null and handler.get_battle_grid() != null else (global_position + offset)
 			for s in range(1, ability.range_tiles + 1):
-				var t := data.tile + dir * s
-				if t.x < 0 or t.x >= size.x or t.y < 0 or t.y >= size.y:
-					continue
+				var sample_pt := data.pos + aim_v * (float(s) * cell.x)
+				var rel_pt := sample_pt - grid_orig
+				var t := Vector2i(int(floorf(rel_pt.x / cell.x)), int(floorf(rel_pt.y / cell.y)))
+				if t.x >= 0 and t.x < size.x and t.y >= 0 and t.y < size.y:
+					marked_tiles[t] = true
+			for t: Vector2i in marked_tiles:
 				var t_rect := Rect2(offset + Vector2(t) * cell, cell)
 				draw_rect(t_rect, Color(PIERCE_COLOR.r, PIERCE_COLOR.g, PIERCE_COLOR.b, 0.30 if is_highlight else 0.08), true)
 				draw_rect(t_rect, Color(PIERCE_COLOR.r, PIERCE_COLOR.g, PIERCE_COLOR.b, 0.90 if is_highlight else 0.30), false, 1.0)
@@ -375,19 +384,35 @@ func _draw_ability_grid(data: BattleUnitData, offset: Vector2, cell: Vector2, si
 				_draw_debug_label(l_pos, label, PIERCE_COLOR)
 
 		BattleAbility.Style.SPREAD_SHOT:
-			var facing_dir := -1 if facing_left else 1
-			for s in range(1, ability.range_tiles + 1):
-				var half_w := int(roundf(float(s) * tan(deg_to_rad(ability.spread_angle * 0.5))))
-				half_w = maxi(half_w, 1)
-				for w in range(-half_w, half_w + 1):
-					var t := data.tile + Vector2i(facing_dir * s, w)
-					if t.x < 0 or t.x >= size.x or t.y < 0 or t.y >= size.y:
-						continue
-					var t_rect := Rect2(offset + Vector2(t) * cell, cell)
-					draw_rect(t_rect, Color(SPREAD_COLOR.r, SPREAD_COLOR.g, SPREAD_COLOR.b, 0.22 if is_highlight else 0.06), true)
-					draw_rect(t_rect, Color(SPREAD_COLOR.r, SPREAD_COLOR.g, SPREAD_COLOR.b, 0.85 if is_highlight else 0.25), false, 1.0)
+			var target := data.target if (data.target != null and not data.target.is_dead()) else null
+			var center_dir := Vector2.LEFT if facing_left else Vector2.RIGHT
+			if target != null:
+				var diff := target.pos - data.pos
+				if diff.length_squared() > 0.01:
+					center_dir = diff.normalized()
+			var base_angle := center_dir.angle()
+			var count := maxi(ability.projectile_count, 1)
+			var spread_rad := deg_to_rad(ability.spread_angle)
+			var half_spread := spread_rad * 0.5
+			var marked_spread := {}
+			var grid_orig := handler.get_battle_grid().origin if handler != null and handler.get_battle_grid() != null else (global_position + offset)
+			for i in count:
+				var angle := base_angle
+				if count > 1:
+					angle = base_angle - half_spread + (float(i) / float(count - 1)) * spread_rad
+				var dir_i := Vector2.from_angle(angle)
+				for s in range(1, ability.range_tiles + 1):
+					var sample_pt := data.pos + dir_i * (float(s) * cell.x)
+					var rel_pt := sample_pt - grid_orig
+					var t := Vector2i(int(floorf(rel_pt.x / cell.x)), int(floorf(rel_pt.y / cell.y)))
+					if t.x >= 0 and t.x < size.x and t.y >= 0 and t.y < size.y:
+						marked_spread[t] = true
+			for t: Vector2i in marked_spread:
+				var t_rect := Rect2(offset + Vector2(t) * cell, cell)
+				draw_rect(t_rect, Color(SPREAD_COLOR.r, SPREAD_COLOR.g, SPREAD_COLOR.b, 0.22 if is_highlight else 0.06), true)
+				draw_rect(t_rect, Color(SPREAD_COLOR.r, SPREAD_COLOR.g, SPREAD_COLOR.b, 0.85 if is_highlight else 0.25), false, 1.0)
 			if is_highlight:
-				var label := "%s: Fan %d tiles (%d dmg)" % [ability.name, ability.range_tiles, dmg]
+				var label := "%s: Fan %d proj (%d dmg)" % [ability.name, ability.projectile_count, dmg]
 				var l_pos := offset + (Vector2(data.tile) + Vector2(0.5, -0.6)) * cell
 				_draw_debug_label(l_pos, label, SPREAD_COLOR)
 

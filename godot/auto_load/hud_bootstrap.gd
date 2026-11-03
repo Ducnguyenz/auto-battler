@@ -103,8 +103,8 @@ func _add_team_size(hud: CanvasLayer, grid: UnitGrid, stats: PlayerStats,
 	hud.add_child(team_size)
 	team_size.anchor_left = 0.5
 	team_size.anchor_right = 0.5
-	team_size.offset_left = -38.0
-	team_size.offset_right = 38.0
+	team_size.offset_left = -94.0
+	team_size.offset_right = -18.0
 	team_size.offset_top = 2.0
 	team_size.offset_bottom = 42.0
 	team_size.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -132,8 +132,8 @@ func _add_start_battle(hud: CanvasLayer, arena: Node, grid: UnitGrid,
 	hud.add_child(button)
 	button.anchor_left = 0.5
 	button.anchor_right = 0.5
-	button.offset_left = 42.0
-	button.offset_right = 150.0
+	button.offset_left = -14.0
+	button.offset_right = 94.0
 	button.offset_top = 2.0
 	button.offset_bottom = 42.0
 	button.grow_horizontal = Control.GROW_DIRECTION_BOTH
