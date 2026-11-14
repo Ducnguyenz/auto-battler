@@ -36,6 +36,8 @@ var item_bench: ItemBench
 @export var play_areas: Array[PlayArea] = []
 ## Vung ban item (SellPlace.SellPlayArea). De trong = khong ban bang keo.
 @export var sell_area: PlayArea
+## Vung ban SellPlace cua scene (chua vung ban, o badge gia, hieu ung coin burst).
+@export var sell_place: SellPlace
 ## Danh sach item co san trong tui khi khoi tao.
 @export var initial_items: Array[Item] = []
 
@@ -340,6 +342,26 @@ func ensure_slot_visible(slot_index: int) -> void:
 	_scroll_tween.tween_property(_scroll_container, "scroll_vertical", int(target), 0.2)
 
 
+## Ban nhanh 1 item o vi tri slot_index (khong can keo chuot). Tra ve true neu ban thanh cong.
+func quick_sell_at_slot(slot_index: int) -> bool:
+	if slot_index < 0 or slot_index >= item_bench.slots.size():
+		return false
+	var stack := item_bench.take_at(slot_index)
+	if stack == null or stack.item == null:
+		return false
+	var sp := _resolve_sell_place()
+	var sold := false
+	if sp != null:
+		if sp.player_stats == null and player_stats != null:
+			sp.player_stats = player_stats
+		sold = sp.sell_item(stack, sp.get_global_mouse_position())
+	if not sold:
+		if player_stats != null:
+			player_stats.gold += maxi(stack.item.sell_value, 1)
+		_play_sfx(AudioCues.SELL)
+	return true
+
+
 func _refresh_hint() -> void:
 	if _hint_label != null:
 		_hint_label.text = ""
@@ -371,11 +393,17 @@ func begin_drag_from_slot(slot_index: int) -> void:
 	_ghost.texture = stack.item.icon
 	_ghost.visible = true
 	_update_ghost(get_local_mouse_position())
+	var sp := _resolve_sell_place()
+	if sp != null:
+		sp.begin_item_drag(stack)
 
 
 func _process(_delta: float) -> void:
 	if _drag_stack != null:
 		_update_ghost(get_local_mouse_position())
+		var sp := _resolve_sell_place()
+		if sp != null:
+			sp.update_item_drag(sp.get_global_mouse_position())
 
 
 func _update_ghost(local_pos: Vector2) -> void:
@@ -383,6 +411,27 @@ func _update_ghost(local_pos: Vector2) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if event.is_action_pressed("quick_sell"):
+		if _drag_stack != null:
+			var stack := _drag_stack
+			var sp := _resolve_sell_place()
+			var sold := false
+			if sp != null:
+				if sp.player_stats == null and player_stats != null:
+					sp.player_stats = player_stats
+				sold = sp.sell_item(stack, sp.get_global_mouse_position())
+			if not sold:
+				if player_stats != null and stack.item != null:
+					player_stats.gold += maxi(stack.item.sell_value, 1)
+				_play_sfx(AudioCues.SELL)
+			_end_drag()
+			get_viewport().set_input_as_handled()
+			return
+		else:
+			var slot := _slot_at(get_global_mouse_position())
+			if slot >= 0 and quick_sell_at_slot(slot):
+				get_viewport().set_input_as_handled()
+				return
 	if _drag_stack == null:
 		return
 	if event is InputEventMouseButton:
@@ -446,6 +495,9 @@ func _end_drag() -> void:
 	_drag_stack = null
 	_drag_from_slot = -1
 	_ghost.visible = false
+	var sp := _resolve_sell_place()
+	if sp != null:
+		sp.end_item_drag()
 
 
 func _drop_at(global_pos: Vector2) -> void:
@@ -484,9 +536,19 @@ func _drop_at(global_pos: Vector2) -> void:
 
 	# 3) Tha vao vung ban -> ban item.
 	if _over_sell(global_pos):
-		if player_stats != null and stack.item != null:
-			player_stats.gold += maxi(stack.item.sell_value, 1)
-		_play_sfx(AudioCues.BUY)
+		var sp := _resolve_sell_place()
+		var sold := false
+		if sp != null:
+			if sp.player_stats == null and player_stats != null:
+				sp.player_stats = player_stats
+			var drop_burst_pos := sp.get_global_mouse_position()
+			if not sp.contains(drop_burst_pos, 16.0) and sp.contains(global_pos, 16.0):
+				drop_burst_pos = global_pos
+			sold = sp.sell_item(stack, drop_burst_pos)
+		if not sold:
+			if player_stats != null and stack.item != null:
+				player_stats.gold += maxi(stack.item.sell_value, 1)
+			_play_sfx(AudioCues.SELL)
 		_end_drag()
 		return
 
@@ -589,8 +651,36 @@ func _unit_at(global_pos: Vector2) -> UnitRec:
 
 
 func _over_sell(global_pos: Vector2) -> bool:
-	return sell_area != null and sell_area.is_tile_in_bounds(
-		sell_area.get_tile_from_global(global_pos))
+	var sp := _resolve_sell_place()
+	if sp != null and is_instance_valid(sp):
+		var w_pos := sp.get_global_mouse_position()
+		if sp.contains(w_pos, 16.0) or sp.contains(global_pos, 16.0):
+			return true
+	if sell_area != null:
+		if sell_area.is_tile_in_bounds(sell_area.get_tile_from_global(global_pos)):
+			return true
+		if is_instance_valid(sell_area) and sell_area.is_inside_tree():
+			var w_pos := sell_area.get_global_mouse_position()
+			if sell_area.is_tile_in_bounds(sell_area.get_tile_from_global(w_pos)):
+				return true
+	return false
+
+
+## Tim SellPlace cua scene (duoc gan qua Inspector hoac hud_bootstrap, hoac tu tim trong scene).
+func _resolve_sell_place() -> SellPlace:
+	if sell_place != null and is_instance_valid(sell_place):
+		return sell_place
+	if sell_area != null and is_instance_valid(sell_area):
+		var parent := sell_area.get_parent() as SellPlace
+		if parent != null:
+			sell_place = parent
+			return sell_place
+	var tree := get_tree()
+	if tree != null and tree.current_scene != null:
+		sell_place = tree.current_scene.get_node_or_null("SellPlace") as SellPlace
+		if sell_place == null:
+			sell_place = tree.current_scene.find_child("SellPlace", true, false) as SellPlace
+	return sell_place
 
 
 func _on_item_right_clicked(item_owner: Object, item_index: int) -> void:

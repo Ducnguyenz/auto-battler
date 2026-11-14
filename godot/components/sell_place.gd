@@ -45,6 +45,8 @@ extends Node2D
 
 ## Phat ra sau khi ban xong (de HUD / shop sau nay bat vao, khong bat buoc).
 signal unit_sold(rec: UnitRec, gold: int)
+## Phat ra sau khi ban item xong (de HUD / shop cap nhat neu can).
+signal item_sold(item: ItemInstance, gold: int)
 
 @export_group("Lien ket")
 ## Vung ban: PlayArea chi de do HINH CHU NHAT + do vien. THUONG LA CON CUA NODE NAY
@@ -165,10 +167,13 @@ func get_zone_rect() -> Rect2:
 
 ## Diem co nam trong vung ban khong. Vung dang tat (`active = false`) -> luon false,
 ## nen UnitMover se xu ly nhu cu (tha ra ngoai -> tra unit ve cho cu).
-func contains(pos: Vector2) -> bool:
+func contains(pos: Vector2, grow := 0.0) -> bool:
 	if not active:
 		return false
-	return get_zone_rect().has_point(pos)
+	var rect := get_zone_rect()
+	if grow != 0.0:
+		rect = rect.grow(grow)
+	return rect.has_point(pos)
 
 
 ## Con DANG KEO co nam tren vung ban khong (than con giao voi vung).
@@ -274,6 +279,66 @@ func _spawn_burst(at: Vector2, snap: Dictionary, gold: int) -> void:
 
 
 # ---------------------------------------------------------------------------
+# Keo / ban item (trang bi)
+# ---------------------------------------------------------------------------
+var _dragged_item: ItemInstance = null
+var _dragged_item_gold := 0
+
+
+## Bat dau keo item tu ItemShopUI: hien vien + o gia ban voi gia tri cua item.
+func begin_item_drag(stack: ItemInstance) -> void:
+	if not active or stack == null or stack.item == null:
+		return
+	_dragged_item = stack
+	_dragged_item_gold = maxi(stack.item.sell_value, 1)
+	set_highlighters(true)
+	if badge != null:
+		badge.visible = true
+		if price_label != null:
+			price_label.text = str(_dragged_item_gold)
+		_place_badge()
+		var inside := contains(get_global_mouse_position(), 16.0)
+		badge.modulate = Color.WHITE if inside else BADGE_DIM
+
+
+## Cap nhat do sang cua badge khi chuot di chuyen trong luc keo item.
+func update_item_drag(mouse_global_pos: Vector2 = Vector2.ZERO) -> void:
+	if _dragged_item == null or badge == null:
+		return
+	var check_pos := mouse_global_pos
+	if check_pos == Vector2.ZERO:
+		check_pos = get_global_mouse_position()
+	var inside := contains(check_pos, 16.0)
+	badge.modulate = Color.WHITE if inside else BADGE_DIM
+
+
+## Ket thuc keo item: tat vien + an o gia ban.
+func end_item_drag() -> void:
+	_dragged_item = null
+	_dragged_item_gold = 0
+	set_highlighters(false)
+	if badge != null:
+		badge.visible = false
+
+
+## Ban 1 item: cong vang cho nguoi choi + hieu ung SellBurst vang bay + am thanh sell.
+func sell_item(stack: ItemInstance, at: Vector2 = Vector2.ZERO) -> bool:
+	if not active or stack == null or stack.item == null:
+		return false
+	var gold := maxi(stack.item.sell_value, 1)
+	if player_stats != null:
+		player_stats.gold += gold
+	var burst_pos := at
+	if burst_pos == Vector2.ZERO or not get_zone_rect().grow(32.0).has_point(burst_pos):
+		burst_pos = get_zone_rect().get_center()
+	_spawn_burst(burst_pos, {}, gold)
+	SFXPlayer.play(sell_sound)
+	end_item_drag()
+	item_sold.emit(stack, gold)
+	return true
+
+
+# ---------------------------------------------------------------------------
 # O gia ban
 # ---------------------------------------------------------------------------
 ## Canh o gia ban: hien NGAY khi bat dau keo 1 con (dang o dau cung duoc -> nguoi
@@ -282,6 +347,16 @@ func _spawn_burst(at: Vector2, snap: Dictionary, gold: int) -> void:
 func _refresh_value_preview() -> void:
 	if badge == null:
 		return
+	if _dragged_item != null:
+		if not badge.visible:
+			badge.visible = true
+		if price_label != null:
+			price_label.text = str(_dragged_item_gold)
+		_place_badge()
+		var m_pos := get_global_mouse_position()
+		badge.modulate = Color.WHITE if contains(m_pos, 16.0) else BADGE_DIM
+		return
+
 	var r := _dragged_record()
 	var dragging := active and r != null
 	if badge.visible != dragging:
@@ -385,6 +460,8 @@ func _hide_all() -> void:
 	set_highlighters(false)
 	if badge != null:
 		badge.visible = false
+	_dragged_item = null
+	_dragged_item_gold = 0
 
 
 # ---------------------------------------------------------------------------

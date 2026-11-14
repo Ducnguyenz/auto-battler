@@ -184,6 +184,7 @@ func _add_item_shop(hud: CanvasLayer, arena: Node, stats: PlayerStats,
 
 	# Ban unit co trang bi -> item quay ve tui (Shop.return_unit chi lo phan unit).
 	var sell_place := arena.get_node_or_null("SellPlace") as SellPlace
+	ui.sell_place = sell_place
 	if sell_place != null and not sell_place.unit_sold.is_connected(ui.on_unit_sold):
 		sell_place.unit_sold.connect(ui.on_unit_sold)
 
