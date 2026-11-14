@@ -34,6 +34,7 @@ const CHAIN_DELAY := 0.55
 
 var spawner: UnitSpawner
 var field: UnitField
+var item_shop_ui: ItemShopUI
 
 var _timer: Timer
 var _running := false
@@ -188,6 +189,19 @@ func _combine(survivor: UnitRec, victim_a: UnitRec, victim_b: UnitRec) -> bool:
 		return false
 
 	var consumed: Array[UnitRec] = [victim_a, victim_b]
+
+	# Thao toan bo trang bi cua tat ca unit tham gia ghep ve tui do de khong bi mat
+	var shop_ui := _resolve_item_shop()
+	if shop_ui != null:
+		shop_ui.on_unit_combined(survivor, consumed)
+	else:
+		# Fallback khi khong co ItemShopUI trong test doc lap
+		for rec: UnitRec in consumed:
+			for stack: ItemInstance in rec.items.duplicate():
+				if survivor.can_equip_item():
+					survivor.equip_item(stack)
+			rec.items.clear()
+
 	var snapshots: Array[Dictionary] = []
 	var from_positions: Array[Vector2] = []
 	for rec: UnitRec in consumed:
@@ -208,6 +222,23 @@ func _combine(survivor: UnitRec, victim_a: UnitRec, victim_b: UnitRec) -> bool:
 	SFXPlayer.play(combine_sound)
 	combined.emit(survivor, consumed)
 	return true
+
+
+func _resolve_item_shop() -> ItemShopUI:
+	if is_instance_valid(item_shop_ui):
+		return item_shop_ui
+	if spawner != null and is_instance_valid(spawner):
+		var parent := spawner.get_parent()
+		if parent != null:
+			var arena := parent.get_parent()
+			if arena != null:
+				item_shop_ui = arena.find_child("ItemShopUI", true, false) as ItemShopUI
+				if item_shop_ui != null:
+					return item_shop_ui
+	var root := get_tree().current_scene if is_inside_tree() else null
+	if root != null:
+		item_shop_ui = root.find_child("ItemShopUI", true, false) as ItemShopUI
+	return item_shop_ui
 
 
 func _play_effect(from_positions: Array[Vector2], target: Vector2,

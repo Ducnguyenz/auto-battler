@@ -187,6 +187,15 @@ func _add_item_shop(hud: CanvasLayer, arena: Node, stats: PlayerStats,
 	if sell_place != null and not sell_place.unit_sold.is_connected(ui.on_unit_sold):
 		sell_place.unit_sold.connect(ui.on_unit_sold)
 
+	# Gop unit co trang bi -> thao toan bo item ve tui de khong bi mat trang bi.
+	var spawner := arena.find_child("UnitSpawner", true, false) as UnitSpawner
+	if spawner != null:
+		var combiner := spawner.get_combiner() if spawner.has_method("get_combiner") else spawner.get_node_or_null("UnitCombiner") as UnitCombiner
+		if combiner != null:
+			combiner.item_shop_ui = ui
+			if not combiner.combined.is_connected(ui.on_unit_combined):
+				combiner.combined.connect(ui.on_unit_combined)
+
 
 ## Cac san cho phep mac item: arena + bench (khong cho enemy).
 func _prep_areas(arena: Node) -> Array[PlayArea]:

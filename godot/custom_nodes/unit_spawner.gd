@@ -356,6 +356,27 @@ func _setup_combiner() -> void:
 	_combiner.name = "UnitCombiner"
 	add_child(_combiner)
 	_combiner.setup(self, field)
+	_connect_combiner_to_item_shop()
+
+
+func get_combiner() -> UnitCombiner:
+	return _combiner
+
+
+func _connect_combiner_to_item_shop() -> void:
+	if _combiner == null:
+		return
+	var parent := get_parent()
+	var arena := parent.get_parent() if parent != null else null
+	var item_shop: ItemShopUI = null
+	if arena != null:
+		item_shop = arena.find_child("ItemShopUI", true, false) as ItemShopUI
+	if item_shop == null and is_inside_tree() and get_tree().current_scene != null:
+		item_shop = get_tree().current_scene.find_child("ItemShopUI", true, false) as ItemShopUI
+	if item_shop != null:
+		_combiner.item_shop_ui = item_shop
+		if not _combiner.combined.is_connected(item_shop.on_unit_combined):
+			_combiner.combined.connect(item_shop.on_unit_combined)
 
 
 ## Toan bo record dang nam trong cac vung (bench + arena), khong gom con dang keo.

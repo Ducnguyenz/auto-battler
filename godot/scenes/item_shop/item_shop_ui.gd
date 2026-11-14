@@ -77,6 +77,8 @@ func _ready() -> void:
 		game_state.changed.connect(_on_phase_changed)
 	if item_field != null:
 		item_field.item_right_clicked.connect(_on_item_right_clicked)
+	_connect_combiner()
+	_connect_combiner.call_deferred()
 	roll_offers()
 	_refresh_slots()
 	set_process(true)
@@ -639,6 +641,77 @@ func on_unit_sold(rec: UnitRec, _gold: int = 0) -> void:
 		_flash_hint("Inventory full: %d item(s) auto-sold." % spilled)
 	if returned > 0:
 		_play_sfx(AudioCues.UNIT_PLACE)
+
+
+func _connect_combiner() -> void:
+	var root := get_tree().current_scene if is_inside_tree() else null
+	if root != null:
+		var combiner := root.find_child("UnitCombiner", true, false) as UnitCombiner
+		if combiner != null:
+			combiner.item_shop_ui = self
+			if not combiner.combined.is_connected(on_unit_combined):
+				combiner.combined.connect(on_unit_combined)
+
+
+## Thao toan bo trang bi cua cac unit khi ghep (survivor + consumed) ve tui do (item_bench)
+## de khong bi mat trang bi.
+func on_unit_combined(survivor: UnitRec, consumed: Array[UnitRec]) -> void:
+	if item_bench == null:
+		return
+	var all_units: Array[UnitRec] = []
+	if survivor != null:
+		all_units.append(survivor)
+	if consumed != null:
+		for rec: UnitRec in consumed:
+			if rec != null and not all_units.has(rec):
+				all_units.append(rec)
+
+	var has_any_items := false
+	for rec: UnitRec in all_units:
+		if not rec.items.is_empty():
+			has_any_items = true
+			break
+	if not has_any_items:
+		return
+
+	if _drag_stack != null:
+		_cancel_drag()
+
+	var returned := 0
+	var spilled := 0
+	var spill_gold := 0
+	for rec: UnitRec in all_units:
+		if rec.items.is_empty():
+			continue
+		var unit_items: Array[ItemInstance] = rec.items.duplicate()
+		rec.items.clear()
+		for stack: ItemInstance in unit_items:
+			if stack == null:
+				continue
+			var slot := item_bench.add_item(stack)
+			if slot >= 0:
+				returned += 1
+				ensure_slot_visible(slot)
+				continue
+			# Neu tui do day, gan lai vao survivor neu survivor con cho (< 3 mon)
+			if survivor != null and survivor.can_equip_item():
+				survivor.equip_item(stack)
+				continue
+			# Khong con cho nao chua: quy doi ra vang tranh mat trang bi
+			spilled += 1
+			if stack.item != null:
+				spill_gold += maxi(stack.item.sell_value, 1)
+
+	if spill_gold > 0 and player_stats != null:
+		player_stats.gold += spill_gold
+	if spilled > 0:
+		_flash_hint("Inventory full: %d item(s) auto-sold." % spilled)
+	if returned > 0:
+		_play_sfx(AudioCues.UNIT_PLACE)
+	if survivor != null:
+		_refresh_live(survivor)
+	if item_field != null:
+		item_field.mark_dirty()
 
 
 func _play_sfx(stream: AudioStream) -> void:

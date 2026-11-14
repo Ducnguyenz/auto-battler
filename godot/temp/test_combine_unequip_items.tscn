@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3 uid="uid://cbcombunquip01"]
+
+[ext_resource type="Script" path="res://temp/test_combine_unequip_items.gd" id="1_test"]
+
+[node name="TestCombineUnequipItems" type="Node"]
+script = ExtResource("1_test")
