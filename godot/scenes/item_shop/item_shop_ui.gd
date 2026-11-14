@@ -53,6 +53,7 @@ var _slot_content: Control
 var _scroll_tween: Tween
 ## BattleHandler (tu tim). Dung de dong bo item khi unit dang trong tran.
 var _battle_handler: BattleHandler
+var _last_phase: GameState.Phase = GameState.Phase.PREPARATION
 
 
 func _ready() -> void:
@@ -72,6 +73,7 @@ func _ready() -> void:
 	if player_stats != null:
 		player_stats.changed.connect(_refresh_offers)
 	if game_state != null:
+		_last_phase = game_state.current_phase
 		game_state.changed.connect(_on_phase_changed)
 	if item_field != null:
 		item_field.item_right_clicked.connect(_on_item_right_clicked)
@@ -420,8 +422,22 @@ func _return_stack(stack: ItemInstance, preferred: int) -> void:
 
 
 ## Vao tran / ket thuc tran khi dang keo do: huy keo de khong bi ket ghost.
+## Sau khi ket thuc tran (BATTLE -> PREPARATION): tu dong doi 3 the item moi.
 func _on_phase_changed() -> void:
 	_cancel_drag()
+	if game_state == null:
+		return
+	if game_state.current_phase == _last_phase:
+		return
+	var old_phase := _last_phase
+	_last_phase = game_state.current_phase
+	if old_phase == GameState.Phase.BATTLE and game_state.current_phase == GameState.Phase.PREPARATION:
+		on_round_start()
+
+
+## Dau vong moi: tu dong roll 3 component item moi cho cua hang trang bi.
+func on_round_start() -> void:
+	roll_offers()
 
 
 func _end_drag() -> void:

@@ -35,6 +35,17 @@ const PADLOCK_OPEN := preload("res://assets/ui/padlock_open.png")
 @export var player_stats: PlayerStats
 @export var unit_pool: ShopPool
 @export var spawner: UnitSpawner
+@export var game_state: GameState:
+	set(value):
+		if game_state == value:
+			return
+		if game_state != null and game_state.changed.is_connected(_on_game_state_changed):
+			game_state.changed.disconnect(_on_game_state_changed)
+		game_state = value
+		if is_inside_tree() and game_state != null:
+			_last_phase = game_state.current_phase
+			if not game_state.changed.is_connected(_on_game_state_changed):
+				game_state.changed.connect(_on_game_state_changed)
 
 @export_group("Gia")
 ## Vang de doi 5 tuong.
@@ -55,6 +66,7 @@ const PADLOCK_OPEN := preload("res://assets/ui/padlock_open.png")
 ## Dang khoa shop (giu nguyen the khi sang vong moi).
 var locked := false
 var cards: Array[CardView] = []
+var _last_phase: GameState.Phase = GameState.Phase.PREPARATION
 
 @onready var _gold_label: Label = $GoldLabel
 @onready var _cards_root: Control = $Cards
@@ -76,6 +88,9 @@ func _ready() -> void:
 		var root := get_tree().current_scene
 		if root != null:
 			spawner = root.find_child("UnitSpawner", true, false) as UnitSpawner
+
+	_setup_game_state()
+	_setup_game_state.call_deferred()
 
 	if player_stats == null or unit_pool == null:
 		push_warning("Shop: thieu `player_stats` hoac `unit_pool` -> khong roll duoc.")
@@ -141,8 +156,63 @@ func roll() -> void:
 ## (Giai doan tran dau se goi ham nay luc bat dau vong.)
 func on_round_start() -> void:
 	if locked:
+		_on_lock_toggled(false)
 		return
 	roll()
+
+
+func _setup_game_state() -> void:
+	if game_state == null:
+		if spawner != null and spawner.game_state != null:
+			game_state = spawner.game_state
+		else:
+			var root := get_tree().current_scene
+			if root != null:
+				var sp := root.find_child("UnitSpawner", true, false) as UnitSpawner
+				if sp != null and sp.game_state != null:
+					game_state = sp.game_state
+				else:
+					var bh := root.find_child("BattleHandler", true, false) as BattleHandler
+					if bh != null and bh.game_state != null:
+						game_state = bh.game_state
+
+	if game_state != null:
+		_last_phase = game_state.current_phase
+		if not game_state.changed.is_connected(_on_game_state_changed):
+			game_state.changed.connect(_on_game_state_changed)
+
+	var root := get_tree().current_scene
+	if root != null:
+		var bh := root.find_child("BattleHandler", true, false) as BattleHandler
+		if bh != null:
+			connect_battle_handler(bh)
+
+
+func connect_battle_handler(handler: BattleHandler) -> void:
+	if handler == null:
+		return
+	if handler.game_state != null and game_state == null:
+		game_state = handler.game_state
+	if not handler.battle_resolved.is_connected(_on_battle_resolved):
+		handler.battle_resolved.connect(_on_battle_resolved)
+
+
+func _on_battle_resolved(_result: GameState.BattleResult, _summary: Dictionary) -> void:
+	if _last_phase == GameState.Phase.PREPARATION:
+		return
+	_last_phase = GameState.Phase.PREPARATION
+	on_round_start()
+
+
+func _on_game_state_changed() -> void:
+	if game_state == null:
+		return
+	if game_state.current_phase == _last_phase:
+		return
+	var old_phase := _last_phase
+	_last_phase = game_state.current_phase
+	if old_phase == GameState.Phase.BATTLE and game_state.current_phase == GameState.Phase.PREPARATION:
+		on_round_start()
 
 
 ## Tra 1 unit vua ban ve be tuong (noi voi SellPlace.unit_sold).

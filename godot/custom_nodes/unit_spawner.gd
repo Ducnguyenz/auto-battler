@@ -146,6 +146,8 @@ func _setup_battle_handler(parent: Node) -> void:
 	var shop := get_node_or_null("../../HUD/Shop") as Shop
 	if shop != null:
 		handler.player_stats = shop.player_stats
+		shop.game_state = game_state
+		shop.connect_battle_handler(handler)
 	# Gan vao chinh spawner: luc _ready, node cha (Units) dang ban them con nen
 	# khong the add_child vao parent ngay duoc.
 	add_child(handler)
