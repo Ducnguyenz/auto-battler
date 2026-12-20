@@ -207,6 +207,7 @@ var weather: String = "sunny":
 		if _is_ready:
 			set_weather(weather, 1.5)
 
+## Tạo sẵn ba material mưa/nắng/đêm và áp preset mặc định.
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
@@ -217,6 +218,7 @@ func _ready() -> void:
 	_is_ready = true
 	set_weather(weather, 0.1)
 
+## Tạo một ShaderMaterial từ shader và các tham số huỷ mặc định.
 func _make_material(shader: Shader, clear_dict: Dictionary) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = shader

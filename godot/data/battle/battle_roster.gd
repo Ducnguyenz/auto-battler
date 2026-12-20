@@ -1,14 +1,11 @@
 class_name BattleRoster
 extends RefCounted
-## Gom du lieu unit tu ARENA de dua vao tran, KHONG tao node.
-##
-## Bench la vung rieng, khong tu dong fallback. Truoc khi build, BattleHandler
-## co the keo unit tu bench vao arena neu arena chua day gioi han level; luc do
-## chung da nam trong arena va duoc tinh nhu unit chien dau. Du lieu arena duoc
-## copy ra BattleUnitData truoc khi arena bi tam go khoi luoi.
+## Gom dữ liệu unit từ arena để đưa vào trận, không tạo node.
+## Bench là vùng riêng, không tự động fallback: trước khi build, BattleHandler có thể
+## kéo unit từ bench vào arena nếu arena chưa đầy giới hạn level.
 
 
-## Tra ve danh sach BattleUnitData. Rong = arena khong co unit nao.
+## Trả về danh sách BattleUnitData. Rỗng = arena không có unit nào.
 static func build(arena: PlayArea,
 		team: UnitStats.Team = UnitStats.Team.PLAYER) -> Array[BattleUnitData]:
 	var out: Array[BattleUnitData] = []
@@ -27,25 +24,24 @@ static func build(arena: PlayArea,
 		data.anim = rec.anim
 		data.flip = rec.flip
 		data.phase = rec.phase
-		# Ep6: HP/mana KHONG copy tu bench ma reset theo stats khi vao tran
-		# (giong stats.reset_health() / reset_mana() cua khoa hoc). Nho vay unit
-		# vua len tier cung co HP dung tier moi, va moi tran bat dau voi HP day.
+		# HP/mana KHÔNG copy từ bench mà reset theo stats khi vào trận.
+		# Nhờ vậy unit vừa lên tier cũng có HP đúng tier mới, và mỗi trận bắt đầu với HP đầy.
 		data.stamina = rec.stamina
 		data.stamina_max = rec.stamina_max
-		# Trang bi: copy tham chieu ItemInstance (item + uid). Modifier se duoc
-		# BattleHandler add vao data.modifiers khi bat dau tran.
+		# Trang bị: copy tham chiếu ItemInstance (item + uid). Modifier sẽ được
+		# BattleHandler thêm vào data.modifiers khi bắt đầu trận.
 		data.items.assign(rec.get_items())
 		out.append(data)
 	return out
 
 
-## So unit co the vao tran (chi arena).
+## Số unit có thể vào trận (chỉ arena).
 static func count(arena: PlayArea) -> int:
 	return _records_of(arena).size()
 
 
-## Du lieu enemy dat theo cac o co dinh (thuong la 5 zombie test cua ep3).
-## `tiles` la toa do LOCAL cua `area` (san phai), khong phai toa do san trai.
+## Dữ liệu enemy đặt theo các ô cố định (thường là 5 zombie test).
+## `tiles` là toạ độ local của `area` (sân phải), không phải toạ độ sân trái.
 static func build_enemy(stats: UnitStats, area: PlayArea,
 		tiles: Array[Vector2i], team: UnitStats.Team = UnitStats.Team.ENEMY) -> Array[BattleUnitData]:
 	var out: Array[BattleUnitData] = []
@@ -58,18 +54,18 @@ static func build_enemy(stats: UnitStats, area: PlayArea,
 		data.id = 100000 + out.size()
 		data.pos = area.get_global_from_tile(tile)
 		data.anim = "idle"
-		# Enemy o san phai quay sang trai de doi dien voi player.
+		# Enemy ở sân phải quay sang trái để đối diện với player.
 		data.flip = team == UnitStats.Team.ENEMY
 		out.append(data)
 	return out
 
 
-## Du lieu doi hinh enemy gom nhieu loai unit va trang bi rieng biet.
-## `loadout`: Array[Dictionary], moi phan tu co:
-##   - "unit": UnitStats hoac String path (vd "res://data/units/bear.tres")
-##   - "tile": Vector2i (toa do LOCAL cua enemy_area)
-##   - "items": Array[Item] hoac Array[String] path (vd ["res://data/items/fire_shield.tres"])
-##   - "tier": int (tuy chon, mac dinh 1)
+## Dữ liệu đội hình enemy gồm nhiều loại unit và trang bị riêng biệt.
+## `loadout`: Array[Dictionary], mỗi phần tử có:
+##   - "unit": UnitStats hoặc String path (ví dụ "res://data/units/bear.tres")
+##   - "tile": Vector2i (toạ độ local của enemy_area)
+##   - "items": Array[Item] hoặc Array[String] path (ví dụ ["res://data/items/fire_shield.tres"])
+##   - "tier": int (tuỳ chọn, mặc định 1)
 static func build_enemy_team(area: PlayArea, loadout: Array[Dictionary],
 		team: UnitStats.Team = UnitStats.Team.ENEMY) -> Array[BattleUnitData]:
 	var out: Array[BattleUnitData] = []
@@ -95,7 +91,7 @@ static func build_enemy_team(area: PlayArea, loadout: Array[Dictionary],
 		data.anim = "idle"
 		data.flip = team == UnitStats.Team.ENEMY
 		
-		# Gan trang bi cho unit enemy
+		# Gán trang bị cho unit enemy
 		if cfg.has("items"):
 			var items_list: Array = cfg["items"]
 			for it_val in items_list:
@@ -110,6 +106,7 @@ static func build_enemy_team(area: PlayArea, loadout: Array[Dictionary],
 	return out
 
 
+## Danh sách UnitRec đang đứng trong vùng (rỗng nếu vùng/lưới trống).
 static func _records_of(area: PlayArea) -> Array[UnitRec]:
 	var out: Array[UnitRec] = []
 	if area == null or area.grid == null:

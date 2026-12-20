@@ -1,27 +1,23 @@
 extends Node
-## Pool AudioStreamPlayer dung chung cho Music/SFX (giong ep13 / ep15).
-##
-## Moi scene player chi can khai bao cac AudioStreamPlayer con. `play()` tim
-## player dang ranh, gan stream va phat; neu tat ca deu ban thi bo qua (khong
-## cat tieng dang phat). `single = true` dung cho music: dung tat ca roi phat.
-##
-## S02E15 Bugfix 6: Khi phat xong (signal finished) hoac stop / exit_tree thi
-## phai dat `player.stream = null` de tranh memory leak (giu reference resource
-## va AudioStreamPlayback).
+## Pool AudioStreamPlayer dùng chung cho Music/SFX.
+## Mỗi scene player chỉ cần khai báo các AudioStreamPlayer con. `play()` tìm player đang rảnh, gán stream và phát; nếu tất cả đều bận thì bỏ qua (không cắt tiếng đang phát). `single = true` dùng cho music: dừng tất cả rồi phát.
+## Khi phát xong (signal finished) hoặc stop/exit_tree thì phải đặt `player.stream = null` để tránh memory leak.
 
 
+## Nối signal finished cho mọi player con để dọn stream khi phát xong.
 func _ready() -> void:
 	for player: AudioStreamPlayer in get_children():
 		if not player.finished.is_connected(_on_player_finished):
 			player.finished.connect(_on_player_finished.bind(player))
 
 
+## Phát xong thì bỏ stream để giải phóng tài nguyên.
 func _on_player_finished(player: AudioStreamPlayer) -> void:
 	if is_instance_valid(player):
 		player.stream = null
 
 
-## Tra ve true neu phat duoc, false neu stream rong hoac het player ranh.
+## Trả về true nếu phát được, false nếu stream rỗng hoặc hết player rảnh.
 func play(audio: AudioStream, single := false) -> bool:
 	if audio == null:
 		return false
@@ -35,6 +31,7 @@ func play(audio: AudioStream, single := false) -> bool:
 	return false
 
 
+## Dừng mọi player con và bỏ stream.
 func stop() -> void:
 	for child in get_children():
 		var player := child as AudioStreamPlayer
@@ -44,10 +41,12 @@ func stop() -> void:
 			player.stream = null
 
 
+## Rời cây thì dừng hết và dọn stream.
 func _exit_tree() -> void:
 	stop()
 
 
+## Khi ứng dụng sắp đóng thì dừng hết player.
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE or what == NOTIFICATION_WM_CLOSE_REQUEST:
 		stop()

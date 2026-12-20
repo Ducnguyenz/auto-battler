@@ -16,9 +16,9 @@ value = SubResource("Resource_ik6gt")
 
 [resource]
 script = ExtResource("4_q8ykj")
-name = "Gold Visored Helm"
+name = "Mũ Hoàng Kim"
 id = &"gold_visored_helm"
-description = "Gilded visored helm."
+description = "Mũ giáp dát vàng có tấm che mặt."
 component = false
 icon = ExtResource("1_ik6gt")
 sell_value = 3

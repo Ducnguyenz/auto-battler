@@ -1,44 +1,35 @@
 class_name BattleNavigationDebug
 extends Node2D
-## Debug BFS / slot / occupancy / pham vi dame ky nang (AoE / range) cua tran.
-##
-## BattleHandler luon tao node nay o trang thai an; bam B de bat/tat. Node
-## khong tao node con cho tung unit nen khong anh huong mo hinh data-only.
-##
-## Ve tren cung he toa do world cua BattleHandler:
-##   - luoi chung 16x14
-##   - o dang bi chan (solid) mau do mo
-##   - o cua TAT CA unit: player xanh, enemy cam, stuck do, attack vang
-##   - CHUOT PHAI vao unit de KHOA XEM (Inspect):
-##       * Path di chuyen cua rieng unit do (tung o co so buoc 1, 2, 3...)
-##       * Pham vi dame ky nang (AoE, Cleave, Pierce, Spread, Orbs)
-##       * Tam danh co ban tren o co
-##       * Card thong so chi tiet (Stats, Items, Ability)
-##   - Chuot phai lai hoac chuot phai ra ngoai o trong de bo chon.
+## Debug BFS/slot/occupancy/phạm vi đòn kỹ năng (AoE/range) của trận.
+## BattleHandler luôn tạo node này ở trạng thái ẩn; bấm B để bật/tắt. Không tạo node con cho từng unit nên không ảnh hưởng mô hình data-only.
+## Vẽ trên cùng hệ toạ độ world của BattleHandler: lưới chung 16x14, ô bị chặn (solid) màu đỏ mờ,
+## ô của mọi unit (player xanh, enemy cam, stuck đỏ, attack vàng).
+## Chuột phải vào unit để khoá xem (inspect): đường đi của riêng unit đó (từng ô có số bước 1, 2, 3...), phạm vi đòn kỹ năng, tầm đánh cơ bản trên ô cờ, và thẻ thông số chi tiết (Stats, Items, Ability).
+## Chuột phải lại hoặc chuột phải ra ngoài ô trống để bỏ chọn.
 
-const FONT: Font = preload("res://assets/fonts/m5x7.ttf")
+const FONT: Font = preload("res://assets/fonts/VT323-Regular.ttf")
 
-## Mau sac cac o hien thi duoc thiet ke doc lap, khong trung lap:
+## Màu sắc các ô hiển thị được thiết kế độc lập, không trùng lặp:
 const GRID_COLOR := Color(1, 1, 1, 0.06)
 const SOLID_COLOR := Color(0.20, 0.23, 0.30, 0.50)    # Xam da tram (chuong ngai vat)
 const SOLID_BORDER := Color(0.35, 0.40, 0.50, 0.75)   # Vien xam da
 
-# Phe va trang thai unit tren o co:
+# Phe và trạng thái unit trên ô cờ:
 const PLAYER_BLOCK := Color(0.18, 0.68, 1.0, 0.25)    # Xanh lam nhat (Player)
 const ENEMY_BLOCK := Color(1.0, 0.56, 0.12, 0.25)     # Cam ho phach (Enemy)
 const STUCK_BLOCK := Color(0.46, 0.38, 0.34, 0.50)    # Nau tro (Bi ket/stuck)
 const ATTACK_BLOCK := Color(1.0, 0.88, 0.20, 0.35)    # Vang sang (Dang danh)
 const CAST_BLOCK := Color(0.75, 0.35, 0.90, 0.40)      # Tim phong lan (Dang dung chieu)
 
-# Path di chuyen cua phe:
+# Đường đi của phe:
 const PLAYER_PATH := Color(0.25, 0.80, 1.0, 0.90)     # Xanh lam
 const ENEMY_PATH := Color(1.0, 0.55, 0.20, 0.90)      # Cam
 
-# Muc tieu bi focus (Doc quyen MAU DO tuoi - khong trung mau voi bat ky o nao khac):
+# Mục tiêu bị focus (độc quyền màu đỏ tươi - không trùng màu với bất kỳ ô nào khác):
 const TARGET_COLOR := Color(1.0, 0.18, 0.18, 0.95)    # Do tuoi
 const TARGET_FILL := Color(1.0, 0.15, 0.15, 0.32)     # Nen do trong suot
 
-# 5 Style ky nang voi 5 mau rieng biet:
+# 5 kiểu kỹ năng với 5 màu riêng biệt:
 const AOE_COLOR := Color(0.96, 0.20, 0.58)             # Magenta / Hong sen (No vung)
 const CLEAVE_COLOR := Color(0.70, 0.92, 0.15)          # Lime / Xanh non chuoi (Chem lan)
 const PIERCE_COLOR := Color(0.08, 0.85, 1.0)           # Laser Cyan / Xanh lo (Ban xuyen)
@@ -50,16 +41,19 @@ var selected_unit: BattleUnitData = null
 var debug_hover_target: BattleUnitData = null
 
 
+## Mặc định ẩn, nằm ở lớp vẽ trên cùng để debug không bị che.
 func _ready() -> void:
 	z_index = 25
 	visible = false
 	set_process(false)
 
 
+## Lật trạng thái hiện/ẩn của overlay debug.
 func toggle() -> void:
 	set_debug_visible(not visible)
 
 
+## Đặt hiện/ẩn overlay và bật/tắt xử lý mỗi frame.
 func set_debug_visible(value: bool) -> void:
 	visible = value
 	set_process(value)
@@ -69,11 +63,13 @@ func set_debug_visible(value: bool) -> void:
 		queue_redraw()
 
 
+## Đang hiện thì vẽ lại mỗi frame.
 func _process(_delta: float) -> void:
 	if visible:
 		queue_redraw()
 
 
+## B trong lúc hiện để tắt; chuột phải lên unit để khoá xem, chuột phải ra ngoài để bỏ chọn.
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible:
 		return
@@ -108,6 +104,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				queue_redraw()
 
 
+## Tìm unit trong trận nằm dưới một điểm thế giới; null nếu không có.
 func _find_unit_at_position(world_pos: Vector2) -> BattleUnitData:
 	if handler == null:
 		return null
@@ -124,7 +121,7 @@ func _find_unit_at_position(world_pos: Vector2) -> BattleUnitData:
 					if data.tile == clicked_tile or (data.moving and data.move_tile == clicked_tile):
 						return data
 
-	# Kiem tra click vao phan than/dau sprite cua unit (nam phia tren o chan tam 18..24px)
+	# Kiểm tra click vào phần thân/đầu sprite của unit (nằm phía trên ô chân tầm 18..24px)
 	var best_unit: BattleUnitData = null
 	var best_dist := 18.0
 	for data: BattleUnitData in active_units:
@@ -139,6 +136,7 @@ func _find_unit_at_position(world_pos: Vector2) -> BattleUnitData:
 	return best_unit
 
 
+## Vẽ lưới, ô bị chặn, vị trí unit và (nếu đang inspect) đường đi/phạm vi kỹ năng/thẻ thông số.
 func _draw() -> void:
 	if handler == null:
 		return
@@ -150,7 +148,7 @@ func _draw() -> void:
 	var cell := grid.cell_size
 	var size := grid.size
 
-	# 1) Luoi 16x14
+	# 1) Lưới 16x14
 	for x in range(size.x + 1):
 		var px := offset.x + float(x) * cell.x
 		draw_line(Vector2(px, offset.y),
@@ -160,7 +158,7 @@ func _draw() -> void:
 		draw_line(Vector2(offset.x, py),
 			Vector2(offset.x + float(size.x) * cell.x, py), GRID_COLOR, 1.0)
 
-	# 2) O bi chan (solid) - mau xam da tram
+	# 2) Ô bị chặn (solid) - màu xám đá trầm
 	if handler.battle_nav != null:
 		for y in size.y:
 			for x in size.x:
@@ -175,7 +173,7 @@ func _draw() -> void:
 	if active_units.is_empty():
 		return
 
-	# Xac dinh unit dang duoc inspect (Right-clicked hoac debug_hover_target cho test)
+	# Xác định unit đang được inspect (chuột phải hoặc debug_hover_target cho test)
 	var inspected: BattleUnitData = selected_unit
 	if inspected != null and inspected.is_dead():
 		selected_unit = null
@@ -187,7 +185,7 @@ func _draw() -> void:
 
 	var hovered_unit := _find_unit_at_position(get_global_mouse_position())
 
-	# 3) O dang dung cua tung unit + Mui ten huong mat tren o co
+	# 3) Ô đang đứng của từng unit + mũi tên hướng mặt trên ô cờ
 	for data: BattleUnitData in active_units:
 		if data == null or data.is_dead():
 			continue
@@ -203,39 +201,40 @@ func _draw() -> void:
 		draw_rect(block_rect, block_color.lightened(0.35), false, 1.0)
 		_draw_unit_facing(data, block_rect)
 
-		# Highlight o co cua unit duoc inspect hoac dang hover
+		# Highlight ô cờ của unit được inspect hoặc đang hover
 		if data == inspected:
 			draw_rect(block_rect, Color(1.0, 0.88, 0.25, 0.95), false, 2.0)
 		elif data == hovered_unit and inspected == null:
 			draw_rect(block_rect, Color(1.0, 1.0, 1.0, 0.50), false, 1.0)
 
-	# 4) CHI HIEN THI DI CHUYEN & CHIEU THUC CHO UNIT DUOC CHUOT PHAI (INSPECTED):
+	# 4) Chỉ hiện di chuyển & chiêu thức cho unit được chuột phải chọn (INSPECTED):
 	if inspected != null and not inspected.is_dead():
-		# Di chuyen (Path) cua rieng unit nay voi so buoc [1], [2], [3]...
+		# Di chuyển (Path) của riêng unit này với số bước [1], [2], [3]...
 		if inspected.path.size() > 1:
 			_draw_path_tiles(inspected, offset, cell, true)
 
-		# Duong noi muc tieu (Target Line) va khung ngam tren o ke dich dang bi focus
+		# Đường nối mục tiêu (Target Line) và khung ngắm trên ô kề địch đang bị focus
 		if inspected.target != null and not inspected.target.is_dead():
 			_draw_target_focus(inspected, offset, cell)
 
-		# Tam danh co ban tren o co
+		# Tầm đánh cơ bản trên ô cờ
 		_draw_attack_range_tiles(inspected, offset, cell, size)
 
-		# Pham vi dame chieu thuc tren o co
+		# Phạm vi đòn chiêu thức trên ô cờ
 		if inspected.stats != null and inspected.stats.ability != null:
 			_draw_ability_grid(inspected, offset, cell, size, active_units, true)
 
-		# Card thong so chi tiet (Co dinh goc phai tren)
+		# Card thông số chi tiết (cố định góc phải trên)
 		var mouse_pos := get_local_mouse_position()
 		var card_pos := _calc_card_position(inspected, offset, cell, size, mouse_pos)
 		_draw_unit_hover_info(inspected, card_pos)
 	else:
-		# Ghi chu huong dan thao tac o mep duoi
+		# Ghi chú hướng dẫn thao tác ở mép dưới
 		var hint_pos := offset + Vector2(4.0, float(size.y) * cell.y + 12.0)
-		_draw_debug_label(hint_pos, "[Right-Click unit to inspect Path & Ability | Press B to toggle debug]", Color(0.75, 0.85, 1.0, 0.75))
+		_draw_debug_label(hint_pos, "[Nhấn chuột phải vào tướng để xem Đường đi & Kỹ năng | Nhấn B để bật/tắt debug]", Color(0.75, 0.85, 1.0, 0.75))
 
 
+## Danh sách unit đang sống của cả hai phe trong trận.
 func _get_active_units() -> Array[BattleUnitData]:
 	var out: Array[BattleUnitData] = []
 	if handler == null:
@@ -254,6 +253,7 @@ func _get_active_units() -> Array[BattleUnitData]:
 	return out
 
 
+## Ước lượng sát thương kỹ năng hiện tại của một unit để hiện debug.
 func _calc_ability_damage(data: BattleUnitData) -> int:
 	if data == null or data.stats == null or data.stats.ability == null:
 		return 0
@@ -273,6 +273,7 @@ func _calc_ability_damage(data: BattleUnitData) -> int:
 	return int(roundf(base_dmg + ap))
 
 
+## Vẽ mũi tên hướng mặt của một unit trên ô của nó.
 func _draw_unit_facing(data: BattleUnitData, block_rect: Rect2) -> void:
 	var dir := Vector2.LEFT if data.flip else Vector2.RIGHT
 	if data.target != null and not data.target.is_dead():
@@ -292,6 +293,7 @@ func _draw_unit_facing(data: BattleUnitData, block_rect: Rect2) -> void:
 	draw_colored_polygon(PackedVector2Array([tip, p1, p2]), col)
 
 
+## Vẽ khung ngắm mục tiêu đang bị unit này focus.
 func _draw_target_focus(data: BattleUnitData, offset: Vector2, cell: Vector2) -> void:
 	if data == null or data.target == null or data.target.is_dead():
 		return
@@ -300,7 +302,7 @@ func _draw_target_focus(data: BattleUnitData, offset: Vector2, cell: Vector2) ->
 	var to_pos := tgt.pos - global_position
 	var tgt_rect := Rect2(offset + Vector2(tgt.tile) * cell, cell)
 
-	# 1. O mau do (Red tile) cho Target - khong can ghi chu
+	# 1. Ô màu đỏ (Red tile) cho Target - không cần ghi chú
 	draw_rect(tgt_rect, TARGET_FILL, true)
 	draw_rect(tgt_rect, TARGET_COLOR, false, 2.0)
 	var corner_len := cell.x * 0.28
@@ -317,7 +319,7 @@ func _draw_target_focus(data: BattleUnitData, offset: Vector2, cell: Vector2) ->
 	draw_line(br, br - Vector2(corner_len, 0), TARGET_COLOR, 2.5)
 	draw_line(br, br - Vector2(0, corner_len), TARGET_COLOR, 2.5)
 
-	# 2. Line noi tu unit dang inspect toi target voi mui ten chi huong
+	# 2. Đường nối từ unit đang inspect tới target với mũi tên chỉ hướng
 	var diff := to_pos - from_pos
 	if diff.length_squared() > 16.0:
 		draw_line(from_pos, to_pos, Color(TARGET_COLOR.r, TARGET_COLOR.g, TARGET_COLOR.b, 0.85), 2.0, true)
@@ -329,6 +331,7 @@ func _draw_target_focus(data: BattleUnitData, offset: Vector2, cell: Vector2) ->
 		draw_colored_polygon(PackedVector2Array([arrow_tip, p1, p2]), TARGET_COLOR)
 
 
+## Vẽ đường đi của unit đang inspect với số bước từng ô.
 func _draw_path_tiles(data: BattleUnitData, offset: Vector2, cell: Vector2, is_hovered: bool) -> void:
 	var color := ENEMY_PATH if data.team == UnitStats.Team.ENEMY else PLAYER_PATH
 	var points := PackedVector2Array()
@@ -343,7 +346,7 @@ func _draw_path_tiles(data: BattleUnitData, offset: Vector2, cell: Vector2, is_h
 			var is_dest := (step_idx == data.path.size() - 1)
 			var t_rect := Rect2(offset + Vector2(t) * cell, cell)
 			if is_dest:
-				# O dich den: vien dam cung mau voi phe, bieu tuong kim cuong (khong can chu)
+				# Ô đích đến: viền đậm cùng màu với phe, biểu tượng kim cương (không cần chữ)
 				draw_rect(t_rect, Color(color.r, color.g, color.b, 0.32 if is_hovered else 0.15), true)
 				draw_rect(t_rect, color, false, 2.0)
 				var r := 4.0
@@ -354,7 +357,7 @@ func _draw_path_tiles(data: BattleUnitData, offset: Vector2, cell: Vector2, is_h
 					t_center + Vector2(-r, 0)
 				]), color)
 			else:
-				# Cac buoc di chuyen: cham tron nho, o vien nhe (khong can chu/so lam roi mat)
+				# Các bước di chuyển: chấm tròn nhỏ, ô viền nhẹ (không cần chữ/số làm rối mắt)
 				draw_rect(t_rect, Color(color.r, color.g, color.b, 0.16 if is_hovered else 0.08), true)
 				draw_rect(t_rect, Color(color.r, color.g, color.b, 0.55 if is_hovered else 0.20), false, 1.0)
 				draw_circle(t_center, 2.5, Color(color.r, color.g, color.b, 0.85))
@@ -362,6 +365,7 @@ func _draw_path_tiles(data: BattleUnitData, offset: Vector2, cell: Vector2, is_h
 		draw_polyline(points, Color(color.r, color.g, color.b, 0.9 if is_hovered else 0.45), 1.5 if is_hovered else 1.0, true)
 
 
+## Vẽ tầm đánh cơ bản trên ô cờ của unit đang inspect.
 func _draw_attack_range_tiles(data: BattleUnitData, offset: Vector2, cell: Vector2, size: Vector2i) -> void:
 	if data.stats == null or data.stats.attack_range <= 0:
 		return
@@ -383,6 +387,7 @@ func _draw_attack_range_tiles(data: BattleUnitData, offset: Vector2, cell: Vecto
 				draw_rect(t_rect, Color(1.0, 1.0, 1.0, 0.38), false, 1.0)
 
 
+## Vẽ phạm vi kỹ năng (theo kiểu kỹ năng) trên ô cờ.
 func _draw_ability_grid(data: BattleUnitData, offset: Vector2, cell: Vector2, size: Vector2i,
 		active_units: Array[BattleUnitData], is_highlight: bool) -> void:
 	var ability := data.stats.ability
@@ -484,6 +489,7 @@ func _draw_ability_grid(data: BattleUnitData, offset: Vector2, cell: Vector2, si
 					draw_rect(t_rect, Color(ORB_COLOR.r, ORB_COLOR.g, ORB_COLOR.b, 0.95 if is_highlight else 0.35), false, 1.2)
 
 
+## Màu riêng cho từng kiểu kỹ năng để debug dễ phân biệt.
 func _get_ability_color(style: BattleAbility.Style) -> Color:
 	match style:
 		BattleAbility.Style.AREA_BURST:
@@ -499,6 +505,7 @@ func _get_ability_color(style: BattleAbility.Style) -> Color:
 	return Color(1.0, 1.0, 1.0)
 
 
+## Vẽ hình dạng phạm vi kỹ năng của một unit đang inspect/hover.
 func _draw_ability_shape(data: BattleUnitData, center: Vector2, cell: Vector2, is_highlight: bool) -> void:
 	var offset := center - Vector2(data.tile) * cell
 	var size := Vector2i(16, 14)
@@ -510,6 +517,7 @@ func _draw_ability_shape(data: BattleUnitData, center: Vector2, cell: Vector2, i
 	_draw_ability_grid(data, offset, cell, size, _get_active_units(), is_highlight)
 
 
+## Vẽ một nhãn debug có nền ở một vị trí thế giới.
 func _draw_debug_label(pos: Vector2, text: String, color: Color) -> void:
 	var font_size := 15
 	var text_w := FONT.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
@@ -519,6 +527,7 @@ func _draw_debug_label(pos: Vector2, text: String, color: Color) -> void:
 	draw_string(FONT, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
 
 
+## Tính vị trí thẻ thông số ở góc phải màn hình, tránh tràn mép.
 func _calc_card_position(_data: BattleUnitData, offset: Vector2, cell: Vector2, size: Vector2i, _mouse_pos: Vector2) -> Vector2:
 	var box_w := 268.0
 	var screen_w := 1080.0
@@ -543,47 +552,48 @@ func _calc_card_position(_data: BattleUnitData, offset: Vector2, cell: Vector2, 
 	return Vector2(pos_x, pos_y)
 
 
+## Vẽ thẻ thông số chi tiết của unit đang được inspect/hover.
 func _draw_unit_hover_info(data: BattleUnitData, box_pos: Vector2) -> void:
 	if data == null or data.stats == null:
 		return
 	var ability := data.stats.ability
-	var team_str := "PLAYER" if data.team == UnitStats.Team.PLAYER else "ENEMY"
+	var team_str := "Người chơi" if data.team == UnitStats.Team.PLAYER else "Quân địch"
 	var team_col := PLAYER_BLOCK.lightened(0.6) if data.team == UnitStats.Team.PLAYER else ENEMY_BLOCK.lightened(0.6)
 
 	var lines := PackedStringArray()
 	var line_colors: Array[Color] = []
 
-	# 1. Header: Tier & Name & Phe & Trang thai AI
-	var tier_stars := "★".repeat(clampi(data.stats.tier, 1, 4))
+	# 1. Header: cấp & tên & phe & trạng thái AI
+	var tier_stars := "*".repeat(clampi(data.stats.tier, 1, 4))
 	lines.append("[%s %s] (%s) - %s" % [tier_stars, data.stats.name, team_str, data.state_name()])
 	line_colors.append(team_col)
 
-	# 2. Toa do o & Di chuyen & Tam danh
-	var tile_info := "Tile: (%d, %d)" % [data.tile.x, data.tile.y]
+	# 2. Toạ độ ô & di chuyển & tầm đánh
+	var tile_info := "Ô: (%d, %d)" % [data.tile.x, data.tile.y]
 	if data.moving:
 		tile_info += " -> (%d, %d)" % [data.move_tile.x, data.move_tile.y]
 	elif not data.path.is_empty():
 		var dest: Vector2i = data.path[data.path.size() - 1]
 		if dest != data.tile:
-			tile_info += " -> Dest (%d, %d)" % [dest.x, dest.y]
+			tile_info += " -> Đích (%d, %d)" % [dest.x, dest.y]
 	var rng: int = data.stats.attack_range
-	tile_info += " | Range: %d" % rng
+	tile_info += " | Tầm: %d" % rng
 	lines.append(tile_info)
 	line_colors.append(Color(0.85, 0.92, 1.0))
 
-	# 3. Target hien tai dang lock
+	# 3. Target hiện tại đang bị khoá
 	if data.target != null and not data.target.is_dead():
-		var t_name := data.target.stats.name if data.target.stats != null else "Enemy"
+		var t_name := data.target.stats.name if data.target.stats != null else "Địch"
 		var t_dist := maxi(absi(data.target.tile.x - data.tile.x), absi(data.target.tile.y - data.tile.y))
-		lines.append("Target: %s (HP %d/%d, dist %d)" % [
+		lines.append("Mục tiêu: %s (Máu %d/%d, cách %d ô)" % [
 			t_name, int(data.target.hp), int(data.target.hp_max), t_dist
 		])
 		line_colors.append(TARGET_COLOR)
 	else:
-		lines.append("Target: None (Searching)")
+		lines.append("Mục tiêu: Không có (Đang tìm)")
 		line_colors.append(Color(0.7, 0.7, 0.7))
 
-	# 4. HP, Shield & MP
+	# 4. HP, lá chắn & MP
 	var shield_str := ""
 	if data.shield > 0.0:
 		shield_str = " (+%d)" % int(data.shield)
@@ -592,7 +602,7 @@ func _draw_unit_hover_info(data: BattleUnitData, box_pos: Vector2) -> void:
 	])
 	line_colors.append(Color(0.4, 0.95, 0.4))
 
-	# 5. Chi so chien dau cot loi (Thong nhat: ATK, AP, SPD, RNG)
+	# 5. Chỉ số chiến đấu cốt lõi (thống nhất: ATK, AP, SPD, RNG)
 	var ad := float(data.stats.get_attack_damage())
 	var ap := float(data.stats.ability_power)
 	if data.modifiers != null:
@@ -607,29 +617,29 @@ func _draw_unit_hover_info(data: BattleUnitData, box_pos: Vector2) -> void:
 	])
 	line_colors.append(Color(1.0, 0.85, 0.4))
 
-	# 7. Trang bi
+	# 7. Trang bị
 	if not data.items.is_empty():
 		var item_names := PackedStringArray()
 		for it in data.items:
 			if it != null and it.item != null:
 				item_names.append(it.item.name)
-		lines.append("Items: %s" % ", ".join(item_names))
+		lines.append("Trang bị: %s" % ", ".join(item_names))
 	else:
-		lines.append("Items: None")
+		lines.append("Trang bị: Không có")
 	line_colors.append(Color(0.9, 0.7, 1.0))
 
-	# 8. Ky nang & Sat thuong
+	# 8. Kỹ năng & sát thương
 	if ability != null:
 		var dmg := _calc_ability_damage(data)
 		var style_str := ability.style_name()
 		var ab_col := _get_ability_color(ability.style)
-		lines.append("Skill: %s [%s]" % [ability.name, style_str])
+		lines.append("Kỹ năng: %s [%s]" % [ability.name, style_str])
 		line_colors.append(ab_col)
-		lines.append("Dmg: %d | %s" % [dmg, _get_ability_range_desc(ability)])
+		lines.append("Sát thương: %d | %s" % [dmg, _get_ability_range_desc(ability)])
 		line_colors.append(ab_col.lightened(0.25))
 
-	# 9. Huong dan thao tac
-	lines.append("[R-Click unit to inspect | R-Click empty to close]")
+	# 9. Hướng dẫn thao tác
+	lines.append("[Nhấn chuột phải vào tướng để xem | Nhấn chuột phải vùng trống để đóng]")
 	line_colors.append(Color(0.55, 0.62, 0.72))
 
 	var font_size := 12
@@ -646,7 +656,7 @@ func _draw_unit_hover_info(data: BattleUnitData, box_pos: Vector2) -> void:
 	draw_rect(box_rect, Color(0.04, 0.05, 0.09, 0.93), true)
 	draw_rect(box_rect, team_col, false, 1.5)
 
-	# Header tint bar
+	# Thanh màu header
 	var header_rect := Rect2(box_pos, Vector2(box_w, line_spacing + 3.0))
 	draw_rect(header_rect, Color(team_col.r, team_col.g, team_col.b, 0.20), true)
 	draw_line(box_pos + Vector2(0, line_spacing + 3.0), box_pos + Vector2(box_w, line_spacing + 3.0), Color(team_col.r, team_col.g, team_col.b, 0.5), 1.0)
@@ -657,16 +667,17 @@ func _draw_unit_hover_info(data: BattleUnitData, box_pos: Vector2) -> void:
 		draw_string(FONT, Vector2(box_pos.x + 8.0, line_y), lines[idx], HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, col)
 
 
+## Mô tả ngắn phạm vi theo kiểu kỹ năng để hiện trong thẻ debug.
 func _get_ability_range_desc(ability: BattleAbility) -> String:
 	match ability.style:
 		BattleAbility.Style.AREA_BURST:
-			return "AoE %.1f tiles" % ability.burst_radius_tiles
+			return "Vùng %.1f ô" % ability.burst_radius_tiles
 		BattleAbility.Style.CLEAVE:
-			return "Cleave %d tiles" % ability.cleave_tiles
+			return "Chém %d ô" % ability.cleave_tiles
 		BattleAbility.Style.PIERCING_ARROW:
-			return "Line %d tiles" % ability.range_tiles
+			return "Đường thẳng %d ô" % ability.range_tiles
 		BattleAbility.Style.SPREAD_SHOT:
-			return "Cone %d proj x %d tiles" % [ability.projectile_count, ability.range_tiles]
+			return "Quạt %d đạn x %d ô" % [ability.projectile_count, ability.range_tiles]
 		BattleAbility.Style.ORB_VOLLEY:
-			return "Orbit + %d tiles range" % ability.range_tiles
+			return "Quỹ đạo + tầm %d ô" % ability.range_tiles
 	return ""

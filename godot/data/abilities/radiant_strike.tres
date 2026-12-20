@@ -6,11 +6,11 @@
 
 [resource]
 script = ExtResource("1_script")
-name = "Radiant Strike"
+name = "Đòn Tỏa Sáng"
 style = 2
 cast_anim = "attack"
 sound = ExtResource("3_sound")
-description = "Strikes 2 tiles forward, dealing {dmg} damage and granting {shield} Shield."
+description = "Đánh vào 2 ô phía trước, gây {dmg} sát thương và tạo {shield} lá chắn."
 damage_ratio = 1.8
 self_shield = 15.0
 shield_per_tier = Array[int]([15, 25, 40, 60])

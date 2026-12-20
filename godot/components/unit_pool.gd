@@ -1,67 +1,47 @@
 class_name UnitPool
 extends Node2D
-## Object pool cho Unit: DUNG LAI node da tao thay vi instantiate()/queue_free()
-## moi lan mua/ban unit.
-##
-## Vi sao can: 1 unit = 1 cay node (Unit + Visuals + Skin + thanh HP/mana + 3
-## component) cong 1 ShaderMaterial cho vien. Mua/ban lien tuc => tao va huy lien
-## tuc => giat (spike) + sinh rac. Pool giu san cac node da tao, chi an/hien lai:
-## mua/ban muot, bo nho co tran (max_idle_per_kind).
-##
-## "Cung 1 loai thi share chung" — pool gom unit theo LOAI (theo file UnitStats):
-##   - UnitStats: pool giu instance cua loai do, moi unit trong loai duoc gan
-##     lai CHINH instance ay (khong copy, khong lech du lieu giua cac unit).
-##   - Texture skin: ResourceLoader tu cache theo duong dan -> moi unit lay ra
-##     CUNG 1 instance texture, khong copy. Pool khong can cache lai.
-##   - sub_resource trong unit.tscn (StyleBoxFlat cua 2 thanh, CapsuleShape2D):
-##     Godot chia se san cho MOI instance cua cung 1 PackedScene.
-##   - Shader cua vien: dung chung 1 Shader. Rieng ShaderMaterial thi KHONG dung
-##     chung duoc, vi moi unit can `boost` (hover) va `phase` (nhap nhay lech nhip)
-##     rieng — muon dung chung phai doi shader sang instance uniform (chua lam).
-##
-## Cach dung:
-##   1. Dat node UnitPool trong scene (unit la con cua node nay; de transform 0).
-##   2. UnitSpawner.pool = node nay -> spawn/despawn tu di qua pool.
-##   3. Muon co san unit luc dau tran: dien `prewarm` trong Inspector.
-##   4. Ban/gop unit -> UnitSpawner.despawn_unit(unit).
-##
-## Unit dang nam trong pool: an (visible = false), khong nhan chuot
-## (input_pickable = false), khong chay _process (process_mode = DISABLED),
-## khong o trong group "units"/"dragging" -> khong ai tuong tac nham.
+## Object pool cho Unit: dùng lại node đã tạo thay vì instantiate()/queue_free() mỗi lần mua/bán unit.
+## Một unit là một cây node + một ShaderMaterial cho viền; mua/bán liên tục mà tạo-huỷ liên tục sẽ giật và sinh rác. Pool giữ sẵn node đã tạo, chỉ ẩn/hiện lại.
+## Cùng một loại thì share chung: pool giữ instance UnitStats của loại đó (mọi unit cùng loại gắn lại chính instance ấy, không copy);
+## texture skin do ResourceLoader cache theo đường dẫn nên mọi unit dùng chung một instance texture; sub_resource trong unit.tscn cũng được chia sẻ sẵn.
+## Riêng ShaderMaterial không dùng chung được vì mỗi unit cần `boost` (hover) và `phase` riêng.
+## Cách dùng: đặt UnitPool trong scene, gán vào UnitSpawner.pool, điền `prewarm` nếu muốn có sẵn unit lúc đầu trận.
+## Unit trong pool: ẩn (visible = false), không nhận chuột, không chạy _process, không ở group "units"/"dragging".
 
 signal unit_acquired(unit: Unit)
 signal unit_released(unit: Unit)
 
 const UNIT_SCENE := preload("res://scenes/unit/unit.tscn")
 
-## Cac loai unit tao san luc dau tran (xem UnitPoolEntry).
+## Các loại unit tạo sẵn lúc đầu trận (xem UnitPoolEntry).
 @export var prewarm: Array[UnitPoolEntry] = []
 
-@export_group("Gioi han")
-## Giu toi da bao nhieu unit trong pool cho MOI loai. Vuot thi xoa bot unit cu.
+@export_group("Limits")
+## Giữ tối đa bao nhiêu unit trong pool cho mỗi loại. Vượt thì xoá bớt unit cũ nhất.
 @export_range(0, 64) var max_idle_per_kind := 8
-## Het unit cung loai trong pool thi lay tam 1 unit loai khac roi gan lai stats
-## (reconfig). Tat = luon instantiate them cho loai do.
+## Hết unit cùng loại trong pool thì lấy tạm unit loại khác rồi gán lại stats (reconfig).
+## Tắt = luôn tạo mới cho loại đó.
 @export var reuse_other_kinds := true
 
-## key (duong dan .tres) -> { "key": String, "stats": UnitStats, "idle": Array, "live": int }
+## key (đường dẫn .tres) -> { "key": String, "stats": UnitStats, "idle": Array, "live": int }
 var _kinds := {}
-## Unit dang dung ngoai pool -> key loai cua no.
+## Unit đang dùng ngoài pool -> key loại của nó.
 var _live := {}
-## Unit dang nam trong pool -> true (chan tra ve 2 lan).
+## Unit đang nằm trong pool -> true (chặn trả về hai lần).
 var _parked := {}
-## Thong ke: so lan instantiate() / so lan dung lai (soi qua info()/debug_text()).
+## Thống kê: số lần instantiate() / số lần dùng lại (soi qua info()/debug_text()).
 var _created := 0
 var _reused := 0
 
 
+## Tạo sẵn các unit trong danh sách prewarm.
 func _ready() -> void:
 	for entry: UnitPoolEntry in prewarm:
 		if entry != null:
 			prewarm_units(entry.stats, entry.count)
 
 
-## Tao san `count` unit loai `stats` de trong pool (chua hien).
+## Tạo sẵn `count` unit loại `stats` để trong pool (chưa hiện).
 func prewarm_units(stats: UnitStats, count: int) -> void:
 	if stats == null or count <= 0:
 		return
@@ -73,9 +53,8 @@ func prewarm_units(stats: UnitStats, count: int) -> void:
 		idle.append(unit)
 
 
-## Lay 1 unit loai `stats` ra dung (unit da duoc don sach trang thai).
-## Vi tri / lop ve (z_index) do NOI GOI quyet dinh — UnitSpawner dat qua
-## PlayArea + glide_to. Tra ve null neu stats sai.
+## Lấy một unit loại `stats` ra dùng (unit đã được dọn sạch trạng thái).
+## Vị trí/lớp vẽ (z_index) do nơi gọi quyết định — UnitSpawner đặt qua PlayArea + glide_to. Trả null nếu stats sai.
 func acquire(stats: UnitStats) -> Unit:
 	if stats == null:
 		push_warning("UnitPool.acquire: UnitStats = null.")
@@ -96,7 +75,7 @@ func acquire(stats: UnitStats) -> Unit:
 	if unit == null:
 		unit = _create()
 
-	# Cung loai -> dung dung instance stats cua loai do.
+	# Cùng loại -> dùng đúng instance stats của loại đó.
 	if unit.stats != kind["stats"]:
 		unit.stats = kind["stats"]
 
@@ -113,16 +92,15 @@ func acquire(stats: UnitStats) -> Unit:
 	return unit
 
 
-## Tra 1 unit ve pool (an + tat xu ly). Unit khong do pool tao ra (vd unit dat
-## san trong scene) cung duoc nhan vao pool luon.
+## Trả một unit về pool (ẩn + tắt xử lý). Unit không do pool tạo ra (ví dụ unit đặt sẵn trong scene) cũng được nhận vào pool luôn.
 func release(unit: Unit) -> void:
 	if unit == null or not is_instance_valid(unit) or _parked.has(unit):
 		return
 	_prune()
 
 	if not _live.has(unit):
-		# Unit ngoai pool (vd unit dat san trong scene): nhan nuoi theo loai trong
-		# stats cua no. Tinh nhu vua duoc pool cap de so lieu "dang dung" khong lech.
+		# Unit ngoài pool (ví dụ unit đặt sẵn trong scene): nhận nuôi theo loại trong stats của nó.
+		# Tính như vừa được pool cấp để số liệu "đang dùng" không lệch.
 		if unit.stats == null:
 			push_warning("UnitPool.release: unit khong co stats -> khong nhan vao pool.")
 			return
@@ -146,7 +124,7 @@ func release(unit: Unit) -> void:
 	unit_released.emit(unit)
 
 
-## Thong tin pool de soi (Remote Inspector / log).
+## Thông tin pool để soi (Remote Inspector / log).
 func info() -> Dictionary:
 	_prune()
 	var out := {}
@@ -166,6 +144,7 @@ func info() -> Dictionary:
 	return out
 
 
+## Bản văn thống kê pool để soi/debug.
 func debug_text() -> String:
 	var lines := PackedStringArray()
 	var all := info()
@@ -179,14 +158,14 @@ func debug_text() -> String:
 	return "\n".join(lines)
 
 
-## Unit nay do pool quan ly (dang dung hoac dang trong pool)?
+## Unit này do pool quản lý (đang dùng hoặc đang trong pool)?
 func owns(unit: Unit) -> bool:
 	return _live.has(unit) or _parked.has(unit)
 
 
 # ---------------------------------------------------------------- noi bo
 
-## Dua unit ve trang thai nam trong pool.
+## Đưa unit về trạng thái nằm trong pool.
 func _park(unit: Unit) -> void:
 	unit.visible = false
 	unit.input_pickable = false
@@ -194,13 +173,13 @@ func _park(unit: Unit) -> void:
 	unit.remove_from_group("units")
 	unit.remove_from_group("dragging")
 	if unit.get_parent() != self:
-		# Unit dat san trong scene cung duoc don ve pool (giu nguyen toa do cuc bo).
+		# Unit đặt sẵn trong scene cũng được dọn về pool (giữ nguyên toạ độ cục bộ).
 		unit.reparent(self, false)
 	_parked[unit] = true
 
 
-## Bo cac tham chieu toi unit da bi xoa tu ben ngoai (ai do queue_free truc tiep):
-## pool khong duoc giu node da chet, va so "dang dung" phai khop thuc te.
+## Bỏ các tham chiếu tới unit đã bị xoá từ bên ngoài (ai đó queue_free trực tiếp):
+## pool không được giữ node đã chết, và số "đang dùng" phải khớp thực tế.
 func _prune() -> void:
 	for unit in _live.keys():
 		if not is_instance_valid(unit):
@@ -219,20 +198,23 @@ func _prune() -> void:
 			_parked.erase(unit)
 
 
+## Tạo một unit mới từ scene mẫu và đăng ký loại của nó.
 func _create() -> Unit:
 	var unit := UNIT_SCENE.instantiate() as Unit
-	unit.name = "PooledUnit"   # ten de doc trong Remote Inspector (Godot tu them hau to)
+	unit.name = "PooledUnit"   # tên để đọc trong Remote Inspector (Godot tự thêm hậu tố)
 	_created += 1
 	add_child(unit)
 	return unit
 
 
+## Bỏ một unit khỏi pool (xoá hẳn node).
 func _remove(unit: Unit) -> void:
 	_parked.erase(unit)
 	if is_instance_valid(unit):
 		unit.queue_free()
 
 
+## Lấy một unit rảnh bất kỳ loại nào; null nếu pool trống.
 func _take_idle_of_any_kind() -> Unit:
 	for key in _kinds:
 		var idle: Array = _kinds[key]["idle"]
@@ -241,6 +223,7 @@ func _take_idle_of_any_kind() -> Unit:
 	return null
 
 
+## Tổng số unit đang nằm rảnh trong pool.
 func _pooled_count() -> int:
 	var n := 0
 	for key in _kinds:
@@ -248,12 +231,14 @@ func _pooled_count() -> int:
 	return n
 
 
+## Khoá phân loại theo đường dẫn resource của stats.
 func _key_for(stats: UnitStats) -> String:
 	if stats.resource_path != "":
 		return stats.resource_path
 	return "instance:%d" % stats.get_instance_id()
 
 
+## Lấy (hoặc tạo mới) dữ liệu loại của một stats.
 func _get_kind(stats: UnitStats) -> Dictionary:
 	var key := _key_for(stats)
 	if _kinds.has(key):
@@ -268,6 +253,7 @@ func _get_kind(stats: UnitStats) -> Dictionary:
 	return kind
 
 
+## Lấy dữ liệu loại theo khoá; Dictionary rỗng với stats null nếu chưa có.
 func _get_kind_by_key(key: String) -> Dictionary:
 	if _kinds.has(key):
 		return _kinds[key]

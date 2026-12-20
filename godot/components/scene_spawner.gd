@@ -1,16 +1,15 @@
 class_name SceneSpawner
 extends Node
-## Tao mot instance tu PackedScene va gan vao parent chi dinh.
-##
-## Dung de gom logic instantiate()/add_child() ve mot cho, tranh lap lai va
-## tranh quen kiem tra null. Khong tu chay moi frame, khong giu instance sau khi
-## tra ve — caller quan li vong doi cua node vua tao.
+## Tạo một instance từ PackedScene và gắn vào parent chỉ định.
+## Gom logic instantiate()/add_child() về một chỗ, tránh lặp lại và quên kiểm tra null.
+## Không giữ instance sau khi trả về — bên gọi quản lý vòng đời của node vừa tạo.
 
+## Scene mẫu để tạo instance.
 @export var scene: PackedScene
 
 
-## Tao scene va them vao `parent`. Neu bo trong `parent`, lay owner/get_parent().
-## Tra ve null va bao loi neu scene/parent khong hop le.
+## Tạo scene và thêm vào `parent`. Để trống thì lấy `owner`/`get_parent()`.
+## Trả null và báo lỗi nếu scene/parent không hợp lệ.
 func spawn_scene(parent: Node = null) -> Node:
 	if scene == null:
 		push_error("SceneSpawner: chua gan scene.")

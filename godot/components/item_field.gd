@@ -1,13 +1,8 @@
 class_name ItemField
 extends Node2D
-## Ve icon trang bi cua tung unit bang MultiMeshInstance2D — KHONG tao node.
-##
-## Nguon du lieu:
-##   - luc chuan bi: UnitRec.items trong cac PlayArea (arena + bench)
-##   - trong tran : BattleUnitData.items cua BattleHandler.player_units
-##
-## Icon 8x8 lay tu ItemDB, ghep 1 atlas ngang (components/item_icon_atlas.gd),
-## nen toan bo item cua ca san van chi 1 draw call.
+## Vẽ icon trang bị của từng unit bằng MultiMeshInstance2D — không tạo node.
+## Nguồn dữ liệu: lúc chuẩn bị từ UnitRec.items trong các PlayArea; trong trận từ BattleUnitData.items.
+## Icon 8x8 lấy từ ItemDB, ghép một atlas ngang nên toàn bộ item cả sân chỉ một draw call.
 
 signal item_right_clicked(owner: Object, item_index: int)
 
@@ -15,14 +10,17 @@ const ICON_SHADER := preload("res://shader/item_icon.gdshader")
 const DEFAULT_DB := "res://data/items/item_db.tres"
 const ICON_PX := 8.0
 
+## Kho dữ liệu item (icon để ghép atlas). Để trống thì tải `item_db.tres` mặc định.
 @export var item_db: ItemDB
+## Các vùng lưới chứa unit đang mặc item (arena, bench…).
 @export var play_areas: Array[PlayArea] = []
+## Handler trận đấu; để trống thì tự tìm trong scene.
 @export var battle_handler: BattleHandler
-## 1 pixel icon = bao nhieu pixel man hinh (unit cung ti le 2).
+## Một pixel icon bằng bao nhiêu pixel màn hình (unit dùng tỉ lệ 2).
 @export_range(1.0, 6.0, 0.5) var icon_scale := 2.0
-## Khoang cach tam 2 icon (pixel man hinh).
+## Khoảng cách tâm hai icon kề nhau (pixel màn hình).
 @export var icon_gap := 13.0
-## Vi tri hang icon so voi goc unit. -66 nam tren thanh HP (-50).
+## Vị trí hàng icon so với gốc unit. -66 nằm trên thanh HP (-50).
 @export var icon_offset := Vector2(0, -66)
 
 var _atlas: ItemIconAtlas
@@ -30,6 +28,7 @@ var _mm: MultiMesh
 var _entries: Array[Dictionary] = []
 
 
+## Tải kho item nếu chưa gán, tạo atlas và lớp vẽ.
 func _ready() -> void:
 	if item_db == null:
 		item_db = load(DEFAULT_DB) as ItemDB
@@ -46,6 +45,7 @@ func _ready() -> void:
 	mark_dirty()
 
 
+## Tạo lớp MultiMesh để vẽ icon hàng loạt.
 func _build_layer() -> void:
 	var quad := QuadMesh.new()
 	quad.size = Vector2(ICON_PX, ICON_PX)
@@ -68,15 +68,18 @@ func _build_layer() -> void:
 	add_child(layer)
 
 
+## Đánh dấu cần vẽ lại (icon ít nên _process dựng lại mỗi frame; hàm giữ API giống UnitField).
 func mark_dirty() -> void:
-	# Icon it, cu ve lai moi frame la du; ham nay giu API giong UnitField.
+	# Icon ít, cứ vẽ lại mỗi frame là đủ; hàm này giữ API giống UnitField.
 	_entries.clear()
 
 
+## Mỗi frame dựng lại danh sách icon.
 func _process(_delta: float) -> void:
 	_rebuild()
 
 
+## Thu thập icon của mọi unit rồi ghi vào MultiMesh.
 func _rebuild() -> void:
 	if item_db == null or _atlas == null:
 		return
@@ -137,20 +140,21 @@ func _rebuild() -> void:
 			i += 1
 
 
+## Chuột phải lên icon: tháo item (trừ khi debug navigation đang bật hoặc đó là unit địch).
 func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventMouseButton):
 		return
 	var mouse := event as InputEventMouseButton
 	if not mouse.pressed or mouse.button_index != MOUSE_BUTTON_RIGHT:
 		return
-	# Neu debug navigation dang bat -> de BattleNavigationDebug xu ly chuot phai
+	# Nếu debug navigation đang bật -> để BattleNavigationDebug xử lý chuột phải
 	if battle_handler != null and battle_handler.has_method("is_debug_ui_active") and battle_handler.is_debug_ui_active():
 		return
 	var at := get_global_mouse_position()
 	for entry: Dictionary in _entries:
 		if (entry["rect"] as Rect2).has_point(at):
 			var owner_obj: Object = entry.get("owner", null)
-			# Enemy unit khong the thao do -> khong chan event chuot phai (de UnitTooltipTrigger / NavDebug inspect)
+			# Unit địch không thể tháo đồ -> không chặn chuột phải (để UnitTooltipTrigger/NavDebug kiểm tra)
 			if owner_obj is BattleUnitData and (owner_obj as BattleUnitData).team == UnitStats.Team.ENEMY:
 				continue
 			item_right_clicked.emit(entry["owner"], int(entry["index"]))
@@ -158,9 +162,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 
 
-## Icon item dang nam duoi `global_pos` (toa do the gioi), {} neu khong co.
-## Ep14: UnitTooltipTrigger dung ham nay de hien tooltip chi tiet khi hover
-## icon — khong phai viet lai vong lap _entries lan 2.
+## Icon item đang nằm dưới `global_pos` (toạ độ thế giới), {} nếu không có.
+## UnitTooltipTrigger dùng hàm này để hiện tooltip chi tiết khi hover icon, khỏi viết lại vòng lặp _entries.
 func item_at(global_pos: Vector2) -> Dictionary:
 	for entry: Dictionary in _entries:
 		if not (entry["rect"] as Rect2).has_point(global_pos):

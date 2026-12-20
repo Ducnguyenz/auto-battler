@@ -8,9 +8,9 @@
 
 [resource]
 script = ExtResource("1_trait")
-name = "Ranger"
+name = "Xạ Thủ"
 icon = ExtResource("2_coin")
-description = "Deadeye archers gain bonus Attack Speed."
+description = "Xạ thủ thiện xạ nhận thêm Tốc Độ Đánh."
 levels = 2
 unit_requirements = Array[int]([2, 4])
 trait_bonuses = Array[ExtResource("3_s4g1d")]([ExtResource("4_xqvgs"), ExtResource("5_pv2m6")])

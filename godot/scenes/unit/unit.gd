@@ -2,6 +2,7 @@
 class_name Unit
 extends Area2D
 
+## Chỉ số của unit (loại tướng + cấp sao hiện tại).
 @export var stats: UnitStats : set = set_stats
 
 @onready var skin: UnitSkin = $Visuals/Skin
@@ -13,38 +14,34 @@ extends Area2D
 @onready var velocity_based_rotation: VelocityBasedRotation = $VelocityBasedRotation
 @onready var outline_highlighter: OutlineHighlighter = $OutlineHighlighter
 
-## Tween dang truot (xem glide_to).
+## Tween đang trượt (xem glide_to).
 var _glide_tween: Tween
 var _gliding := false
 var _glide_from := Vector2.ZERO
 var _glide_to_pos := Vector2.ZERO
 var _glide_arc := 0.0
-## Dang hover / dang keo -> ve noi len tren cung (xem refresh_draw_order).
+## Đang hover / đang kéo -> vẽ nổi lên trên cùng (xem refresh_draw_order).
 var _z_lifted := false
 
-## Xep lop ve (2.5D) theo HANG: unit o hang DUOI (y lon hon) phai ve DE LEN unit
-## hang tren. Khong co cai nay thi unit dat sau de len unit hang duoi, va thanh
-## HP/mana cua unit hang duoi tran len de len sprite cua unit hang tren.
-##
-## Cac khoang z_index dang dung trong arena (Node2D lan Control deu tinh z_index):
-##   -2000      : san arena (BakedGround trong arena.tscn)
-##   -1000..-1  : unit, tinh theo y (Z_SORT_BASE + y)
-##    0         : vien o (TileHighlighter) / vien khu (AreaBorder) / weather overlay
-##    99        : unit dang hover hoac dang keo -> luon noi len tren
+## Xếp lớp vẽ (2.5D) theo hàng: unit ở hàng dưới (y lớn hơn) phải vẽ đè lên unit hàng trên.
+## Không có cái này thì unit đặt sau đè lên unit hàng dưới, và thanh HP/mana của unit hàng dưới tràn lên đè sprite của unit hàng trên.
+## Các khoảng z_index đang dùng trong arena (Node2D lẫn Control đều tính z_index):
+##   -2000: sân arena (BakedGround trong arena.tscn); -1000..-1: unit tính theo y (Z_SORT_BASE + y);
+##   0: viền ô/viền khu/weather overlay; 99: unit đang hover/đang kéo -> luôn nổi lên trên.
 const Z_SORT_BASE := -1000
 const Z_LIFT := 99
 
+## Áp lớp vẽ và stats ban đầu.
 func _ready() -> void:
 	refresh_draw_order()
 	_apply_stats(stats)
 	if not Engine.is_editor_hint():
 		drag_and_drop.drag_started.connect(_on_drag_started)
 		drag_and_drop.drag_canceled.connect(_on_drag_canceled)
-		# `dropped`: chi don dep hinh anh; VI TRI do UnitMover lo (custom_nodes/unit_mover.gd).
+		# `dropped`: chỉ dọn dẹp hình ảnh; vị trí do UnitMover lo.
 		drag_and_drop.dropped.connect(_on_dropped)
 
-## Cap nhat lop ve theo vi tri hien tai. Goi moi khi unit doi cho
-## (glide_to tu goi; UnitSpawner dat unit qua glide_to nen cung duoc cap nhat).
+## Cập nhật lớp vẽ theo vị trí hiện tại. Gọi mỗi khi unit đổi chỗ (glide_to tự gọi; UnitSpawner đặt unit qua glide_to nên cũng được cập nhật).
 func refresh_draw_order() -> void:
 	if _z_lifted:
 		z_index = Z_LIFT
@@ -52,8 +49,7 @@ func refresh_draw_order() -> void:
 	z_index = clampi(Z_SORT_BASE + roundi(global_position.y), Z_SORT_BASE, -1)
 
 
-## Dua unit ve trang thai "sach" de tra ve pool roi lay ra dung lai
-## (xem components/unit_pool.gd). KHONG doi stats/skin — pool lo phan do.
+## Đưa unit về trạng thái "sạch" để trả về pool rồi lấy ra dùng lại (xem unit_pool.gd). Không đổi stats/skin — pool lo phần đó.
 func reset_state() -> void:
 	if _glide_tween and _glide_tween.is_valid():
 		_glide_tween.kill()
@@ -66,64 +62,64 @@ func reset_state() -> void:
 	_set_z_lifted(false)
 
 
-## Bat/tat "noi len tren cung" (hover / dang keo). Tat = tra ve lop theo hang.
+## Bật/tắt "nổi lên trên cùng" (hover / đang kéo). Tắt = trả về lớp theo hàng.
 func _set_z_lifted(value: bool) -> void:
 	_z_lifted = value
 	refresh_draw_order()
 
 		
-## Bat vien highlight (hover/chon/keo) — uy thac sang OutlineHighlighter.
+## Bật viền highlight (hover/chọn/kéo) — uỷ thác sang OutlineHighlighter.
 func highlight() -> void:
 	if rarity_outline != null and rarity_outline.has_method("highlight"):
 		rarity_outline.highlight()
 
-## Tat highlight, tra ve vien rarity.
+## Tắt highlight, trả về viền rarity.
 func clear_highlight() -> void:
 	if rarity_outline != null and rarity_outline.has_method("clear_highlight"):
 		rarity_outline.clear_highlight()
 
 
+## Đặt stats cho unit rồi áp lên hình ảnh.
 func set_stats(value: UnitStats) -> void:
 	stats = value
 	_apply_stats(value)
 
 
-## Ap stats khi node da ready. Setter co the duoc goi truoc luc add_child()
-## (scene/Inspector); khi do _ready() se ap lai mot lan, khong dung await.
+## Áp stats khi node đã ready. Setter có thể được gọi trước lúc add_child() (scene/Inspector); khi đó _ready() sẽ áp lại một lần, không dùng await.
 func _apply_stats(value: UnitStats) -> void:
 	if value == null or not is_node_ready():
 		return
 
-	# Nap anh sprite sheet tu skin_path trong stats.
-	# SpriteAnimator (gan o Skin) tu cat frame theo hang, khong can toa do atlas.
+	# Nạp ảnh sprite sheet từ skin_path trong stats.
+	# SpriteAnimator (gắn ở Skin) tự cắt frame theo hàng, không cần toạ độ atlas.
 	if is_instance_valid(skin) and value.skin_path != "" and ResourceLoader.exists(value.skin_path):
 		skin.texture = load(value.skin_path)
-		# Doi sheet -> phai theo lai dong ho animation cua sheet do (xem skin.gd).
+		# Đổi sheet -> phải theo lại đồng hồ animation của sheet đó (xem skin.gd).
 		skin.rebind()
 
-	# Vien tu theo rarity trong stats (khong can chon tay).
+	# Viền tự theo rarity trong stats (không cần chọn tay).
 	if is_instance_valid(rarity_outline) and rarity_outline.has_method("apply_stats"):
 		rarity_outline.apply_stats(value)
 
 
+## Hover vào unit: nổi lên và sáng viền theo rarity.
 func _on_mouse_entered() -> void:
 	if drag_and_drop.dragging:
 		return
-	# Hover: sang theo mau rarity (boost manh) + noi len tren cac unit khac.
+	# Hover: sáng theo màu rarity (boost mạnh) + nổi lên trên các unit khác.
 	outline_highlighter.highlight()
 	_set_z_lifted(true)
 
+## Chuột ra khỏi unit: tắt nổi và viền.
 func _on_mouse_exited() -> void:
 	if drag_and_drop.dragging:
 		return
-	# Chuot ra: tat han vien, tra lop ve theo hang.
+	# Chuột ra: tắt hẳn viền, trả lớp về theo hàng.
 	outline_highlighter.clear_highlight()
 	_set_z_lifted(false)
 
-## Truot toi `target` trong `duration` giay, nhac len `arc` px giua duong (0 = bay thang).
-## Bat VelocityBasedRotation trong luc bay -> nhan vat nghieng theo huong di (giong
-## luc keo), het bay thi de nghieng tu ve 0 roi moi tat (tat ngay se giat goc).
-## duration <= 0 -> nhay tuc thi nhu cu.
+## Trượt tới `target` trong `duration` giây, nhấc lên `arc` px giữa đường (0 = bay thẳng).
+## Bật VelocityBasedRotation trong lúc bay -> nhân vật nghiêng theo hướng đi (giống lúc kéo), hết bay thì để nghiêng tự về 0 rồi mới tắt (tắt ngay sẽ giật góc). duration <= 0 -> nhảy tức thì như cũ.
 func glide_to(target: Vector2, duration: float, arc: float) -> void:
 	if _glide_tween and _glide_tween.is_valid():
 		_glide_tween.kill()
@@ -145,20 +141,22 @@ func glide_to(target: Vector2, duration: float, arc: float) -> void:
 	_glide_tween.finished.connect(_on_glide_finished)
 
 
+## Nội suy vị trí trượt theo tiến độ t (kèm nhấc parabol ở giữa đường).
 func _apply_glide(t: float) -> void:
 	var pos := _glide_from.lerp(_glide_to_pos, t)
-	# Cung parabol: cao nhat o giua duong -> cam giac nhac len roi roi xuong.
+	# Cung parabol: cao nhất ở giữa đường -> cảm giác nhấc lên rồi rơi xuống.
 	pos.y -= _glide_arc * 4.0 * t * (1.0 - t)
 	global_position = pos
 	refresh_draw_order()
 
 
+## Trượt xong: cho độ nghiêng tự về 0.
 func _on_glide_finished() -> void:
 	_gliding = false
 	_settle_tilt()
 
 
-## Cho nghien tu ve 0 roi moi tat (tat ngay se giat goc ve 0).
+## Chờ độ nghiêng tự về 0 rồi mới tắt (tắt ngay sẽ giật góc về 0).
 func _settle_tilt() -> void:
 	var wait := maxf(velocity_based_rotation.smooth_time * 2.0, 0.1)
 	await get_tree().create_timer(wait).timeout
@@ -166,21 +164,22 @@ func _settle_tilt() -> void:
 		velocity_based_rotation.enabled = false
 
 
-## Don dep hinh anh sau khi keo (huy hoac tha). KHONG doi vi tri —
-## vi tri do UnitMover quyet dinh (co the truot cho muot).
+## Dọn dẹp hình ảnh sau khi kéo (huỷ hoặc thả). Không đổi vị trí — vị trí do UnitMover quyết định (có thể trượt cho mượt).
 func _clear_drag_visuals() -> void:
 	velocity_based_rotation.enabled = false
 	clear_highlight()
 	_set_z_lifted(false)
 
+## Bắt đầu kéo: bật highlight và nổi lên trên cùng.
 func _on_drag_started() -> void:
 	highlight()
 	_set_z_lifted(true)
 	velocity_based_rotation.enabled = true
 
+## Huỷ kéo: dọn hình ảnh kéo.
 func _on_drag_canceled(_starting_position: Vector2) -> void:
 	_clear_drag_visuals()
 
-## Tha xong: chi don dep hinh anh; UnitMover lo vi tri (snap / doi cho / truot).
+## Thả xong: chỉ dọn dẹp hình ảnh; UnitMover lo vị trí (snap / đổi chỗ / trượt).
 func _on_dropped(_starting_position: Vector2) -> void:
 	_clear_drag_visuals()

@@ -6,11 +6,11 @@
 
 [resource]
 script = ExtResource("1_script")
-name = "Ground Slam"
+name = "Nện Đất"
 style = 3
 cast_anim = "attack"
 sound = ExtResource("3_sound")
-description = "Slams the ground dealing {dmg} damage in 1.5 tiles, knocking back 1 tile and granting {shield} Shield."
+description = "Nện mạnh xuống đất gây {dmg} sát thương trong phạm vi 1.5 ô, hất lùi 1 ô và tạo {shield} lá chắn."
 damage_ratio = 1.4
 self_shield = 20.0
 shield_per_tier = Array[int]([20, 35, 55, 85])

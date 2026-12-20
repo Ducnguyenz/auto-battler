@@ -15,8 +15,8 @@ value = SubResource("Resource_ts0ls")
 
 [resource]
 script = ExtResource("4_1boll")
-name = "Sword"
+name = "Kiếm"
 id = &"sword"
-description = "Basic iron sword."
+description = "Kiếm sắt cơ bản."
 icon = ExtResource("1_ts0ls")
 modifiers = Array[ExtResource("2_kufg7")]([SubResource("Resource_kufg7")])

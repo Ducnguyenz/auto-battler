@@ -1,20 +1,21 @@
 class_name TeamSizeUI
 extends PanelContainer
-## Hien so unit dang co tren arena / gioi han theo level (giong ep12).
-## Canh bao khi so unit vuot qua level hien tai.
-## Trong tran, arena bi tam go khoi luoi nen dem qua BattleHandler.player_units
-## de khong bi tut ve 0.
+## Hiện số unit đang có trên arena / giới hạn theo level. Cảnh báo khi số unit vượt quá level hiện tại.
+## Trong trận, arena bị tạm gỡ khỏi lưới nên đếm qua BattleHandler.player_units để không bị tụt về 0.
 
+## Chỉ số người chơi để lấy level làm giới hạn đội hình.
 @export var player_stats: PlayerStats
+## Lưới arena để đếm unit ngoài trận.
 @export var arena_grid: UnitGrid
-## Doc so unit tu handler khi dang danh: arena da bi tam go khoi luoi nen
-## khong the dem qua arena_grid (se ra 0).
+## Đọc số unit từ handler khi đang đánh: arena đã bị tạm gỡ khỏi lưới nên
+## không thể đếm qua arena_grid (sẽ ra 0).
 @export var battle_handler: BattleHandler
 
 @onready var unit_counter: Label = %UnitCounter
 @onready var too_many_units_icon: TextureRect = %TooManyUnitsIcon
 
 
+## Tự tìm handler nếu chưa gán và nối các tín hiệu cập nhật.
 func _ready() -> void:
 	if battle_handler == null:
 		var root := get_tree().current_scene
@@ -33,6 +34,7 @@ func _ready() -> void:
 	_update_team_size()
 
 
+## Cập nhật nhãn số unit/giới hạn và icon cảnh báo vượt giới hạn.
 func _update_team_size() -> void:
 	if player_stats == null:
 		return
@@ -41,7 +43,7 @@ func _update_team_size() -> void:
 	too_many_units_icon.visible = units_used > player_stats.level
 
 
-## So unit cua doi hinh o thoi diem hien tai (chuan bi hoac dang danh).
+## Số unit của đội hình ở thời điểm hiện tại (chuẩn bị hoặc đang đánh).
 func combatant_count() -> int:
 	if battle_handler != null:
 		return battle_handler.player_count()

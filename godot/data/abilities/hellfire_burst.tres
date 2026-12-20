@@ -6,11 +6,11 @@
 
 [resource]
 script = ExtResource("1_script")
-name = "Hellfire Burst"
+name = "Bùng Nổ Địa Ngục"
 style = 3
 cast_anim = "cast"
 sound = ExtResource("3_sound")
-description = "Summons a hellfire burst in 2.0 tiles, dealing {dmg} magic damage."
+description = "Triệu hồi vụ nổ địa ngục trong phạm vi 2.0 ô, gây {dmg} sát thương phép."
 damage_ratio = 2.4
 texture = ExtResource("2_tex")
 texture_angle = 0.0

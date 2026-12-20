@@ -16,9 +16,9 @@ value = SubResource("Resource_5horv")
 
 [resource]
 script = ExtResource("4_vlm87")
-name = "Fire Shield"
+name = "Khiên Lửa"
 id = &"fire_shield"
-description = "Shield against fire."
+description = "Khiên chống lửa."
 icon = ExtResource("1_5horv")
 modifiers = Array[ExtResource("2_hww8l")]([SubResource("Resource_hww8l")])
 shield_health = 30.0

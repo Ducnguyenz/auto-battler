@@ -8,9 +8,9 @@
 
 [resource]
 script = ExtResource("1_trait")
-name = "Fighter"
+name = "Đấu Sĩ"
 icon = ExtResource("2_coin")
-description = "Frontline brawlers gain bonus Attack Damage."
+description = "Đấu sĩ tuyến đầu nhận thêm Sát Thương Vật Lý."
 levels = 2
 unit_requirements = Array[int]([2, 5])
 trait_bonuses = Array[ExtResource("3_a568d")]([ExtResource("4_lc1g5"), ExtResource("5_pvvuv")])

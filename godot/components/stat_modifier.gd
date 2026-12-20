@@ -1,42 +1,44 @@
 class_name StatModifier
 extends Resource
-## 1 dong "loai chi so + gia tri" trong Item / TraitBonus.
-##
-## Tach khoi Modifier de file .tres doc duoc: Item chi can luu
-## `modifiers = [StatModifier(type=UNIT_AD, value=ModifierValue(flat=6))]`,
-## con luc vao tran moi copy sang UnitModifiers cua tung unit.
+## Một dòng "loại chỉ số + giá trị" trong Item / TraitBonus.
+## Tách khỏi Modifier để file .tres đọc được; lúc vào trận mới copy sang UnitModifiers của từng unit.
 
+## Loại chỉ số bị ảnh hưởng (xem `Modifier.Type`).
 @export var type: Modifier.Type = Modifier.Type.UNIT_AD
+## Giá trị cộng thêm (phẳng hoặc phần trăm).
 @export var value: ModifierValue
 
 
+## Mô tả giá trị (ví dụ "+6", "+15%"); rỗng nếu chưa có giá trị.
 func describe() -> String:
 	return value.describe() if value != null else ""
 
 
+## Tên hiển thị của loại chỉ số.
 func get_stat_name() -> String:
 	match type:
 		Modifier.Type.UNIT_MAXHEALTH:
-			return "HP"
+			return "Máu Tối Đa"
 		Modifier.Type.UNIT_MAXMANA:
-			return "Mana"
+			return "Mana Tối Đa"
 		Modifier.Type.UNIT_ATTACK_SPEED:
-			return "Attack Speed"
+			return "Tốc Độ Đánh"
 		Modifier.Type.UNIT_START_MANA:
-			return "Starting Mana"
+			return "Mana Khởi Đầu"
 		Modifier.Type.UNIT_AD:
-			return "AD"
+			return "Sát Thương Vật Lý"
 		Modifier.Type.UNIT_AP:
-			return "AP"
+			return "Sức Mạnh Phép Thuật"
 		Modifier.Type.UNIT_ARMOR:
-			return "Armor"
+			return "Giáp"
 		Modifier.Type.UNIT_MAGICRESIST:
-			return "Magic Resist"
+			return "Kháng Phép"
 		_:
-			return "Stat"
+			return "Chỉ Số"
 
 
 
+## Dòng đầy đủ "tên chỉ số + giá trị" để hiện tooltip/log.
 func describe_full() -> String:
 	var val := describe()
 	if val == "":

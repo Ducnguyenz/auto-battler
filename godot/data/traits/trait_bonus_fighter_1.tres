@@ -16,5 +16,5 @@ value = SubResource("Resource_qyewr")
 [resource]
 script = ExtResource("1_wljlk")
 source = "trait_bonus_fighter_1"
-description = "+8 Attack Damage."
+description = "+8 Sát Thương Vật Lý."
 stat_modifiers = Array[ExtResource("2_l4n0o")]([SubResource("Resource_yuowg")])

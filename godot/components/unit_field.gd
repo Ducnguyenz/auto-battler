@@ -1,58 +1,32 @@
 class_name UnitField
 extends Node2D
-## Ve TOAN BO unit tren cac PlayArea bang MultiMeshInstance2D — KHONG con node
-## cho tung unit (thay Area2D + Skin + Sprite vien + 2 ProgressBar + ShaderMaterial
-## cua ban cu).
-##
-## Vi sao: ban cu moi unit la 1 cay node, 121 unit ~ 35-61 ms/frame tren may
-## khong GPU. MultiMesh gom het vao ~4 draw call: do lai mesh ~20-33 ms (ngang
-## "chi ve sprite tro"), va chi phi khong tang theo so node.
-##
-## Du lieu that nam o UnitRec (components/unit_rec.gd) + luoi o cua PlayArea
-## (UnitGrid.units). Field chi DOC ra de ve, va lo hover/keo.
-##
-## Vi sao phai ghep atlas (components/unit_mesh_atlas.gd): 1 MultiMesh chi co 1
-## texture. Neu moi loai 1 MultiMesh rieng thi thu tu ve giua cac node la co dinh
-## -> mat xep lop (y-sort) dung giua cac loai. Ghep chung => MOI unit trong 1 mesh,
-## instance ve sau de len instance truoc, nen chi can sap instance theo y.
-##
-## Cac lop ve (4 MultiMeshInstance2D, tao trong _ready):
-##   Units      : moi unit 1 instance (quad = frame + `outline_pad`, khong vien)
-##   Bars       : moi unit 1 quad (hp + stamina + mana), cap 2 slot/unit
-##   DragUnit   : DUNG 1 instance — con dang keo, z_index 99 (noi len tren cung)
-##   DragBars   : DUNG 1 instance — thanh hp/stamina/mana cua con dang keo
-## Con dang keo bi bo khoi lop Units (khong con trong luoi) va ve o lop Drag*,
-## dung y "tat o mesh cho do roi hien theo con tro" — xem _try_begin_drag.
-##
-## Hover: chi bat co trong INSTANCE_CUSTOM cua chinh instance do (sang vien TAI CHO,
-## khong nang len lop tren — xem _set_hover). Vien ve bang chinh shader
-## shader/unit_mesh.gdshader (cung thuat toan voi shader/sprite_outline.gdshader).
+## Vẽ toàn bộ unit trên các PlayArea bằng MultiMeshInstance2D — không còn node cho từng unit.
+## Dữ liệu thật nằm ở UnitRec + lưới ô của PlayArea (UnitGrid.units). Field chỉ đọc ra để vẽ, và lo hover/kéo.
+## Vì sao phải ghép atlas (unit_mesh_atlas.gd): một MultiMesh chỉ có 1 texture. Nếu mỗi loại một MultiMesh riêng thì thứ tự vẽ giữa các node là cố định -> mất xếp lớp (y-sort) đúng giữa các loại. Ghép chung => mọi unit trong 1 mesh, instance vẽ sau đè lên instance trước, nên chỉ cần sắp instance theo y.
+## Các lớp vẽ (4 MultiMeshInstance2D, tạo trong _ready): Units (mỗi unit 1 instance, quad = frame + `outline_pad`, không viền); Bars (mỗi unit 1 quad hp + stamina + mana, cấp 2 slot/unit); DragUnit (đúng 1 instance — con đang kéo, z_index 99 nổi lên trên cùng); DragBars (đúng 1 instance — thanh của con đang kéo).
+## Con đang kéo bị bỏ khỏi lớp Units (không còn trong lưới) và vẽ ở lớp Drag* — ý "tắt ở mesh chờ đó rồi hiện theo con trỏ" — xem _try_begin_drag.
+## Hover: chỉ bật cờ trong INSTANCE_CUSTOM của chính instance đó (sáng viền tại chỗ, không nâng lên lớp trên — xem _set_hover).
 
 const UNIT_SHADER := preload("res://shader/unit_mesh.gdshader")
 const BAR_SHADER := preload("res://shader/unit_bar.gdshader")
 
-## 1 pixel sheet = 2 pixel man hinh (giong Skin cu: Unit scale 2 * Visuals 0.5 *
-## Skin scale 2). Moi instance deu dung chung he so nay.
+## Một pixel sheet = 2 pixel màn hình (giống Skin cũ: Unit scale 2 × Visuals 0.5 × Skin scale 2). Mọi instance đều dùng chung hệ số này.
 const SCALE := Vector2(2, 2)
-## Tam sprite so voi goc unit (Skin.position (0,-24) nam trong Visuals scale 0.5).
+## Tâm sprite so với gốc unit (Skin.position (0,-24) nằm trong Visuals scale 0.5).
 const SPRITE_OFFSET := Vector2(0, -24)
-## Tam quad thanh hp/mana/stamina so voi goc unit. Giu nguyen canh duoi cua
-## thanh cu (cao 7 px) khi giam con 6 px (vien 1 + long 4 + vien 1).
+## Tâm quad thanh HP/mana/stamina so với gốc unit. Giữ nguyên cạnh dưới của thanh cũ (cao 7px) khi giảm còn 6px (viền 1 + lòng 4 + viền 1).
 const BAR_OFFSET := Vector2(0, -50)
-## Kich thuoc quad thanh hp/mana/stamina, PIXEL SHEET (phai khop `quad_px` cua unit_bar).
+## Kích thước quad thanh HP/mana/stamina, pixel sheet (phải khớp `quad_px` của unit_bar).
 const BAR_QUAD := Vector2(16, 6)
-## z_index cua lop dang keo (noi len tren cung, giong _set_z_lifted cua ban cu).
+## z_index của lớp đang kéo (nổi lên trên cùng, giống _set_z_lifted của bản cũ).
 const DRAG_Z := 99
-## Vung nhan chuot = AABB cua CapsuleShape2D cu (radius 5.5, height 18, o (0,-9),
-## Unit scale 2) -> 22x36, tam (0,-18). Dung tam de chuot vao dau nhan vat van bat.
-## Lay tu UnitRec de keo unit / hover / tha item dung CUNG 1 vung.
+## Vùng nhận chuột = AABB của CapsuleShape2D cũ (radius 5.5, height 18, ở (0,-9), Unit scale 2) -> 22x36, tâm (0,-18). Dùng tâm để chuột vào đầu nhân vật vẫn bắt. Lấy từ UnitRec để kéo unit/hover/thả item dùng cùng một vùng.
 const PICK_SIZE := UnitRec.PICK_SIZE
 const PICK_OFFSET := UnitRec.PICK_OFFSET
-## Cuong do vien khi hover (giong OutlineHighlighter.highlight_boost).
+## Cường độ viền khi hover (giống OutlineHighlighter.highlight_boost).
 const HOVER_BOOST := 1.8
 
-## Mau vien thanh mau theo cap gop: dong -> bac -> vang -> kim cuong.
-## Khong dung icon tier nua; nguoi choi doc cap qua mau vien thanh HP.
+## Màu viền thanh máu theo cấp gộp: đồng -> bạc -> vàng -> kim cương. Người chơi đọc cấp qua màu viền thanh HP.
 const TIER_BORDER_COLORS := [
 	Color("84451c"), # tier 1 - dong sam
 	Color("c9c9d2"), # tier 2 - bac
@@ -60,61 +34,58 @@ const TIER_BORDER_COLORS := [
 	Color("7fe9ff"), # tier 4 - kim cuong
 ]
 
-@export_group("Lien ket")
-## Cac vung luoi can ve (arena, bench...). Nguon du lieu la grid.units cua tung vung.
+@export_group("Links")
+## Các vùng lưới cần vẽ (arena, bench…). Nguồn dữ liệu là `grid.units` của từng vùng.
 @export var play_areas: Array[PlayArea] = []
-## Noi nhan keo/tha (logic dat o / doi cho). De trong = unit khong keo duoc.
+## Nơi nhận kéo/thả (logic đặt ô/đổi chỗ). Để trống = unit không kéo được.
 @export var mover: UnitMover
-## Tat = khong hover/keo duoc (van ve binh thuong).
+## Tắt = không hover/kéo được (vẫn vẽ bình thường).
 @export var drag_enabled := true
 
-@export_group("Ve")
-## Ten animation cho unit dang o tren ban. Phai co trong UnitSkin.ANIMS.
+@export_group("Drawing")
+## Tên animation cho unit đang ở trên bàn. Phải có trong `UnitSkin.ANIMS`.
 @export var idle_anim := "idle"
-## So band cap phat san cho atlas (moi band = 1 hang animation cua 1 sheet).
+## Số band cấp phát sẵn cho atlas (mỗi band = một hàng animation của một sheet).
 @export_range(1, 64) var atlas_bands := 16
-## Vung dem quanh frame (pixel sheet) de ve duoc vien + glow RA NGOAI nhan vat.
-## Vien chi hien khi hover/keo, nhung quad dung chung 1 mesh nen phai dem san cho
-## MOI instance. Nho = ton it fill-rate hon (xem bao cao do hieu nang).
+## Vùng đệm quanh frame (pixel sheet) để vẽ được viền + glow ra ngoài nhân vật.
+## Viền chỉ hiện khi hover/kéo nhưng quad dùng chung một mesh nên phải đệm sẵn cho mọi instance.
 @export_range(0, 12) var outline_pad := 6
 
-@export_group("Thanh hp/mana")
-## Mau nen cua thanh hp/mana/stamina (#2a120e — nau dam hon ban cu).
-## Vien ngoai doi theo cap gop, xem TIER_BORDER_COLORS.
+@export_group("HP/Mana Bars")
+## Màu nền thanh HP/mana/stamina. Viền ngoài đổi theo cấp gộp, xem TIER_BORDER_COLORS.
 @export var bar_bg_color := Color("2a120e") : set = _set_bar_colors
-## Mau phan da day cua thanh hp.
+## Màu phần đã đầy của thanh HP.
 @export var hp_fill_color := Color(0.0, 0.733333, 0.313726) : set = _set_bar_colors
-## Mau phan da day cua thanh mana.
+## Màu phần đã đầy của thanh mana.
 @export var mp_fill_color := Color(0.0, 0.654902, 0.937255) : set = _set_bar_colors
-## Mau thanh stamina 1 px nam giua hp va mana.
+## Màu thanh stamina 1px nằm giữa HP và mana.
 @export var stamina_fill_color := Color(1.0, 0.839216, 0.258824) : set = _set_bar_colors
 
-@export_group("Nghieng khi keo")
-## Goc nghieng toi da khi keo nhanh (do) — giong VelocityBasedRotation cua unit.tscn.
+@export_group("Tilt While Dragging")
+## Góc nghiêng tối đa khi kéo nhanh (độ) — giống VelocityBasedRotation của unit.tscn.
 @export var drag_max_tilt := 360.0
+## Thời gian làm mượt độ nghiêng khi kéo (giây).
 @export_range(0.03, 1.0, 0.01, "suffix:s") var drag_smooth_time := 0.12
 
 var _atlas: UnitMeshAtlas
 ## key "<sheet>|<anim>" -> { band:int, clock:UnitAnimClock, slots:Array[int] }
 var _bands := {}
-## Ban sao danh sach record moi lan ve lai (da sap theo y).
+## Bản sao danh sách record mỗi lần vẽ lại (đã sắp theo y).
 var _recs: Array[UnitRec] = []
-## Co "can ve lai" (luoi doi, vi tri doi...). Gop lai de moi frame ve 1 lan.
+## Cờ "cần vẽ lại" (lưới đổi, vị trí đổi…). Gộp lại để mỗi frame vẽ một lần.
 var _dirty := true
 
 var _hover: UnitRec
 var _drag: UnitRec
 var _drag_start := Vector2.ZERO
 var _drag_offset := Vector2.ZERO
-## Con tro "gia" theo doi vi tri con dang keo: no nam trong group "dragging" nen
-## PlayArea.get_pointer_global() van biet con tro dang o dau, va no cung la dich
-## de VelocityBasedRotation tinh goc nghieng (proxy.rotation).
+## Con trỏ "giả" theo dõi vị trí con đang kéo: nó nằm trong group "dragging" nên PlayArea.get_pointer_global() vẫn biết con trỏ đang ở đâu, và nó cũng là đích để VelocityBasedRotation tính góc nghiêng (proxy.rotation).
 var _proxy: Node2D
 var _tilt: VelocityBasedRotation
 
-## Autoload UnitAnim (co the null khi chay test bang --script).
+## Autoload UnitAnim (có thể null khi chạy test bằng --script).
 var _anim: Node
-## Dong ho rieng dung khi khong co autoload (giong skin.gd): key -> UnitAnimClock.
+## Đồng hồ riêng dùng khi không có autoload (giống skin.gd): key -> UnitAnimClock.
 var _own_clocks := {}
 
 var _units_mm: MultiMesh
@@ -123,11 +94,11 @@ var _bars_mm: MultiMesh
 var _drag_mm: MultiMesh
 var _drag_mat: ShaderMaterial
 var _drag_bars_mm: MultiMesh
-## Cac material thanh hp/mana/stamina da tao (lop thuong + lop keo) — de doi mau ngay khi
-## chinh trong Inspector (xem _set_bar_colors).
+## Các material thanh HP/mana/stamina đã tạo (lớp thường + lớp kéo) — để đổi màu ngay khi chỉnh trong Inspector (xem _set_bar_colors).
 var _bar_mats: Array[ShaderMaterial] = []
 
 
+## Tạo atlas, các lớp vẽ và proxy kéo; nối theo dõi thay đổi lưới.
 func _ready() -> void:
 	_anim = get_node_or_null(^"/root/UnitAnim")
 	_atlas = UnitMeshAtlas.new(UnitSkin.COLS, Vector2i(UnitSkin.FRAME_W, UnitSkin.FRAME_H), atlas_bands)
@@ -141,19 +112,21 @@ func _ready() -> void:
 	set_process(true)
 
 
+## Rời cây: gỡ proxy khỏi group "dragging" để các vùng không còn thấy con trỏ giả.
 func _exit_tree() -> void:
 	if _proxy != null and _proxy.is_inside_tree():
 		_proxy.remove_from_group("dragging")
 
 
-## Co "can ve lai". UnitMover / UnitSpawner goi sau khi doi `pos` ma luoi khong doi.
+## Cờ "cần vẽ lại". UnitMover/UnitSpawner gọi sau khi đổi `pos` mà lưới không đổi.
 func mark_dirty() -> void:
 	_dirty = true
 
 
 # ---------------------------------------------------------------------------
-# Tao cac lop ve
+# Tạo các lớp vẽ
 # ---------------------------------------------------------------------------
+## Tạo bốn lớp MultiMesh (Units, Bars, DragUnit, DragBars) và các material tương ứng.
 func _build_layers() -> void:
 	_units_mm = _make_multimesh(UnitSkin.FRAME_W + outline_pad * 2, UnitSkin.FRAME_H + outline_pad * 2)
 	_units_mat = _make_unit_material(outline_pad)
@@ -182,8 +155,7 @@ func _build_layers() -> void:
 	drag.multimesh = _drag_mm
 	drag.material = _drag_mat
 	drag.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	# z TUYET DOI: field nam o z thap (duoi lop phu thoi tiet) nen +99 theo kieu
-	# tuong doi se van nam duoi. Giong ban cu: unit dang keo z_index = 99.
+	# z tuyệt đối: field nằm ở z thấp (dưới lớp phủ thời tiết) nên +99 theo kiểu tương đối sẽ vẫn nằm dưới. Giống bản cũ: unit đang kéo z_index = 99.
 	drag.z_as_relative = false
 	drag.z_index = DRAG_Z
 	add_child(drag)
@@ -200,6 +172,7 @@ func _build_layers() -> void:
 	add_child(drag_bars)
 
 
+## Tạo một MultiMesh với quad kích thước cho trước.
 func _make_multimesh(w: int, h: int) -> MultiMesh:
 	var quad := QuadMesh.new()
 	quad.size = Vector2(w, h)
@@ -211,6 +184,7 @@ func _make_multimesh(w: int, h: int) -> MultiMesh:
 	return mm
 
 
+## Tạo material vẽ unit có đệm viền theo `pad_px`.
 func _make_unit_material(pad_px: int) -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
 	mat.shader = UNIT_SHADER
@@ -218,13 +192,14 @@ func _make_unit_material(pad_px: int) -> ShaderMaterial:
 	return mat
 
 
-## Gan atlas + UV khung vao material. Goi lai khi atlas phai noi them hang (texture moi).
+## Gán atlas + UV khung vào material. Gọi lại khi atlas phải nối thêm hàng (texture mới).
 func _apply_atlas_params(mat: ShaderMaterial, pad_px: int) -> void:
 	mat.set_shader_parameter("atlas", _atlas.texture())
 	mat.set_shader_parameter("frame_uv_size", _atlas.frame_uv_size())
 	mat.set_shader_parameter("pad_uv", _atlas.pad_uv(pad_px))
 
 
+## Gán lại atlas cho mọi material khi texture atlas đổi.
 func _refresh_atlas_params() -> void:
 	if _units_mat != null:
 		_apply_atlas_params(_units_mat, outline_pad)
@@ -232,6 +207,7 @@ func _refresh_atlas_params() -> void:
 		_apply_atlas_params(_drag_mat, outline_pad)
 
 
+## Tạo material vẽ thanh HP/mana/stamina.
 func _make_bar_material() -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
 	mat.shader = BAR_SHADER
@@ -241,7 +217,7 @@ func _make_bar_material() -> ShaderMaterial:
 	return mat
 
 
-## Mau thanh hp/mana/stamina (chinh duoc ngay trong Inspector luc game dang chay).
+## Màu thanh HP/mana/stamina (chỉnh được ngay trong Inspector lúc game đang chạy).
 func _apply_bar_colors(mat: ShaderMaterial) -> void:
 	if mat == null:
 		return
@@ -255,6 +231,7 @@ func _apply_bar_colors(mat: ShaderMaterial) -> void:
 	mat.set_shader_parameter("tier4_border", TIER_BORDER_COLORS[3])
 
 
+## Áp màu thanh mới xuống mọi material thanh đã tạo.
 func _set_bar_colors(_value: Color) -> void:
 	if _bar_mats == null:
 		return
@@ -262,6 +239,7 @@ func _set_bar_colors(_value: Color) -> void:
 		_apply_bar_colors(mat)
 
 
+## Tạo proxy đứng thay cho con đang kéo trong lúc kéo.
 func _build_drag_proxy() -> void:
 	_proxy = Node2D.new()
 	_proxy.name = "DragProxy"
@@ -272,15 +250,16 @@ func _build_drag_proxy() -> void:
 	_tilt.target = _proxy
 	_tilt.max_tilt = drag_max_tilt
 	_tilt.smooth_time = drag_smooth_time
-	# Bu goc giong ban cu: Skin (16x24, global scale 2) -> nua chieu cao = 24.
+	# Bù góc giống bản cũ: Skin (16x24, global scale 2) -> nửa chiều cao = 24.
 	_tilt.head_distance = float(UnitSkin.FRAME_H)
 	_tilt.enabled = false
 	add_child(_tilt)
 
 
 # ---------------------------------------------------------------------------
-# Vong lap moi frame
+# Vòng lặp mỗi frame
 # ---------------------------------------------------------------------------
+## Tick đồng hồ riêng, tick trượt, cập nhật hover/kéo và dựng lại khi cần.
 func _process(delta: float) -> void:
 	_tick_own_clocks(delta)
 	_tick_slides(delta)
@@ -293,9 +272,8 @@ func _process(delta: float) -> void:
 	_rebuild_drag_layer()
 
 
-## Moi band co 1 dong ho chung; frame doi -> chi ghi lai cac instance cua band do
-## (khong ve lai ca mesh). Day la phan "animation" cua mesh: dung chung dong ho
-## voi skin.gd nen unit mesh va unit node luon cung frame.
+## Mỗi band có một đồng hồ chung; frame đổi -> chỉ ghi lại các instance của band đó (không vẽ lại cả mesh).
+## Đây là phần "animation" của mesh: dùng chung đồng hồ với skin.gd nên unit mesh và unit node luôn cùng frame.
 func _tick_anim() -> void:
 	for key in _bands:
 		var b: Dictionary = _bands[key]
@@ -305,17 +283,18 @@ func _tick_anim() -> void:
 		b["last_frame"] = c.frame
 		var band := int(b["band"])
 		for i: int in (b["slots"] as Array):
-			# `_recs` duoc dung lai cung luc voi `slots` (xem _rebuild) -> an toan.
+			# `_recs` được dùng lại cùng lúc với `slots` (xem _rebuild) -> an toàn.
 			if i >= 0 and i < _recs.size():
 				_write_unit(i, _recs[i], band, c.frame)
 
 
-## Khong co autoload UnitAnim (vd chay test bang --script) -> tu tick dong ho rieng.
+## Không có autoload UnitAnim (ví dụ chạy test bằng --script) -> tự tick đồng hồ riêng.
 func _tick_own_clocks(delta: float) -> void:
 	for key in _own_clocks:
 		(_own_clocks[key] as UnitAnimClock).tick(delta)
 
 
+## Cập nhật các record đang trượt (snap/đổi chỗ/trả về).
 func _tick_slides(delta: float) -> void:
 	for r in _recs:
 		if r.sliding and r.tick_slide(delta):
@@ -323,12 +302,13 @@ func _tick_slides(delta: float) -> void:
 
 
 # ---------------------------------------------------------------------------
-# Ve lai
+# Vẽ lại
 # ---------------------------------------------------------------------------
+## Dựng lại toàn bộ instance từ danh sách record đã sắp xếp theo y.
 func _rebuild() -> void:
 	_dirty = false
 	var all := _collect()
-	# Xep theo y: instance ve SAU nam TREN -> unit hang duoi (y lon) de len hang tren.
+	# Xếp theo y: instance vẽ sau nằm trên -> unit hàng dưới (y lớn) đè lên hàng trên.
 	all.sort_custom(func(a: UnitRec, b: UnitRec) -> bool: return a.pos.y < b.pos.y)
 	_recs = all
 	var n := all.size()
@@ -352,21 +332,20 @@ func _rebuild() -> void:
 	_prune_bands()
 
 
-## Gom record tu luoi cua moi vung (nguon su that ve "unit dang o dau").
+## Gom record từ lưới của mỗi vùng (nguồn sự thật về "unit đang ở đâu").
 func _collect() -> Array[UnitRec]:
 	var out: Array[UnitRec] = []
 	for area: PlayArea in play_areas:
 		if area == null or area.grid == null:
 			continue
 		for r: UnitRec in area.grid.get_all_units():
-			# `r.unit != null` = dang co thuc the that (giai doan tran dau sau nay)
-			# -> thuc the tu ve, field bo qua.
+			# `r.unit != null` = đang có thực thể thật (giai đoạn trận đấu sau này) -> thực thể tự vẽ, field bỏ qua.
 			if r != null and r.unit == null:
 				out.append(r)
 	return out
 
 
-## Bo cac band khong con instance nao (tra dong ho lai cho UnitAnim).
+## Bỏ các band không còn instance nào (trả đồng hồ lại cho UnitAnim).
 func _prune_bands() -> void:
 	var keep := ""
 	if _drag != null:
@@ -381,6 +360,7 @@ func _prune_bands() -> void:
 		_bands.erase(key)
 
 
+## Trả một đồng hồ về pool của UnitAnim và xoá band tương ứng.
 func _release_clock(c: UnitAnimClock, key: String) -> void:
 	if c == null:
 		return
@@ -389,10 +369,12 @@ func _release_clock(c: UnitAnimClock, key: String) -> void:
 	_own_clocks.erase(key)
 
 
+## Khoá band của một record theo sheet + animation.
 func _band_key(r: UnitRec) -> String:
 	return r.sheet_key() + "|" + r.anim
 
 
+## Frame hiện tại của đồng hồ thuộc một band; 0 nếu chưa có band.
 func _clock_frame(key: String) -> int:
 	if not _bands.has(key):
 		return 0
@@ -400,7 +382,7 @@ func _clock_frame(key: String) -> int:
 	return c.frame if c != null else 0
 
 
-## Lay (hoac tao) band cho record: ghep hang animation vao atlas + lay dong ho chung.
+## Lấy (hoặc tạo) band cho record: ghép hàng animation vào atlas + lấy đồng hồ chung.
 func _band_for(r: UnitRec) -> int:
 	var key := _band_key(r)
 	if _bands.has(key):
@@ -416,19 +398,19 @@ func _band_for(r: UnitRec) -> int:
 	var tex_before := _atlas.texture()
 	var band := _atlas.add_band(tex, row, key)
 	if _atlas.texture() != tex_before:
-		# Atlas phai noi them hang -> texture MOI, material phai tro lai.
+		# Atlas phải nối thêm hàng -> texture mới, material phải trỏ lại.
 		_refresh_atlas_params()
 	var clock := _ensure_clock(r.sheet_key(), anim, row, frames)
 	_bands[key] = {"band": band, "clock": clock, "slots": [], "last_frame": -1}
 	return band
 
 
-## Dong ho chung (UnitAnim) cho 1 cap (sheet, anim); khong co autoload thi tu tick.
+## Đồng hồ chung (UnitAnim) cho một cặp (sheet, anim); không có autoload thì tự tick.
 func _ensure_clock(sheet_key: String, anim: String, row: int, frames: int) -> UnitAnimClock:
 	if _anim != null:
 		var c: UnitAnimClock = _anim.clock_for(sheet_key, anim)
 		if c.anim != anim:
-			# Dong ho moi (chua ai chay anim nay) -> cau hinh + chay tu frame 0.
+			# Đồng hồ mới (chưa ai chạy anim này) -> cấu hình + chạy từ frame 0.
 			c.setup(anim, row, frames, UnitSkin.default_loop(anim), UnitSkin.DEFAULT_FPS)
 			c.restart()
 		elif not c.playing and c.loop:
@@ -444,6 +426,7 @@ func _ensure_clock(sheet_key: String, anim: String, row: int, frames: int) -> Un
 	return own
 
 
+## Ghi một instance unit vào MultiMesh tại slot chỉ định.
 func _write_unit(i: int, r: UnitRec, band: int, col: int) -> void:
 	var flags := 0.0
 	if r.flip:
@@ -454,10 +437,11 @@ func _write_unit(i: int, r: UnitRec, band: int, col: int) -> void:
 	_units_mm.set_instance_custom_data(i, Color(col, band, flags, r.phase))
 
 
+## Ghi thanh HP/mana/stamina của một record vào MultiMesh thanh.
 func _write_bars(mm: MultiMesh, i: int, r: UnitRec) -> void:
 	mm.set_instance_transform_2d(i, Transform2D(0.0, SCALE, 0.0, r.pos + BAR_OFFSET))
-	# Kenh alpha (w) = tier da chuan hoa 0..1 (tier 1..4) de shader doi mau vien.
-	# Custom data chi co 8 bit nen dung 0, 1/3, 2/3, 1 thay vi 1..4 (tran 1.0).
+	# Kênh alpha (w) = tier đã chuẩn hoá 0..1 (tier 1..4) để shader đổi màu viền.
+	# Custom data chỉ có 8 bit nên dùng 0, 1/3, 2/3, 1 thay vì 1..4 (trần 1.0).
 	var tier := 0.0
 	if r.stats != null:
 		tier = float(clampi(r.stats.tier, 1, 4) - 1) / 3.0
@@ -465,12 +449,11 @@ func _write_bars(mm: MultiMesh, i: int, r: UnitRec) -> void:
 		r.stamina_ratio(), tier))
 
 
-## Ve lai 1 instance (dung khi frame animation doi hoac khi bat/tat vien hover).
+## Vẽ lại một instance (dùng khi frame animation đổi hoặc khi bật/tắt viền hover).
 func refresh_slot(r: UnitRec) -> void:
 	if r == null or r.slot < 0 or r.slot >= _recs.size():
 		return
-	# `slot` co the da bi record khac chiem (record nay vua bi thu hoi / doi cho)
-	# -> khong ghi de len instance cua nguoi khac.
+	# `slot` có thể đã bị record khác chiếm (record này vừa bị thu hồi / đổi chỗ) -> không ghi đè lên instance của người khác.
 	if _recs[r.slot] != r:
 		return
 	var key := _band_key(r)
@@ -480,8 +463,9 @@ func refresh_slot(r: UnitRec) -> void:
 
 
 # ---------------------------------------------------------------------------
-# Lop "dang keo" (z_index 99)
+# Lớp "đang kéo" (z_index 99)
 # ---------------------------------------------------------------------------
+## Dựng lại lớp kéo gồm một instance unit đang kéo và thanh của nó.
 func _rebuild_drag_layer() -> void:
 	var r := _drag
 	if r == null:
@@ -507,6 +491,7 @@ func _rebuild_drag_layer() -> void:
 # ---------------------------------------------------------------------------
 # Hover
 # ---------------------------------------------------------------------------
+## Cập nhật record đang hover theo chuột (khi không kéo và kéo-thả bật).
 func _update_hover() -> void:
 	if not drag_enabled or _drag != null:
 		_set_hover(null)
@@ -514,6 +499,7 @@ func _update_hover() -> void:
 	_set_hover(pick_at(get_global_mouse_position()))
 
 
+## Đổi record hover: vẽ lại instance cũ/mới và cập nhật viền/nổi.
 func _set_hover(r: UnitRec) -> void:
 	if r == _hover:
 		return
@@ -528,7 +514,7 @@ func _set_hover(r: UnitRec) -> void:
 	refresh_slot(_hover)
 
 
-## Ap thong so vien theo rarity (giong OutlineHighlighter._apply) + cuong do.
+## Áp thông số viền theo rarity (giống OutlineHighlighter._apply) + cường độ.
 func _apply_outline_params(mat: ShaderMaterial, r: UnitRec, boost := HOVER_BOOST) -> void:
 	if mat == null or r == null or r.stats == null:
 		return
@@ -545,8 +531,7 @@ func _apply_outline_params(mat: ShaderMaterial, r: UnitRec, boost := HOVER_BOOST
 	mat.set_shader_parameter("boost", boost)
 
 
-## Record dang o duoi 1 diem the gioi (null = khong co). Con nao "gan nguoi xem
-## nhat" (y lon nhat) thang, giong thu tu ve.
+## Record đang ở dưới một điểm thế giới (null = không có). Con nào "gần người xem nhất" (y lớn nhất) thắng, giống thứ tự vẽ.
 func pick_at(global_pos: Vector2) -> UnitRec:
 	var best: UnitRec = null
 	var best_y := -INF
@@ -565,8 +550,9 @@ func pick_at(global_pos: Vector2) -> UnitRec:
 
 
 # ---------------------------------------------------------------------------
-# Keo / tha
+# Kéo / thả
 # ---------------------------------------------------------------------------
+## Nhận chuột trái để bắt đầu kéo, nhả để thả, chuột phải/Esc để huỷ kéo.
 func _unhandled_input(event: InputEvent) -> void:
 	if not drag_enabled:
 		return
@@ -579,6 +565,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_end_drag(true)
 
 
+## Thử bắt đầu kéo unit dưới chuột.
 func _try_begin_drag() -> void:
 	if _drag != null:
 		return
@@ -589,10 +576,9 @@ func _try_begin_drag() -> void:
 	_drag = r
 	_drag_start = r.pos
 	_drag_offset = r.pos - mouse
-	# Thong so vien cua lop keo (material rieng nen khong dung chung voi lop hover).
+	# Thông số viền của lớp kéo (material riêng nên không dùng chung với lớp hover).
 	_apply_outline_params(_drag_mat, r, HOVER_BOOST)
-	# Con nay roi khoi lop mesh chung (va khoi luoi — UnitMover.begin_drag lo) va
-	# duoc ve o lop Drag (z_index 99) theo con tro.
+	# Con này rời khỏi lớp mesh chung (và khỏi lưới — UnitMover.begin_drag lo) và được vẽ ở lớp Drag (z_index 99) theo con trỏ.
 	_set_hover(null)
 	if _proxy != null:
 		_proxy.global_position = r.pos
@@ -604,13 +590,15 @@ func _try_begin_drag() -> void:
 		mover.begin_drag(r)
 
 
+## Khi đang kéo: cập nhật vị trí record theo chuột và dựng lại lớp kéo.
 func _update_drag() -> void:
-	# Vi tri su that cua record = theo chuot (+ do lech luc bat dau keo, de khong nhay).
+	# Vị trí sự thật của record = theo chuột (+ độ lệch lúc bắt đầu kéo, để không nhảy).
 	_drag.pos = get_global_mouse_position() + _drag_offset
 	if _proxy != null:
 		_proxy.global_position = _drag.pos  # _tilt doc vi tri nay de tinh goc nghieng
 
 
+## Kết thúc kéo (thả hoặc huỷ): dọn lớp kéo và proxy.
 func _end_drag(canceled: bool) -> void:
 	var r := _drag
 	_drag = null
@@ -629,9 +617,8 @@ func _end_drag(canceled: bool) -> void:
 		mover.drop_record(r, _drag_start)
 
 
-## Ket thuc hien thi keo khi record da bi thu hoi tu ben ngoai (vi du bam S de
-## ban nhanh trong luc keo). KHONG dua record ve cho cu (no da sell/despawn):
-## chi don lop drag + proxy va tat highlight de tha chuot sau do khong xu ly lai.
+## Kết thúc hiển thị kéo khi record đã bị thu hồi từ bên ngoài (ví dụ bấm S để bán nhanh trong lúc kéo).
+## Không đưa record về chỗ cũ (nó đã bán/despawn): chỉ dọn lớp drag + proxy và tắt highlight để thả chuột sau đó không xử lý lại.
 func abort_drag() -> void:
 	_drag = null
 	if _proxy != null and _proxy.is_inside_tree():
@@ -643,7 +630,7 @@ func abort_drag() -> void:
 		mover.end_drag_after_sell()
 
 
-## Debug (test/doc nhanh trang thai).
+## Debug (test/dõi nhanh trạng thái).
 func debug_text() -> String:
 	return "UnitField: %d unit, %d band, hover=%s, drag=%s, atlas=%d band" % [
 		_recs.size(), _bands.size(),
@@ -654,28 +641,25 @@ func debug_text() -> String:
 
 
 # ---------------------------------------------------------------------------
-# Truy van trang thai (cho cac node khac doc: vung ban ep7, test)
+# Truy vấn trạng thái (cho các node khác đọc: vùng bán, test)
 # ---------------------------------------------------------------------------
-## Record dang bi keo (null = khong keo). Vung ban doc `rec.pos` de biet co tha
-## vao vung khong (xem components/sell_place.gd).
+## Record đang bị kéo (null = không kéo). Vùng bán đọc `rec.pos` để biết có thả vào vùng không (xem sell_place.gd).
 func drag_record() -> UnitRec:
 	return _drag
 
 
-## Record dang duoc chuot tro (null = khong). LUON null khi dang keo: luc keo field
-## da bo hover (xem _update_hover), nen phim ban nhanh khong ban nham con dang keo.
+## Record đang được chuột trỏ (null = không). Luôn null khi đang kéo: lúc kéo field đã bỏ hover (xem _update_hover), nên phím bán nhanh không bán nhầm con đang kéo.
 func hover_record() -> UnitRec:
 	return _hover
 
 
-## Dang keo 1 unit khong.
+## Đang kéo một unit không.
 func is_dragging() -> bool:
 	return _drag != null
 
 
-## Anh chup nhanh 1 con dang duoc ve: sheet + hang animation + cot frame dang hien +
-## co lat. Dung de ve LAI con vat o cho khac khi no khong con trong luoi (hieu ung
-## ban — components/fx/sell_burst.gd). Rong = chua co band (khong ve duoc).
+## Ảnh chụp nhanh một con đang được vẽ: sheet + hàng animation + cột frame đang hiện + cờ lật.
+## Dùng để vẽ lại con vật ở chỗ khác khi nó không còn trong lưới (hiệu ứng bán — sell_burst.gd). Rỗng = chưa có band (không vẽ được).
 func frame_snapshot(r: UnitRec) -> Dictionary:
 	if r == null or r.stats == null:
 		return {}

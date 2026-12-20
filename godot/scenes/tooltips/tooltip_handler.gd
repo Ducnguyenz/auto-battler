@@ -1,19 +1,10 @@
 extends CanvasLayer
-## Autoload TooltipHandler (S02E14) - ban data-only.
-##
-## Khoa hoc: 1 tooltip handler gan vao tung unit (Area2D.input_event) + bench
-## item + trait UI. Du an khong co node cho unit, nen tach thanh:
-##   - TooltipHandler (file nay): 3 cua so dung lai + API show/hide
-##   - custom_nodes/unit_tooltip_trigger.gd: hoi moi frame unit/item nao dang
-##     duoi chuot roi goi API (xem file do).
-##
-## 3 cua so:
-##   popup   - tooltip UNIT (UnitTooltip): ten, tier, HP, mana, item dang mac
-##   popup_2 - tooltip CHI TIET (DetailedTooltip): item / trait
-##   notice  - thong bao ngan (show_timed_popup), tu an sau `time` giay
-##
-## Tach `notice` khoi `popup` de thong bao khong bi trigger hover dong mat.
+## Autoload TooltipHandler — bản data-only.
+## Dự án không có node cho unit nên tách thành: TooltipHandler (file này, 3 cửa sổ dùng lại + API show/hide) và unit_tooltip_trigger.gd (hỏi mỗi frame unit/item nào đang dưới chuột rồi gọi API).
+## 3 cửa sổ: popup (tooltip unit), popup_2 (tooltip chi tiết item/trait), notice (thông báo ngắn show_timed_popup, tự ẩn sau `time` giây).
+## Tách `notice` khỏi `popup` để thông báo không bị trigger hover đóng mất.
 
+const FONT := preload("res://assets/fonts/VT323-Regular.ttf")
 const GAME_POPUP := preload("res://scenes/tooltips/game_popup.gd")
 const DETAILED_TOOLTIP := preload("res://scenes/tooltips/detailed_tooltip.gd")
 const UNIT_TOOLTIP := preload("res://scenes/tooltips/unit_tooltip.gd")
@@ -24,10 +15,11 @@ var notice: GamePopup
 var timer: Timer
 
 var _notice_active := false
-## Node dang hien popup_2 (xem show_hover_item / hide_hover_item).
+## Node đang hiện popup_2 (xem show_hover_item/hide_hover_item).
 var _hover_owner: Object = null
 
 
+## Tạo ba cửa sổ dùng lại và timer tự ẩn thông báo.
 func _ready() -> void:
 	layer = 9
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -41,6 +33,7 @@ func _ready() -> void:
 	add_child(timer)
 
 
+## Tạo một cửa sổ popup đặt tên sẵn.
 func _make_popup(node_name: String) -> GamePopup:
 	var window := GAME_POPUP.new() as GamePopup
 	window.name = node_name
@@ -49,13 +42,12 @@ func _make_popup(node_name: String) -> GamePopup:
 
 
 # ---------------------------------------------------------------------------
-# Tooltip unit
+# Tooltip tướng
 # ---------------------------------------------------------------------------
 const FIXED_UNIT_POS := Vector2(228, 48)
 const FIXED_UNIT_POS_RIGHT := Vector2(530, 48)
 
-## Hien tooltip unit o vi tri thong minh (TFT style, khong che unit dang xem) hoac `at`.
-## `source` = UnitRec (ngoai tran) hoac BattleUnitData (trong tran).
+## Hiện tooltip unit ở vị trí thông minh (kiểu TFT, không che unit đang xem) hoặc `at`. `source` = UnitRec (ngoài trận) hoặc BattleUnitData (trong trận).
 func show_unit(source: Object, at: Vector2 = Vector2.ZERO) -> void:
 	if source == null:
 		return
@@ -80,13 +72,12 @@ func show_unit(source: Object, at: Vector2 = Vector2.ZERO) -> void:
 		return
 	_notice_active = false
 	timer.stop()
-	# block_mouse = true de hover duoc icon item va bam nut close ben trong tooltip
+	# block_mouse = true để hover được icon item và bấm nút close bên trong tooltip
 	popup.show_popup(tooltip, at, true)
 
 
-## Tinh toan vi tri thong minh: khong che unit dang duoc xem (TFT style).
-## Neu unit o nua trai man hinh (< 540) -> mo ben phai (530, 48).
-## Neu unit o nua phai man hinh (>= 540) -> mo ben trai (228, 48).
+## Tính vị trí thông minh: không che unit đang được xem (kiểu TFT).
+## Unit ở nửa trái màn hình (< 540) -> mở bên phải (530, 48); unit ở nửa phải (>= 540) -> mở bên trái (228, 48).
 func get_optimal_unit_pos(source: Object) -> Vector2:
 	if source != null and "pos" in source:
 		var pos_val: Variant = source.get("pos")
@@ -99,12 +90,13 @@ func get_optimal_unit_pos(source: Object) -> Vector2:
 	return FIXED_UNIT_POS
 
 
+## Ẩn tooltip unit.
 func hide_unit() -> void:
 	if popup != null:
 		popup.hide_popup()
 
 
-## Kiem tra chuot co dang nam tren popup unit hoac popup chi tiet khong.
+## Kiểm tra chuột có đang nằm trên popup unit hoặc popup chi tiết không.
 func is_mouse_over_tooltip() -> bool:
 	var vp := get_viewport()
 	if vp == null:
@@ -118,14 +110,14 @@ func is_mouse_over_tooltip() -> bool:
 
 
 # ---------------------------------------------------------------------------
-# Tooltip chi tiet (item / trait)
+# Tooltip chi tiết (item / trait)
 #
-# `owner` = node dang hien tooltip (o tui do, dong trait, the shop, trigger...).
-# Moi tooltip chi co 1 owner tai 1 thoi diem; hide cua owner khac bi bo qua.
-# Nho vay: hover tu unit sang panel trait (hoac nguoc lai) khong lam tooltip
-# vua hien bi node kia an mat - moi ben chi tat cai minh da bat.
-# `owner == null` = lenh ep buoc (dung cho hide_all / code cu).
+# `owner` = node đang hiện tooltip (ở túi đồ, dòng trait, thẻ shop, trigger…).
+# Mỗi tooltip chỉ có 1 owner tại một thời điểm; hide của owner khác bị bỏ qua.
+# Nhờ vậy: hover từ unit sang panel trait (hoặc ngược lại) không làm tooltip vừa hiện bị node kia ẩn mất - mỗi bên chỉ tắt cái mình đã bật.
+# `owner == null` = lệnh ép buộc (dùng cho hide_all/code cũ).
 # ---------------------------------------------------------------------------
+## Hiện tooltip chi tiết của một item tại `at`, ghi nhận owner.
 func show_hover_item(item: Item, at: Vector2, requester: Object = null) -> void:
 	if item == null:
 		return
@@ -133,6 +125,7 @@ func show_hover_item(item: Item, at: Vector2, requester: Object = null) -> void:
 	popup_2.show_popup(make_item_tooltip(item), at, false)
 
 
+## Ẩn tooltip chi tiết nếu đúng owner đang giữ nó.
 func hide_hover_item(requester: Object = null) -> void:
 	if requester != null and _hover_owner != null and requester != _hover_owner:
 		return
@@ -141,6 +134,7 @@ func hide_hover_item(requester: Object = null) -> void:
 		popup_2.hide_popup()
 
 
+## Hiện tooltip chi tiết của một trait tại `at`, ghi nhận owner.
 func show_hover_trait(trait_data: Trait, at: Vector2, requester: Object = null) -> void:
 	if trait_data == null:
 		return
@@ -148,7 +142,7 @@ func show_hover_trait(trait_data: Trait, at: Vector2, requester: Object = null) 
 	popup_2.show_popup(make_trait_tooltip(trait_data), at, false)
 
 
-## Tooltip item: ten + mo ta + tung dong chi so (trang) + hieu ung (vang).
+## Tooltip item: tên + mô tả + từng dòng chỉ số (trắng) + hiệu ứng (vàng).
 func make_item_tooltip(item: Item) -> DetailedTooltip:
 	var tooltip := DETAILED_TOOLTIP.new() as DetailedTooltip
 	var data := DetailedTooltip.DetailedTooltipData.new()
@@ -166,7 +160,7 @@ func make_item_tooltip(item: Item) -> DetailedTooltip:
 	return tooltip
 
 
-## Tooltip trait: ten + mo ta + hieu ung tung moc (2/3, 2/4/6...).
+## Tooltip trait: tên + mô tả + hiệu ứng từng mốc (2/3, 2/4/6…).
 func make_trait_tooltip(trait_data: Trait) -> DetailedTooltip:
 	var tooltip := DETAILED_TOOLTIP.new() as DetailedTooltip
 	var data := DetailedTooltip.DetailedTooltipData.new()
@@ -182,7 +176,7 @@ func make_trait_tooltip(trait_data: Trait) -> DetailedTooltip:
 		if effect != "":
 			lines.append("[color=#fafa82]%d[/color]: %s" % [req, effect])
 		else:
-			lines.append("[color=#fafa82]%d[/color]: Activates %s trait effect" % [req, trait_data.name])
+			lines.append("[color=#fafa82]%d[/color]: Kích hoạt hiệu ứng hệ %s" % [req, trait_data.name])
 	data.details = "\n".join(lines)
 	data.min_size_x = 150.0
 	tooltip.setup(data)
@@ -191,16 +185,16 @@ func make_trait_tooltip(trait_data: Trait) -> DetailedTooltip:
 
 
 # ---------------------------------------------------------------------------
-# Thong bao ngan
+# Thông báo ngắn
 # ---------------------------------------------------------------------------
-## Hien 1 dong thong bao giua man hinh roi tu an sau `time` giay. Dung khi
-## khong co cho xep unit / tui do day...
+## Hiện một dòng thông báo giữa màn hình rồi tự ẩn sau `time` giây. Dùng khi không có chỗ xếp unit / túi đồ đầy…
 func show_timed_popup(message: String, time := 2.0) -> void:
 	hide_hover_item()
 	hide_unit()
 	var label := Label.new()
 	label.text = message
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.add_theme_font_override("font", FONT)
 	label.add_theme_font_size_override("font_size", 22)
 	label.add_theme_color_override("font_color", Color(1.0, 0.92, 0.70))
 	label.add_theme_color_override("font_outline_color", Color.BLACK)
@@ -213,13 +207,14 @@ func show_timed_popup(message: String, time := 2.0) -> void:
 	timer.start()
 
 
+## Hết giờ thông báo thì ẩn notice.
 func _on_timer_timeout() -> void:
 	if _notice_active:
 		_notice_active = false
 		notice.hide_popup()
 
 
-## An ca tooltip unit + tooltip chi tiet (lenh ep buoc, bo qua owner).
+## Ẩn cả tooltip unit + tooltip chi tiết (lệnh ép buộc, bỏ qua owner).
 func hide_all() -> void:
 	hide_unit()
 	hide_hover_item()

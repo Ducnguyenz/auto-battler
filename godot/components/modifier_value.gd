@@ -1,31 +1,31 @@
 @tool
 class_name ModifierValue
 extends Resource
-## 1 gia tri cong vao 1 loai chi so (xem components/modifier.gd).
-##
-## Giong bai giang S02E12: FLAT cong truoc, PERCENT_BASED nhan sau, ZERO thang
-## tat ca. `source` la khoa de add/remove theo nguon (item, trait...) — nho vay
-## 2 vat pham cung loai khong ghi de len nhau.
+## Một giá trị cộng vào một loại chỉ số (xem modifier.gd).
+## FLAT cộng trước, PERCENT_BASED nhân sau, ZERO thắng tất cả.
+## `source` là khoá theo nguồn (item, trait…) để hai vật phẩm cùng loại không ghi đè nhau.
 
 enum Type {PERCENT_BASED, FLAT, ZERO}
 
+## Cách cộng: FLAT cộng thẳng, PERCENT_BASED cộng theo phần trăm, ZERO đặt bằng 0.
 @export var type: Type = Type.FLAT
-## Cong thang vao chi so goc (vd +6 AD, +25 HP).
+## Cộng thẳng vào chỉ số gốc (ví dụ +6 AD, +25 HP).
 @export var flat_value := 0.0
-## Cong vao he so nhan (0.15 = +15%, -0.12 = -12%).
-## Rieng UNIT_ATTACK_SPEED: percent DUONG = danh nhanh hon (giong TFT).
+## Cộng vào hệ số nhân (0.15 = +15%, -0.12 = -12%).
+## Riêng UNIT_ATTACK_SPEED: phần trăm dương = đánh nhanh hơn (như TFT).
 @export var percent_value := 0.0
-## Khoa nguon. Duoc UnitModifiers gan lai khi add de tranh trung.
+## Khoá nguồn. Được `UnitModifiers` gán lại khi thêm để tránh trùng.
 @export var source := ""
 
 
-## Ban sao da gan `source` moi, khong sua resource goc trong .tres.
+## Bản sao đã gán `source` mới, không sửa resource gốc trong .tres.
 func copy_for(new_source: String) -> ModifierValue:
 	var out := duplicate() as ModifierValue
 	out.source = new_source
 	return out
 
 
+## Chuỗi mô tả giá trị (ví dụ "+6", "+15%", "0").
 func describe() -> String:
 	match type:
 		Type.ZERO:

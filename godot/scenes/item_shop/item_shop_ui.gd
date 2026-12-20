@@ -1,17 +1,14 @@
 class_name ItemShopUI
 extends Control
-## UI item kieu SHOP: 3 the item ben trai + tui do 8 o ben duoi.
-##
-## - Mua item bang vang (PlayerStats.gold). Item mua vao tui (ItemBench).
-## - Keo item trong tui len tuong de mac (toi da 3 mon / tuong).
-## - Keo 2 component cung cong thuc vao nhau de ghep item moi.
-## - Keo item vao vung BAN de ban lay vang.
-## - Chuot phai icon tren tuong (ItemField) de thao item.
-##
-## Toan bo du lieu nam trong ItemBench / UnitRec.items / BattleUnitData.items;
-## UI chi ve + goi ham, khong tao node cho tung unit.
+## UI item kiểu shop: 3 thẻ item bên trái + túi đồ 8 ô bên dưới.
+## Mua item bằng vàng (PlayerStats.gold), item mua vào túi (ItemBench).
+## Kéo item trong túi lên tướng để mặc (tối đa 3 món/tướng).
+## Kéo 2 linh kiện cùng công thức vào nhau để ghép item mới.
+## Kéo item vào vùng bán để bán lấy vàng.
+## Chuột phải icon trên tướng (ItemField) để tháo item.
+## Toàn bộ dữ liệu nằm trong ItemBench / UnitRec.items / BattleUnitData.items; UI chỉ vẽ + gọi hàm, không tạo node cho từng unit.
 
-const FONT := preload("res://assets/fonts/m5x7.ttf")
+const FONT := preload("res://assets/fonts/VT323-Regular.ttf")
 const COIN := preload("res://assets/rpg_8x8/rpg_8x8/individual_8x8/coin.png")
 const FRAME_SHADER := preload("res://shader/pixel_frame.gdshader")
 const PIXEL_PANEL := preload("res://components/ui/pixel_panel.gd")
@@ -23,22 +20,27 @@ const REROLL_COST := 1
 const SLOT_SIZE := 48.0
 const SLOT_COLUMNS := 3
 const SLOT_GAP := 6.0
-## Ban kinh (pixel) quanh vung nhan chuot cua unit van duoc tinh la tha trung.
-## Du 8px de tha lech / tha len dau van an, nhung khong an sang unit ben canh.
+## Bán kính (pixel) quanh vùng nhận chuột của unit vẫn được tính là thả trúng.
+## Đủ 8px để thả lệch/thả lên đầu vẫn ăn, nhưng không ăn sang unit bên cạnh.
 const DROP_ACCEPT_RADIUS := 8.0
 
+## Ví vàng người chơi.
 @export var player_stats: PlayerStats
+## Kho dữ liệu item. Để trống thì tải `item_db.tres` mặc định.
 @export var item_db: ItemDB
+## Trạng thái ván đấu; dùng để tự làm mới đồ đầu vòng sau trận.
 @export var game_state: GameState
-## ItemBench la RefCounted nen khong @export duoc; tao trong _ready hoac gan tay.
+## ItemBench là RefCounted nên không @export được; tạo trong _ready hoặc gán tay.
 var item_bench: ItemBench
+## Trường item để vẽ icon trang bị của unit.
 @export var item_field: ItemField
+## Các vùng lưới để thả item lên unit.
 @export var play_areas: Array[PlayArea] = []
-## Vung ban item (SellPlace.SellPlayArea). De trong = khong ban bang keo.
+## Vùng bán item (SellPlace.SellPlayArea). Để trống = không bán bằng kéo.
 @export var sell_area: PlayArea
-## Vung ban SellPlace cua scene (chua vung ban, o badge gia, hieu ung coin burst).
+## Vùng bán của SellPlace (chứa vùng bán, ô badge giá, hiệu ứng đồng vàng).
 @export var sell_place: SellPlace
-## Danh sach item co san trong tui khi khoi tao.
+## Danh sách item có sẵn trong túi khi khởi tạo.
 @export var initial_items: Array[Item] = []
 
 var offers: Array[Item] = []
@@ -53,11 +55,12 @@ var _hint_label: Label
 var _scroll_container: ScrollContainer
 var _slot_content: Control
 var _scroll_tween: Tween
-## BattleHandler (tu tim). Dung de dong bo item khi unit dang trong tran.
+## BattleHandler (tự tìm). Dùng để đồng bộ item khi unit đang trong trận.
 var _battle_handler: BattleHandler
 var _last_phase: GameState.Phase = GameState.Phase.PREPARATION
 
 
+## Tải kho item nếu chưa gán, tạo túi đồ, dựng UI và làm mới đợt hàng đầu.
 func _ready() -> void:
 	if item_db == null:
 		item_db = load(DEFAULT_DB) as ItemDB
@@ -86,12 +89,13 @@ func _ready() -> void:
 	set_process(true)
 
 
+## Dựng hai panel (đợt hàng + túi đồ), các nút đợt hàng và lưới ô.
 func _build_ui() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_make_panel(Rect2(0, 0, 216, 142))
 	_make_panel(Rect2(0, 148, 216, 276))
-	_add_label("ITEM SHOP", Vector2(8, 6), 24, Color(1.0, 0.84, 0.32))
+	_add_label("CỬA HÀNG TRANG BỊ", Vector2(8, 6), 24, Color(1.0, 0.84, 0.32))
 
 	for i in OFFER_COUNT:
 		var button := PixelButton.new()
@@ -118,11 +122,11 @@ func _build_ui() -> void:
 	reroll.name = "Reroll"
 	reroll.position = Vector2(8, 106)
 	reroll.size = Vector2(200, 28)
-	reroll.text = "reroll"
-	reroll.font_size = 22
+	reroll.text = "Làm mới"
+	reroll.font_size = 24
 	reroll.subtext = str(REROLL_COST)
 	reroll.sub_icon = COIN
-	reroll.sub_font_size = 22
+	reroll.sub_font_size = 24
 	reroll.text_color = Color(0.97, 0.93, 0.80)
 	reroll.sub_color = Color(1.0, 0.84, 0.32)
 	reroll.base_color = Color(0.04, 0.06, 0.09, 0.92)
@@ -130,7 +134,7 @@ func _build_ui() -> void:
 	reroll.pressed.connect(_on_reroll_pressed)
 	add_child(reroll)
 
-	_add_label("INVENTORY", Vector2(8, 154), 24, Color(1.0, 0.84, 0.32))
+	_add_label("TÚI ĐỒ", Vector2(8, 154), 24, Color(1.0, 0.84, 0.32))
 
 	_scroll_container = ScrollContainer.new()
 	_scroll_container.name = "SlotScroll"
@@ -196,6 +200,7 @@ func _build_ui() -> void:
 	add_child(_ghost)
 
 
+## Tạo một panel khung pixel tại rect cho trước.
 func _make_panel(rect: Rect2, bg_col: Color = Color(0.05, 0.07, 0.10, 0.96), border_col: Color = Color(0.20, 0.25, 0.34, 1.0)) -> ColorRect:
 	var panel := PIXEL_PANEL.new() as ColorRect
 	panel.position = rect.position
@@ -215,6 +220,7 @@ func _make_panel(rect: Rect2, bg_col: Color = Color(0.05, 0.07, 0.10, 0.96), bor
 	return panel
 
 
+## Tạo một nhãn chữ tại vị trí cho trước.
 func _add_label(text: String, pos: Vector2, font_size: int,
 		color: Color, width: float = 0.0, align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT) -> Label:
 	var label := Label.new()
@@ -235,8 +241,9 @@ func _add_label(text: String, pos: Vector2, font_size: int,
 
 
 # ---------------------------------------------------------------------------
-# Shop: roll / mua / doi
+# Shop: làm mới / mua / đổi
 # ---------------------------------------------------------------------------
+## Làm mới 3 thẻ linh kiện từ kho item.
 func roll_offers() -> void:
 	offers.clear()
 	var components := item_db.get_component_items()
@@ -248,6 +255,7 @@ func roll_offers() -> void:
 	_refresh_offers()
 
 
+## Bấm thẻ đợt hàng: mua item vào túi nếu đủ vàng và còn chỗ.
 func _on_offer_pressed(index: int) -> void:
 	if index < 0 or index >= offers.size():
 		return
@@ -257,11 +265,11 @@ func _on_offer_pressed(index: int) -> void:
 	if player_stats.gold < item.gold_cost:
 		return
 	if not item_bench.has_space():
-		_flash_hint("Inventory is full!")
+		_flash_hint("Túi đồ đã đầy!")
 		return
 	var slot := item_bench.add_item(ItemInstance.new(item))
 	if slot < 0:
-		_flash_hint("Inventory is full!")
+		_flash_hint("Túi đồ đã đầy!")
 		return
 	player_stats.gold -= item.gold_cost
 	offers[index] = null
@@ -270,6 +278,7 @@ func _on_offer_pressed(index: int) -> void:
 	ensure_slot_visible(slot)
 
 
+## Bấm làm mới đợt hàng trang bị.
 func _on_reroll_pressed() -> void:
 	if player_stats == null or player_stats.gold < REROLL_COST:
 		return
@@ -278,6 +287,7 @@ func _on_reroll_pressed() -> void:
 	roll_offers()
 
 
+## Cập nhật hiển thị 3 nút đợt hàng theo item và vàng hiện có.
 func _refresh_offers() -> void:
 	for i in _offer_buttons.size():
 		var button := _offer_buttons[i]
@@ -296,7 +306,7 @@ func _refresh_offers() -> void:
 		button.sub_color = Color(0.92, 0.38, 0.32) if cant_afford else Color(1.0, 0.84, 0.32)
 
 
-## Ep14: hover the item -> DetailedTooltip (item + chi so) thay tooltip native.
+## Hover thẻ item -> DetailedTooltip (item + chỉ số) thay tooltip native.
 func _on_offer_hover(index: int) -> void:
 	if index < 0 or index >= offers.size() or offers[index] == null:
 		return
@@ -307,6 +317,7 @@ func _on_offer_hover(index: int) -> void:
 			button.get_global_rect().end + Vector2(6.0, -8.0), self)
 
 
+## Rời hover thẻ item: ẩn tooltip chi tiết.
 func _on_offer_unhover() -> void:
 	var handler := get_node_or_null("/root/TooltipHandler")
 	if handler != null:
@@ -314,14 +325,16 @@ func _on_offer_unhover() -> void:
 
 
 # ---------------------------------------------------------------------------
-# Tui do
+# Túi đồ
 # ---------------------------------------------------------------------------
+## Vẽ lại toàn bộ ô túi đồ theo ItemBench.
 func _refresh_slots() -> void:
 	for i in _slot_views.size():
 		var stack: ItemInstance = item_bench.slots[i] if i < item_bench.slots.size() else null
 		_slot_views[i].set_stack(stack)
 
 
+## Cuộn túi đồ tới ô vừa chứa item.
 func ensure_slot_visible(slot_index: int) -> void:
 	if _scroll_container == null:
 		return
@@ -342,7 +355,7 @@ func ensure_slot_visible(slot_index: int) -> void:
 	_scroll_tween.tween_property(_scroll_container, "scroll_vertical", int(target), 0.2)
 
 
-## Ban nhanh 1 item o vi tri slot_index (khong can keo chuot). Tra ve true neu ban thanh cong.
+## Bán nhanh một item ở ô slot_index (không cần kéo chuột). Trả về true nếu bán thành công.
 func quick_sell_at_slot(slot_index: int) -> bool:
 	if slot_index < 0 or slot_index >= item_bench.slots.size():
 		return false
@@ -362,11 +375,13 @@ func quick_sell_at_slot(slot_index: int) -> bool:
 	return true
 
 
+## Xoá dòng gợi ý/thông báo đang hiện.
 func _refresh_hint() -> void:
 	if _hint_label != null:
 		_hint_label.text = ""
 
 
+## Hiện một dòng thông báo lỗi màu đỏ rồi tự tắt sau 1.4 giây.
 func _flash_hint(text: String) -> void:
 	if _hint_label == null:
 		return
@@ -378,8 +393,9 @@ func _flash_hint(text: String) -> void:
 
 
 # ---------------------------------------------------------------------------
-# Keo / tha
+# Kéo / thả
 # ---------------------------------------------------------------------------
+## Bắt đầu kéo item từ một ô trong túi.
 func begin_drag_from_slot(slot_index: int) -> void:
 	if _drag_stack != null:
 		return
@@ -398,6 +414,7 @@ func begin_drag_from_slot(slot_index: int) -> void:
 		sp.begin_item_drag(stack)
 
 
+## Đang kéo item thì cập nhật vị trí bóng ma theo chuột.
 func _process(_delta: float) -> void:
 	if _drag_stack != null:
 		_update_ghost(get_local_mouse_position())
@@ -406,10 +423,12 @@ func _process(_delta: float) -> void:
 			sp.update_item_drag(sp.get_global_mouse_position())
 
 
+## Đặt bóng ma item theo vị trí chuột (tâm tại chuột).
 func _update_ghost(local_pos: Vector2) -> void:
 	_ghost.position = local_pos - _ghost.size * 0.5
 
 
+## Phím bán nhanh và xử lý thả/huỷ kéo item.
 func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("quick_sell"):
 		if _drag_stack != null:
@@ -447,6 +466,7 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+## Huỷ kéo: trả item về ô cũ.
 func _cancel_drag() -> void:
 	if _drag_stack == null:
 		return
@@ -456,8 +476,7 @@ func _cancel_drag() -> void:
 	_return_stack(stack, from_slot)
 
 
-## Tra item dang keo ve tui. Uu tien o cu; neu o da bi chiem thi lay o trong
-## dau tien de khong lam mat item.
+## Trả item đang kéo về túi. Ưu tiên ô cũ; nếu ô đã bị chiếm thì lấy ô trống đầu tiên để không làm mất item.
 func _return_stack(stack: ItemInstance, preferred: int) -> void:
 	if stack == null:
 		return
@@ -468,12 +487,12 @@ func _return_stack(stack: ItemInstance, preferred: int) -> void:
 	var slot := item_bench.add_item(stack)
 	if slot >= 0:
 		return
-	# Chi xay ra khi tui day bat thuong; ghi log thay vi mat item.
+	# Chỉ xảy ra khi túi đầy bất thường; ghi log thay vì mất item.
 	push_warning("ItemShopUI: khong con o trong de tra item ve tui.")
 
 
-## Vao tran / ket thuc tran khi dang keo do: huy keo de khong bi ket ghost.
-## Sau khi ket thuc tran (BATTLE -> PREPARATION): tu dong doi 3 the item moi.
+## Vào trận/kết thúc trận khi đang kéo đồ: huỷ kéo để không bị kẹt ghost.
+## Sau khi kết thúc trận (BATTLE -> PREPARATION): tự đổi 3 thẻ item mới.
 func _on_phase_changed() -> void:
 	_cancel_drag()
 	if game_state == null:
@@ -486,11 +505,12 @@ func _on_phase_changed() -> void:
 		on_round_start()
 
 
-## Dau vong moi: tu dong roll 3 component item moi cho cua hang trang bi.
+## Đầu vòng mới: tự làm mới 3 linh kiện item mới cho cửa hàng trang bị.
 func on_round_start() -> void:
 	roll_offers()
 
 
+## Kết thúc kéo: xoá bóng ma và báo SellPlace dừng theo dõi.
 func _end_drag() -> void:
 	_drag_stack = null
 	_drag_from_slot = -1
@@ -500,13 +520,14 @@ func _end_drag() -> void:
 		sp.end_item_drag()
 
 
+## Thả item đang kéo tại một điểm thế giới (ghép/đổi chỗ/mặc/bán/trả về).
 func _drop_at(global_pos: Vector2) -> void:
 	var stack := _drag_stack
 	var from_slot := _drag_from_slot
 	if stack == null:
 		return
 
-	# 1) Tha vao 1 o khac trong tui: ghep neu co cong thuc, khong thi doi cho.
+	# 1) Thả vào một ô khác trong túi: ghép nếu có công thức, không thì đổi chỗ.
 	var to_slot := _slot_at(global_pos)
 	if to_slot >= 0 and to_slot != from_slot:
 		var other: ItemInstance = item_bench.slots[to_slot]
@@ -523,18 +544,18 @@ func _drop_at(global_pos: Vector2) -> void:
 		_end_drag()
 		return
 
-	# 2) Tha len tuong -> mac / ghep tren tuong.
+	# 2) Thả lên tướng -> mặc / ghép trên tướng.
 	var rec := _unit_at(global_pos)
 	if rec != null:
 		if _try_equip(rec, stack):
 			_end_drag()
 			return
-		_flash_hint("This unit already has 3 items!")
+		_flash_hint("Tướng đã đủ 3 trang bị!")
 		_return_stack(stack, from_slot)
 		_end_drag()
 		return
 
-	# 3) Tha vao vung ban -> ban item.
+	# 3) Thả vào vùng bán -> bán item.
 	if _over_sell(global_pos):
 		var sp := _resolve_sell_place()
 		var sold := false
@@ -552,12 +573,12 @@ func _drop_at(global_pos: Vector2) -> void:
 		_end_drag()
 		return
 
-	# 4) Tha ra ngoai -> tra ve o cu.
+	# 4) Thả ra ngoài -> trả về ô cũ.
 	_return_stack(stack, from_slot)
 	_end_drag()
 
 
-## Mac item vao 1 UnitRec. Tra true khi da mac / ghep thanh cong.
+## Mặc item vào một UnitRec. Trả true khi đã mặc/ghép thành công.
 func _try_equip(rec: UnitRec, stack: ItemInstance) -> bool:
 	if rec == null or stack == null or stack.item == null:
 		return false
@@ -577,14 +598,14 @@ func _try_equip(rec: UnitRec, stack: ItemInstance) -> bool:
 	return false
 
 
-## Day thay doi trang bi sang BattleUnitData neu unit dang trong tran.
+## Đẩy thay đổi trang bị sang BattleUnitData nếu unit đang trong trận.
 func _refresh_live(rec: UnitRec) -> void:
 	var handler := _resolve_battle_handler()
 	if handler != null:
 		handler.refresh_unit_items(rec)
 
 
-## BattleHandler cua scene (tao luc chay boi UnitSpawner), null khi chua co.
+## BattleHandler của scene (tạo lúc chạy bởi UnitSpawner), null khi chưa có.
 func _resolve_battle_handler() -> BattleHandler:
 	if _battle_handler == null or not is_instance_valid(_battle_handler):
 		_battle_handler = get_node_or_null(
@@ -592,12 +613,13 @@ func _resolve_battle_handler() -> BattleHandler:
 	return _battle_handler
 
 
-## Public cho test: mac item theo id vao rec (khong qua keo chuot).
+## Public cho test: mặc item theo id vào rec (không qua kéo chuột).
 func equip_item_by_id(rec: UnitRec, item_id: StringName) -> bool:
 	var stack := item_db.make_instance(item_id)
 	return _try_equip(rec, stack)
 
 
+## Tìm vị trí bản item đầu tiên trong danh sách đang dùng id đã cho; -1 nếu không có.
 func db_find(equipped: Array[ItemInstance], item: Item) -> int:
 	for i in equipped.size():
 		var stack := equipped[i]
@@ -607,6 +629,7 @@ func db_find(equipped: Array[ItemInstance], item: Item) -> int:
 	return -1
 
 
+## Chỉ số ô túi đồ dưới một điểm thế giới nếu điểm đó nằm trong vùng cuộn; -1 nếu không có.
 func _slot_at(global_pos: Vector2) -> int:
 	if _scroll_container != null and not _scroll_container.get_global_rect().has_point(global_pos):
 		return -1
@@ -617,12 +640,11 @@ func _slot_at(global_pos: Vector2) -> int:
 	return -1
 
 
+## Record unit nằm dưới điểm thả (trên lưới hoặc đang chạy trong trận); null nếu không có.
 func _unit_at(global_pos: Vector2) -> UnitRec:
 	var best: UnitRec = null
 	var best_d := DROP_ACCEPT_RADIUS
-	# 1) Unit dang nam tren luoi (arena + bench). Dung vung nhan chuot giong luc
-	# keo unit, nen tha len dau / than / chan deu trung (truoc day chi tinh dung
-	# 1 o nen tha lech len tren la rot vao o khac -> khong gan duoc item).
+	# 1) Unit đang nằm trên lưới (arena + bench). Dùng vùng nhận chuột giống lúc kéo unit, nên thả lên đầu/thân/chân đều trúng (trước đây chỉ tính đúng một ô nên thả lệch lên trên là rơi vào ô khác -> không gán được item).
 	for area: PlayArea in play_areas:
 		if area == null or area.grid == null:
 			continue
@@ -636,8 +658,7 @@ func _unit_at(global_pos: Vector2) -> UnitRec:
 	if best != null:
 		return best
 
-	# 2) Trong tran: arena da bi tam go khoi luoi, unit chay theo BattleUnitData.
-	# Van cho mac item: tim theo vi tri dang chien dau roi tra ve record goc.
+	# 2) Trong trận: arena đã bị tạm gỡ khỏi lưới, unit chạy theo BattleUnitData. Vẫn cho mặc item: tìm theo vị trí đang chiến đấu rồi trả về record gốc.
 	var handler := _resolve_battle_handler()
 	if handler != null:
 		for data: BattleUnitData in handler.player_units:
@@ -650,6 +671,7 @@ func _unit_at(global_pos: Vector2) -> UnitRec:
 	return best
 
 
+## Điểm thả có nằm trong vùng bán không.
 func _over_sell(global_pos: Vector2) -> bool:
 	var sp := _resolve_sell_place()
 	if sp != null and is_instance_valid(sp):
@@ -666,7 +688,7 @@ func _over_sell(global_pos: Vector2) -> bool:
 	return false
 
 
-## Tim SellPlace cua scene (duoc gan qua Inspector hoac hud_bootstrap, hoac tu tim trong scene).
+## Tìm SellPlace của scene (được gán qua Inspector hoặc hud_bootstrap, hoặc tự tìm trong scene).
 func _resolve_sell_place() -> SellPlace:
 	if sell_place != null and is_instance_valid(sell_place):
 		return sell_place
@@ -683,10 +705,11 @@ func _resolve_sell_place() -> SellPlace:
 	return sell_place
 
 
+## Chuột phải icon trên tướng: tháo item về túi (túi đầy thì trả lại chỗ cũ và báo lỗi).
 func _on_item_right_clicked(item_owner: Object, item_index: int) -> void:
 	var rec := item_owner as UnitRec
 	if rec == null:
-		# Trong tran icon ve theo BattleUnitData -> doi ve record goc.
+		# Trong trận icon vẽ theo BattleUnitData -> đổi về record gốc.
 		var data := item_owner as BattleUnitData
 		if data != null:
 			rec = data.source_rec
@@ -698,15 +721,14 @@ func _on_item_right_clicked(item_owner: Object, item_index: int) -> void:
 	var slot := item_bench.add_item(stack)
 	if slot < 0:
 		rec.items.insert(item_index, stack)
-		_flash_hint("Inventory is full, cannot unequip!")
+		_flash_hint("Túi đồ đầy, không tháo được!")
 		return
 	ensure_slot_visible(slot)
 	_refresh_live(rec)
 	_play_sfx(AudioCues.UNIT_PLACE)
 
 
-## Ban unit co trang bi: dua toan bo item tren unit ve tui. Tui day thi phan du
-## duoc ban lay vang (khong de mat item vi unit da bi thu hoi).
+## Bán unit có trang bị: đưa toàn bộ item trên unit về túi. Túi đầy thì phần dư được bán lấy vàng (không để mất item vì unit đã bị thu hồi).
 func on_unit_sold(rec: UnitRec, _gold: int = 0) -> void:
 	if rec == null or item_bench == null:
 		return
@@ -728,11 +750,12 @@ func on_unit_sold(rec: UnitRec, _gold: int = 0) -> void:
 	if spill_gold > 0 and player_stats != null:
 		player_stats.gold += spill_gold
 	if spilled > 0:
-		_flash_hint("Inventory full: %d item(s) auto-sold." % spilled)
+		_flash_hint("Túi đầy: tự bán %d món." % spilled)
 	if returned > 0:
 		_play_sfx(AudioCues.UNIT_PLACE)
 
 
+## Nối tín hiệu gộp unit của UnitCombiner để tháo trang bị về túi khi gộp.
 func _connect_combiner() -> void:
 	var root := get_tree().current_scene if is_inside_tree() else null
 	if root != null:
@@ -743,8 +766,7 @@ func _connect_combiner() -> void:
 				combiner.combined.connect(on_unit_combined)
 
 
-## Thao toan bo trang bi cua cac unit khi ghep (survivor + consumed) ve tui do (item_bench)
-## de khong bi mat trang bi.
+## Tháo toàn bộ trang bị của các unit khi gộp (survivor + consumed) về túi đồ (item_bench) để không bị mất trang bị.
 func on_unit_combined(survivor: UnitRec, consumed: Array[UnitRec]) -> void:
 	if item_bench == null:
 		return
@@ -783,11 +805,11 @@ func on_unit_combined(survivor: UnitRec, consumed: Array[UnitRec]) -> void:
 				returned += 1
 				ensure_slot_visible(slot)
 				continue
-			# Neu tui do day, gan lai vao survivor neu survivor con cho (< 3 mon)
+			# Nếu túi đồ đầy, gán lại vào survivor nếu survivor còn chỗ (< 3 món)
 			if survivor != null and survivor.can_equip_item():
 				survivor.equip_item(stack)
 				continue
-			# Khong con cho nao chua: quy doi ra vang tranh mat trang bi
+			# Không còn chỗ nào chứa: quy đổi ra vàng tránh mất trang bị
 			spilled += 1
 			if stack.item != null:
 				spill_gold += maxi(stack.item.sell_value, 1)
@@ -795,7 +817,7 @@ func on_unit_combined(survivor: UnitRec, consumed: Array[UnitRec]) -> void:
 	if spill_gold > 0 and player_stats != null:
 		player_stats.gold += spill_gold
 	if spilled > 0:
-		_flash_hint("Inventory full: %d item(s) auto-sold." % spilled)
+		_flash_hint("Túi đầy: tự bán %d món." % spilled)
 	if returned > 0:
 		_play_sfx(AudioCues.UNIT_PLACE)
 	if survivor != null:
@@ -804,6 +826,7 @@ func on_unit_combined(survivor: UnitRec, consumed: Array[UnitRec]) -> void:
 		item_field.mark_dirty()
 
 
+## Phát một âm hiệu ứng qua SFXPlayer dùng chung.
 func _play_sfx(stream: AudioStream) -> void:
 	var player := get_node_or_null("/root/SFXPlayer")
 	if player != null and stream != null:

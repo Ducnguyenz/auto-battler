@@ -1,144 +1,108 @@
 @tool
 class_name SellPlace
 extends Node2D
-## VUNG BAN unit (bai giang season1_episode_07) — ban theo kieu data + mesh cua du an.
-##
-## VI SAO KHAC BAN GOC: `sell_portal.gd` cua bai giang la Area2D + CircleShape2D,
-## dung `area_entered/area_exited` de biet con nao dang nam tren cong ban. Cach do
-## chi dung khi unit la NODE co CollisionShape2D. Du an nay unit tren ban la DU LIEU
-## (components/unit_rec.gd) ve bang MultiMesh (components/unit_field.gd), khong co
-## gi de Area2D "cham" vao. Thay vao do, do bang HINH HOC: khung THAN con dang keo
-## (cung khung bam chuot 22x36 cua UnitField) giao voi hinh chu nhat cua vung ban —
-## xem contains_record().
-##
-##   dang keo            -> UnitMover.drop_record() hoi contains_record(rec) -> ban
-##   dang keo + phim S   -> ban ngay (khong can tha / khong can bench)
-##   dang hover + phim S -> ban ngay (chi khi hover trong `bench_area`)
-##
-## Nho vay khong them node vat ly nao, va khong phai noi signal cho TUNG unit
-## (ban goc noi `dropped` + `quick_sell_pressed` cho moi unit trong group "units",
-## nen moi lan spawn/despawn lai phai noi lai).
-##
-## VI TRI + KICH THUOC: chinh NGAY TRONG INSPECTOR CUA NODE NAY.
-##   `position` (Transform) + `zone_size` (+ `zone_offset`) la NGUON SU THAT.
-## Luc chay, _sync_area() day chung xuong `area`: SellUnitGrid la CON cua node nay
-## nen tu chay theo `position`, con `area.tile_size` = `zone_size`. Nho vay vien do
-## + o sang luon khop, KHONG phai sua tay SellPlayArea / SellTileHighlight nua.
-##
-## HIEN THI: dung LAI dung 2 component cua bench, chi doi mau sang do:
-##   SellUnitGrid (UnitGrid 1x1) + SellPlayArea (PlayArea)
-##   Highlights/SellTileHighlight (TileHighlighter) + Highlights/SellAreaBorder
-## Nen vung ban "sang" giong het 1 o bench: UnitMover bat/tat ca 3 vung cung luc
-## (xem set_highlighters), o do tu chay theo con dang keo
-## (PlayArea.get_pointer_global doc group "dragging"), va vien chi hien khi keo.
-##
-## GIA BAN: 1 o GOP (Badge) gom chu "SELL" + so vang + dong vang, chi hien khi co
-## con DANG KEO nam trong vung — xem _refresh_value_preview.
-##
-## BAN XONG: hieu ung components/fx/sell_burst.gd (con vat tan thanh dong vang bay len
-## + so vang vua cong), xem _spawn_burst.
-##
-## Cach dung trong scene: gan `area` (PlayArea do hinh chu nhat + do vien), `field`
-## (UnitField — biet dang keo con nao), `spawner` (thu hoi record khi ban),
-## `bench_area` (pham vi cho phep ban nhanh bang phim), `player_stats` (cong vang),
-## `badge` + `price_label` (o gia ban).
+## Vùng bán unit — bán theo kiểu dữ liệu + mesh của dự án.
+## Bản gốc dùng Area2D + CircleShape2D để biết con nào nằm trên cổng bán, nhưng dự án này unit trên bàn là dữ liệu vẽ bằng MultiMesh nên không có gì để Area2D "chạm" vào.
+## Thay vào đó đo bằng hình học: khung thân con đang kéo (cùng khung bấm chuột 22x36 của UnitField) giao với hình chữ nhật của vùng bán — xem contains_record().
+## Đang kéo -> UnitMover.drop_record() hỏi contains_record(rec) -> bán. Đang kéo + phím S -> bán ngay. Đang hover + phím S -> bán ngay (chỉ khi hover trong `bench_area`).
+## Nhờ vậy không thêm node vật lý nào, và không phải nối signal cho từng unit.
+## Vị trí + kích thước chỉnh ngay trong Inspector của node này: `position` + `zone_size` (+ `zone_offset`) là nguồn sự thật. Lúc chạy, _sync_area() đẩy chúng xuống `area`.
+## Hiển thị dùng lại đúng 2 component của bench, chỉ đổi màu sang đỏ: SellUnitGrid (UnitGrid 1x1) + SellPlayArea (PlayArea), Highlights/SellTileHighlight + Highlights/SellAreaBorder.
+## Giá bán: một ô gộp (Badge) gồm chữ "BÁN" + số vàng + đồng vàng, chỉ hiện khi có con đang kéo nằm trong vùng — xem _refresh_value_preview.
+## Bán xong: hiệu ứng sell_burst.gd (con vật tan thành đồng vàng bay lên + số vàng vừa cộng), xem _spawn_burst.
+## Cách dùng trong scene: gán `area`, `field`, `spawner`, `bench_area`, `player_stats`, `badge` + `price_label`.
 
-## Phat ra sau khi ban xong (de HUD / shop sau nay bat vao, khong bat buoc).
+## Phát ra sau khi bán xong (để HUD/shop sau này bắt vào, không bắt buộc).
 signal unit_sold(rec: UnitRec, gold: int)
-## Phat ra sau khi ban item xong (de HUD / shop cap nhat neu can).
+## Phát ra sau khi bán item xong (để HUD/shop cập nhật nếu cần).
 signal item_sold(item: ItemInstance, gold: int)
 
-@export_group("Lien ket")
-## Vung ban: PlayArea chi de do HINH CHU NHAT + do vien. THUONG LA CON CUA NODE NAY
-## (SellPlayArea) — de `position` cua SellPlace keo ca vung theo.
-## PlayArea nay KHONG nam trong `play_areas` cua UnitMover — no chi de ban, khong de dat.
+@export_group("Links")
+## Vùng bán: PlayArea chỉ để đo hình chữ nhật + vẽ viền. Thường là con của node này
+## (`SellPlayArea`) để `position` của SellPlace kéo cả vùng theo.
+## Không nằm trong `play_areas` của UnitMover — chỉ để bán, không để đặt.
 @export var area: PlayArea
-## Nguon su that ve "dang keo con nao / dang hover con nao".
+## Nguồn sự thật về "đang kéo con nào / đang hover con nào".
 @export var field: UnitField
-## Noi thu hoi record khi ban (custom_nodes/unit_spawner.gd).
+## Nơi thu hồi record khi bán.
 @export var spawner: UnitSpawner
-## Vung duoc phep BAN NHANH bang phim khi chi HOVER (thuong la bench).
-## Dang KEO thi ban duoc o bat ky vung nao, khong can bench_area.
-## Bo trong = tat ban nhanh khi hover (van ban duoc luc dang keo).
+## Vùng được bán nhanh bằng phím khi chỉ hover (thường là bench).
+## Đang kéo thì bán được ở mọi vùng. Để trống = tắt bán nhanh khi hover (vẫn bán được lúc đang kéo).
 @export var bench_area: PlayArea
 
-@export_group("Tien")
-## Vi tien cua nguoi choi (data/player/player_stats.tres). Bo trong = chi thu hoi unit.
+@export_group("Money")
+## Ví tiền người chơi. Để trống = chỉ thu hồi unit, không cộng vàng.
 @export var player_stats: PlayerStats
 
-@export_group("Am thanh")
-## Ban unit xong: tam dung coin_drop cho den khi co sfx sell rieng.
+@export_group("Sounds")
+## Âm thanh khi bán unit xong.
 @export var sell_sound: AudioStream = AudioCues.SELL
 
-@export_group("Hien thi gia ban")
-## O gop "SELL + gia + dong vang": hien ngay khi bat dau KEO 1 con (o dau cung duoc),
-## an khi tha xong / huy keo.
+@export_group("Sell Price Display")
+## Ô gộp "BÁN + giá + đồng vàng": hiện ngay khi bắt đầu kéo, ẩn khi thả/huỷ kéo.
 @export var badge: Control
-## Label gia ban nam trong `badge` (giong %GoldLabel cua bai giang).
+## Label giá bán nằm trong `badge`.
 @export var price_label: Label
-## Canh o gia ban theo chieu ngang: 0 = giua vung, 1 = sat mep trai, 2 = sat mep phai.
-## Mac dinh GIUA vung (o gia ban ve tren cung nen khong bi con dang keo che mat chu).
-## Doi sang Left/Right neu muon o gia ban tranh cho con vat dang keo.
+## Căn ô giá bán theo chiều ngang: 0 = giữa vùng, 1 = sát mép trái, 2 = sát mép phải.
+## Mặc định giữa vùng để không bị con đang kéo che chữ.
 @export_enum("Center", "Left", "Right") var badge_align := 0
-## Lech them (pixel) so voi cho canh — keo len/xuong neu can.
+## Lệch thêm (pixel) so với chỗ căn — kéo lên/xuống nếu cần.
 @export var badge_offset := Vector2.ZERO
 
-@export_group("Hieu ung khi ban")
-## Bat hieu ung "unit tan thanh dong vang bay len" (components/fx/sell_burst.gd).
+@export_group("Sell Effect")
+## Bật hiệu ứng unit tan thành đồng vàng bay lên.
 @export var burst_enabled := true
 
-@export_group("Kich thuoc vung")
-## Kich thuoc vung ban (pixel). DAY LA NGUON SU THAT: luc chay SellPlace day so nay
-## xuong `area.tile_size`, nen chi can chinh o day (+ `position` cua node).
+@export_group("Zone Size")
+## Kích thước vùng bán (pixel). Nguồn sự thật: lúc chạy, SellPlace đẩy số này
+## xuống `area.tile_size` — chỉ cần chỉnh ở đây (+ `position` của node).
 @export var zone_size := Vector2(96, 96) : set = _set_zone_size
-## Day vung ban di so voi goc node (pixel). Thuong de (0,0).
+## Đẩy vùng bán so với gốc node (pixel). Thường để (0,0).
 @export var zone_offset := Vector2.ZERO : set = _set_zone_offset
 
-@export_group("Xem truoc trong editor")
-## Ve khung vung ban trong 2D editor (chi de NHIN cho de canh vi tri).
+@export_group("Editor Preview")
+## Vẽ khung vùng bán trong editor 2D (chỉ để căn vị trí).
 @export var preview_in_editor := true
-## Ep ve xem truoc CA KHI khong o trong editor — chi de test rieng phan ve
-## (xem _draw). Luc chay game binh thuong luon false.
+## Ép vẽ xem trước cả khi không ở trong editor — chỉ để test riêng phần vẽ.
+## Lúc chạy game luôn false.
 @export var force_preview := false : set = _set_force_preview
 
-@export_group("Bat/tat")
-## Tat = khong ban duoc (ca keo tha lan phim): dung khi vung ban chua mo khoa.
+@export_group("On/Off")
+## Tắt = không bán được (cả kéo-thả lẫn phím): dùng khi vùng bán chưa mở khoá.
 @export var active := true : set = _set_active
 
-## Mau khung xem truoc trong editor (do — cung mau voi vien luc choi).
+## Màu khung xem trước trong editor (đỏ — cùng màu với viền lúc chơi).
 const PREVIEW_COLOR := Color(0.878431, 0.294118, 0.294118, 0.9)
-## Le 2 ben khi canh o gia ban sat mep trai / phai (pixel).
+## Lề hai bên khi canh ô giá bán sát mép trái/phải (pixel).
 const BADGE_PAD := 10.0
-## O gia ban khi con dang keo NHUNG CHUA nam trong vung ban (chua tha duoc) — mo di
-## de phan biet voi luc o trong vung (sang len, tha la ban that).
+## Ô giá bán khi con đang kéo nhưng chưa nằm trong vùng bán (chưa thả được) — mờ đi để phân biệt với lúc ở trong vùng (sáng lên, thả là bán thật).
 const BADGE_DIM := Color(0.78, 0.78, 0.78, 0.62)
 
 
+## Đồng bộ vùng bán xuống PlayArea và bật xử lý mỗi frame.
 func _ready() -> void:
-	# Chay ca trong editor (@tool) de xem truoc khung; nhung luc do KHONG sua vao
-	# scene (xem _sync_area).
+	# Chạy cả trong editor (@tool) để xem trước khung; nhưng lúc đó không sửa vào scene (xem _sync_area).
 	_sync_area()
 	_check_links()
 	if not active:
 		_hide_all()
 	elif badge != null:
 		badge.visible = false
-		# Dat san cho dung NGAY tu dau: neu de (0,0) thi frame dau tien hien o se
-		# nhay ve goc trai-tren cua vung roi moi nhay vao cho.
+		# Đặt sẵn cho đúng ngay từ đầu: nếu để (0,0) thì frame đầu tiên hiện ô sẽ nhảy về góc trái-trên của vùng rồi mới nhảy vào chỗ.
 		_place_badge()
 
 
+## Trong editor/preview: vẽ lại khung mỗi frame để sửa số trong Inspector thấy ngay.
 func _process(_delta: float) -> void:
 	if Engine.is_editor_hint() or force_preview:
-		# Editor (hoac che do xem truoc): ve lai khung moi frame, nen sua so trong
-		# Inspector la thay ngay (giong UnitSpawner._process).
+		# Editor (hoặc chế độ xem trước): vẽ lại khung mỗi frame, nên sửa số trong Inspector là thấy ngay (giống UnitSpawner._process).
 		if preview_in_editor or force_preview:
 			queue_redraw()
 		return
 	_refresh_value_preview()
 
 
-## Bat `force_preview` tu test = bat luon _process de ve lai (xem _draw).
+## Bật `force_preview` từ test = bật luôn _process để vẽ lại (xem _draw).
 func _set_force_preview(value: bool) -> void:
 	force_preview = value
 	if not is_inside_tree():
@@ -149,24 +113,20 @@ func _set_force_preview(value: bool) -> void:
 
 
 # ---------------------------------------------------------------------------
-# Hinh hoc: con nay co nam trong vung ban khong
+# Hình học: con này có nằm trong vùng bán không
 # ---------------------------------------------------------------------------
-## Khung BAM CHUOT cua 1 unit — giong UnitField.PICK_SIZE / PICK_OFFSET (AABB cua
-## CapsuleShape2D cu). Dung de biet con dang keo co "nam tren" vung ban khong: ban
-## goc dung Area2D cua CA THAN unit cham vao CircleShape2D cua cong ban, nen o day
-## cung lay than con (khung nay) chu khong phai moi goc chan.
+## Khung bấm chuột của một unit — giống UnitField.PICK_SIZE/PICK_OFFSET (AABB của CapsuleShape2D cũ).
+## Dùng để biết con đang kéo có "nằm trên" vùng bán không: bản gốc dùng Area2D của cả thân unit chạm vào CircleShape2D của cổng bán, nên ở đây cũng lấy thân con (khung này) chứ không phải một góc chân.
 const BODY_SIZE := Vector2(22, 36)
 const BODY_OFFSET := Vector2(0, -18)
 
 
-## Hinh chu nhat cua vung ban theo toa do THE GIOI — tinh TU NODE NAY
-## (`position` + `zone_offset` + `zone_size`), khong phu thuoc `area`.
+## Hình chữ nhật của vùng bán theo toạ độ thế giới — tính từ node này (`position` + `zone_offset` + `zone_size`), không phụ thuộc `area`.
 func get_zone_rect() -> Rect2:
 	return Rect2(to_global(zone_offset), zone_size)
 
 
-## Diem co nam trong vung ban khong. Vung dang tat (`active = false`) -> luon false,
-## nen UnitMover se xu ly nhu cu (tha ra ngoai -> tra unit ve cho cu).
+## Điểm có nằm trong vùng bán không. Vùng đang tắt (`active = false`) -> luôn false, nên UnitMover sẽ xử lý như cũ (thả ra ngoài -> trả unit về chỗ cũ).
 func contains(pos: Vector2, grow := 0.0) -> bool:
 	if not active:
 		return false
@@ -176,9 +136,8 @@ func contains(pos: Vector2, grow := 0.0) -> bool:
 	return rect.has_point(pos)
 
 
-## Con DANG KEO co nam tren vung ban khong (than con giao voi vung).
-## Day la phep thu ma UnitMover dung khi tha — va cung la dieu kien hien o gia ban,
-## nen "thay so vang" va "tha la ban" luon khop nhau.
+## Con đang kéo có nằm trên vùng bán không (thân con giao với vùng).
+## Đây là phép thử mà UnitMover dùng khi thả — và cũng là điều kiện hiện ô giá bán, nên "thấy số vàng" và "thả là bán" luôn khớp nhau.
 func contains_record(rec: UnitRec) -> bool:
 	if not active or rec == null:
 		return false
@@ -187,39 +146,38 @@ func contains_record(rec: UnitRec) -> bool:
 
 
 # ---------------------------------------------------------------------------
-# Day hinh hoc xuong vung ban (PlayArea chi de ve vien / o sang)
+# Đẩy hình học xuống vùng bán (PlayArea chỉ để vẽ viền/ô sáng)
 # ---------------------------------------------------------------------------
-## Dong bo `position` + `zone_size` + `zone_offset` cua node xuong `area`.
-##
-## Nho vay Inspector cua SellPlace la nguon su that DUY NHAT: doi vi tri / kich
-## thuoc o day la ca vung ban (vien do + o sang + phep do trung) doi theo.
-## Trong editor thi KHONG ghi vao node khac (tranh lam ban do "bi sua" moi lan mo
-## scene) — luc do khung xem truoc _draw da ve dung roi.
+## Đồng bộ `position` + `zone_size` + `zone_offset` của node xuống `area`.
+## Nhờ vậy Inspector của SellPlace là nguồn sự thật duy nhất: đổi vị trí/kích thước ở đây là cả vùng bán (viền đỏ + ô sáng + phép đo trúng) đổi theo.
+## Trong editor thì không ghi vào node khác (tránh làm bẩn đồ "bị sửa" mỗi lần mở scene) — lúc đó khung xem trước _draw đã vẽ đúng rồi.
 func _sync_area() -> void:
 	if area == null or Engine.is_editor_hint() or not is_inside_tree():
 		return
 	if area.grid != null:
-		# SellUnitGrid thuong la con cua node nay -> chi can dat position local.
-		# Neu ai do de no o cho khac thi day theo toa do the gioi.
+		# SellUnitGrid thường là con của node này -> chỉ cần đặt position local.
+		# Nếu ai đó để nó ở chỗ khác thì đẩy theo toạ độ thế giới.
 		if area.grid.get_parent() == self:
 			area.grid.position = zone_offset
 		else:
 			area.grid.global_position = global_position + zone_offset
 	area.tile_size = Vector2i(roundi(zone_size.x), roundi(zone_size.y))
-	# Vien + o sang chi tinh kich thuoc 1 lan luc _ready -> bao chung tinh lai.
+	# Viền + ô sáng chỉ tính kích thước một lần lúc _ready -> bảo chúng tính lại.
 	if area.area_border != null:
 		area.area_border.refresh()
 	if area.tile_highlighter != null:
 		area.tile_highlighter.refresh()
 
 
+## Đặt kích thước vùng bán (tối thiểu 1px mỗi chiều) rồi đồng bộ và vẽ lại.
 func _set_zone_size(value: Vector2) -> void:
-	# Nho nhat 1 pixel: tile_size = 0 se chia cho 0 trong PlayArea.
+	# Nhỏ nhất 1 pixel: tile_size = 0 sẽ chia cho 0 trong PlayArea.
 	zone_size = Vector2(maxf(value.x, 1.0), maxf(value.y, 1.0))
 	queue_redraw()
 	_sync_area()
 
 
+## Đặt độ lệch vùng bán so với gốc node rồi đồng bộ và vẽ lại.
 func _set_zone_offset(value: Vector2) -> void:
 	zone_offset = value
 	queue_redraw()
@@ -227,16 +185,14 @@ func _set_zone_offset(value: Vector2) -> void:
 
 
 # ---------------------------------------------------------------------------
-# Ban unit
+# Bán unit
 # ---------------------------------------------------------------------------
-## Ban 1 record: cong vang cho nguoi choi + thu hoi record (mesh tu bien mat vi
-## record khong con nam trong luoi nao) + chay hieu ung dong vang.
-## Tra ve true neu ban duoc.
+## Bán một record: cộng vàng cho người chơi + thu hồi record (mesh tự biến mất vì record không còn nằm trong lưới nào) + chạy hiệu ứng đồng vàng. Trả về true nếu bán được.
 func sell(rec: UnitRec) -> bool:
 	if not active or rec == null or rec.stats == null:
 		return false
 	var gold := _gold_value(rec)
-	# Lay hinh dang con vat TRUOC khi thu hoi: sau do record khong con duoc ve nua.
+	# Lấy hình dáng con vật trước khi thu hồi: sau đó record không còn được vẽ nữa.
 	var snap := _snapshot(rec)
 	var at := rec.pos
 	if player_stats != null:
@@ -251,24 +207,22 @@ func sell(rec: UnitRec) -> bool:
 	return true
 
 
-## Gia ban 1 con (giong `SellPortal._sell_unit` cua bai giang: gia = gold_cost * 3^(tier-1)).
+## Giá bán một con (giá = gold_cost × 3^(tier-1)).
 func _gold_value(rec: UnitRec) -> int:
 	if rec == null or rec.stats == null:
 		return 0
 	return rec.stats.get_gold_value()
 
 
-## Anh chup nhanh con vat (sheet + frame dang hien) de ve lai thanh hieu ung.
-## Rong = khong ve duoc (van con dong vang + so tien).
+## Ảnh chụp nhanh con vật (sheet + frame đang hiện) để vẽ lại thành hiệu ứng. Rỗng = không vẽ được (vẫn còn đồng vàng + số tiền).
 func _snapshot(rec: UnitRec) -> Dictionary:
 	if field == null:
 		return {}
 	return field.frame_snapshot(rec)
 
 
-## Chay hieu ung "tan thanh dong vang" tai cho con vua ban.
-## Node hieu ung la CON cua SellPlace (ve SAU Units nen noi len tren) va tu xoa
-## minh sau ~0.9s (xem components/fx/sell_burst.gd).
+## Chạy hiệu ứng "tan thành đồng vàng" tại chỗ con vừa bán.
+## Node hiệu ứng là con của SellPlace (vẽ sau Units nên nổi lên trên) và tự xoá mình sau ~0.9s (xem sell_burst.gd).
 func _spawn_burst(at: Vector2, snap: Dictionary, gold: int) -> void:
 	if not burst_enabled:
 		return
@@ -279,13 +233,13 @@ func _spawn_burst(at: Vector2, snap: Dictionary, gold: int) -> void:
 
 
 # ---------------------------------------------------------------------------
-# Keo / ban item (trang bi)
+# Kéo / bán item (trang bị)
 # ---------------------------------------------------------------------------
 var _dragged_item: ItemInstance = null
 var _dragged_item_gold := 0
 
 
-## Bat dau keo item tu ItemShopUI: hien vien + o gia ban voi gia tri cua item.
+## Bắt đầu kéo item từ ItemShopUI: hiện viền + ô giá bán với giá trị của item.
 func begin_item_drag(stack: ItemInstance) -> void:
 	if not active or stack == null or stack.item == null:
 		return
@@ -301,7 +255,7 @@ func begin_item_drag(stack: ItemInstance) -> void:
 		badge.modulate = Color.WHITE if inside else BADGE_DIM
 
 
-## Cap nhat do sang cua badge khi chuot di chuyen trong luc keo item.
+## Cập nhật độ sáng của badge khi chuột di chuyển trong lúc kéo item.
 func update_item_drag(mouse_global_pos: Vector2 = Vector2.ZERO) -> void:
 	if _dragged_item == null or badge == null:
 		return
@@ -312,7 +266,7 @@ func update_item_drag(mouse_global_pos: Vector2 = Vector2.ZERO) -> void:
 	badge.modulate = Color.WHITE if inside else BADGE_DIM
 
 
-## Ket thuc keo item: tat vien + an o gia ban.
+## Kết thúc kéo item: tắt viền + ẩn ô giá bán.
 func end_item_drag() -> void:
 	_dragged_item = null
 	_dragged_item_gold = 0
@@ -321,7 +275,7 @@ func end_item_drag() -> void:
 		badge.visible = false
 
 
-## Ban 1 item: cong vang cho nguoi choi + hieu ung SellBurst vang bay + am thanh sell.
+## Bán một item: cộng vàng cho người chơi + hiệu ứng SellBurst vàng bay + âm thanh bán.
 func sell_item(stack: ItemInstance, at: Vector2 = Vector2.ZERO) -> bool:
 	if not active or stack == null or stack.item == null:
 		return false
@@ -339,11 +293,10 @@ func sell_item(stack: ItemInstance, at: Vector2 = Vector2.ZERO) -> bool:
 
 
 # ---------------------------------------------------------------------------
-# O gia ban
+# Ô giá bán
 # ---------------------------------------------------------------------------
-## Canh o gia ban: hien NGAY khi bat dau keo 1 con (dang o dau cung duoc -> nguoi
-## choi biet ban duoc bao nhieu truoc khi quyet dinh tha), an khi khong keo.
-## Luc dang o trong vung thi o gia ban sang len; o ngoai thi mo di (chua tha duoc).
+## Canh ô giá bán: hiện ngay khi bắt đầu kéo một con (đang ở đâu cũng được -> người chơi biết bán được bao nhiêu trước khi quyết định thả), ẩn khi không kéo.
+## Lúc đang ở trong vùng thì ô giá bán sáng lên; ở ngoài thì mờ đi (chưa thả được).
 func _refresh_value_preview() -> void:
 	if badge == null:
 		return
@@ -369,10 +322,9 @@ func _refresh_value_preview() -> void:
 	badge.modulate = Color.WHITE if contains_record(r) else BADGE_DIM
 
 
-## Dat o gia ban trong vung theo `badge_align` roi lech `badge_offset`. Vung co the
-## doi kich thuoc bat cu luc nao (Inspector) nen khong the dat cung toa do trong scene.
-## Goi moi frame luc dang hien: so trong `price_label` doi (1 -> 2 chu so) thi o
-## tu canh lai, khong bi lech.
+## Đặt ô giá bán trong vùng theo `badge_align` rồi lệch `badge_offset`.
+## Vùng có thể đổi kích thước bất cứ lúc nào (Inspector) nên không thể đặt cứng toạ độ trong scene.
+## Gọi mỗi frame lúc đang hiện: số trong `price_label` đổi (1 -> 2 chữ số) thì ô tự canh lại, không bị lệch.
 func _place_badge() -> void:
 	var size := badge.get_combined_minimum_size()
 	var x := (zone_size.x - size.x) * 0.5
@@ -382,11 +334,11 @@ func _place_badge() -> void:
 		2:
 			x = zone_size.x - size.x - BADGE_PAD
 	var spot := zone_offset + Vector2(x, (zone_size.y - size.y) * 0.5) + badge_offset
-	# Lam tron ve pixel nguyen: chu pixel font khong bi nhoe.
+	# Làm tròn về pixel nguyên: chữ pixel font không bị nhoè.
 	badge.position = spot.round()
 
 
-## Con DANG KEO (null = khong keo). Luc keo thi field da bo hover (xem UnitField._update_hover).
+## Con đang kéo (null = không kéo). Lúc kéo thì field đã bỏ hover (xem UnitField._update_hover).
 func _dragged_record() -> UnitRec:
 	if field == null:
 		return null
@@ -394,8 +346,9 @@ func _dragged_record() -> UnitRec:
 
 
 # ---------------------------------------------------------------------------
-# Ban nhanh bang phim (S)
+# Bán nhanh bằng phím (S)
 # ---------------------------------------------------------------------------
+## Phím S: bán nhanh con đang kéo, hoặc con đang hover trong bench.
 func _unhandled_input(event: InputEvent) -> void:
 	if Engine.is_editor_hint() or not active:
 		return
@@ -408,17 +361,15 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not sell(r):
 		return
 	if was_dragging:
-		# Unit da bi sell/despawn; chi don lop keo, de tha chuot sau do khong
-		# drop lai record da ban.
+		# Unit đã bị bán/despawn; chỉ dọn lớp kéo, để thả chuột sau đó không drop lại record đã bán.
 		field.abort_drag()
 	get_viewport().set_input_as_handled()
 
 
-## Con duoc ban bang phim S:
-##   - dang KEO -> luon ban duoc (khong can bench, khong can tha vao vung ban)
-##   - dang HOVER -> chi ban khi con nam trong `bench_area` (tranh ban nham con
-##     da xep tran khi chi di chuot qua)
-## Bo trong `bench_area` = khong ban nhanh khi hover (van ban duoc luc keo).
+## Con được bán bằng phím S:
+##   - đang kéo -> luôn bán được (không cần bench, không cần thả vào vùng bán)
+##   - đang hover -> chỉ bán khi con nằm trong `bench_area` (tránh bán nhầm con đã xếp trận khi chỉ đi chuột qua)
+## Để trống `bench_area` = không bán nhanh khi hover (vẫn bán được lúc kéo).
 func _quick_sell_record() -> UnitRec:
 	if field == null:
 		return null
@@ -434,10 +385,9 @@ func _quick_sell_record() -> UnitRec:
 
 
 # ---------------------------------------------------------------------------
-# Vien (do chung voi arena/bench — UnitMover goi)
+# Viền (dùng chung với arena/bench — UnitMover gọi)
 # ---------------------------------------------------------------------------
-## Bat/tat vien vung + o vung ban. UnitMover goi cung luc voi arena/bench nen 3 vung
-## luon dong bo (xem UnitMover._set_highlighters).
+## Bật/tắt viền vùng + ô vùng bán. UnitMover gọi cùng lúc với arena/bench nên 3 vùng luôn đồng bộ (xem UnitMover._set_highlighters).
 func set_highlighters(enabled: bool) -> void:
 	if area == null:
 		return
@@ -448,6 +398,7 @@ func set_highlighters(enabled: bool) -> void:
 		area.tile_highlighter.enabled = on
 
 
+## Bật/tắt vùng bán; tắt thì ẩn toàn bộ viền và ô giá bán.
 func _set_active(value: bool) -> void:
 	active = value
 	if not is_inside_tree():
@@ -456,6 +407,7 @@ func _set_active(value: bool) -> void:
 		_hide_all()
 
 
+## Tắt viền và ẩn ô giá bán.
 func _hide_all() -> void:
 	set_highlighters(false)
 	if badge != null:
@@ -465,8 +417,9 @@ func _hide_all() -> void:
 
 
 # ---------------------------------------------------------------------------
-# Kiem tra lien ket (chi canh bao, khong chan chay)
+# Kiểm tra liên kết (chỉ cảnh báo, không chặn chạy)
 # ---------------------------------------------------------------------------
+## Kiểm tra các liên kết bắt buộc đã gán chưa, cảnh báo nếu thiếu (không chặn chạy).
 func _check_links() -> void:
 	if area != null and area.grid == null:
 		push_warning("SellPlace: vung ban (%s) chua gan `grid` -> khong do duoc vien/o sang." % area.name)
@@ -477,14 +430,15 @@ func _check_links() -> void:
 
 
 # ---------------------------------------------------------------------------
-# Xem truoc trong editor
+# Xem trước trong editor
 # ---------------------------------------------------------------------------
+## Chỉ trong editor/preview: vẽ khung vùng bán để canh vị trí.
 func _draw() -> void:
 	if not (Engine.is_editor_hint() or force_preview) or not preview_in_editor:
 		return
 	var r := Rect2(zone_offset, zone_size)
 	draw_rect(r, PREVIEW_COLOR, false, 1.5)
-	# 2 duong cheo mo cho de thay khung khi nam de len hoa tiet ban do.
+	# 2 đường chéo mờ cho dễ thấy khung khi nằm đè lên hoạ tiết bản đồ.
 	var faint := Color(PREVIEW_COLOR.r, PREVIEW_COLOR.g, PREVIEW_COLOR.b, 0.22)
 	draw_line(r.position, r.end, faint, 1.0)
 	draw_line(Vector2(r.end.x, r.position.y), Vector2(r.position.x, r.end.y), faint, 1.0)

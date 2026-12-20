@@ -1,32 +1,21 @@
 class_name BattleNavigation
 extends RefCounted
-## Tim duong cho NHIEU unit (2 phe) tren luoi chung. Khong node, khong A* built-in.
-##
-## Y TUONG (giong cach TFT chia cho: moi unit chiem 1 "o dung danh" quanh target):
-##   1. Moi o quanh target trong tam danh la 1 SLOT. Moi slot chi 1 unit duoc giu.
-##   2. Moi lan tim duong: 1 lan BFS tu unit ra toan luoi (224 o -> re), roi chon
-##      cap (target, slot) co khoang cach nho nhat. Khong phai chay 1 A* cho moi
-##      cap nen so luong unit tang van re.
-##   3. Slot duoc CLAIM (claims: o -> unit) nen 2 unit khong cung chay toi 1 o.
-##      Het slot cua target nay -> tu dong chuyen sang target khac gan nhat.
-##   4. STICKY: dang co target thi chi doi khi target moi gan hon han (STICKY_COST)
-##      -> het kieu 2 unit doi target qua lai moi 0.35s.
-##   5. `avoid` = o vua di qua: khong quay dau ngay (chong di tien-lui).
-##
-## Che do (dat truoc khi setup):
-##   move_diagonal   : false = chi di 4 huong (mac dinh). true = di 8 huong,
-##                     KHONG cat goc (ca 2 o ke phai trong).
-##   attack_diagonal : false = chi danh o ke tren/duoi/trai/phai (cheo KHONG danh).
-##                     true  = danh ca 8 o xung quanh.
-##
-## Quy uoc path: phan tu dau la o hien tai, cuoi la slot dich.
+## Tìm đường cho nhiều unit (2 phe) trên lưới chung — không node, không dùng A* có sẵn.
+## Ý tưởng (như TFT chia chỗ đứng): mỗi ô quanh target trong tầm đánh là một slot, mỗi slot chỉ một unit được giữ.
+## Mỗi lần tìm đường chỉ chạy một lần BFS từ unit ra toàn lưới rồi chọn cặp (target, slot) gần nhất.
+## Slot được claim (claims: ô -> unit) nên hai unit không cùng chạy tới một ô; hết slot của target này thì chuyển target gần nhất.
+## Sticky: đang có target thì chỉ đổi khi target mới gần hơn hẳn (STICKY_COST), tránh hai unit đổi target qua lại liên tục.
+## `avoid` = ô vừa đi qua: không quay đầu ngay (chống đi tiến-lùi).
+## Chế độ (đặt trước khi setup): move_diagonal false = chỉ đi 4 hướng, true = đi 8 hướng nhưng không cắt góc;
+## attack_diagonal false = chỉ đánh ô kề 4 hướng, true = đánh cả 8 ô xung quanh.
+## Quy ước path: phần tử đầu là ô hiện tại, cuối là slot đích.
 
 const ORTHO: Array[Vector2i] = [
 	Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
 const DIAG: Array[Vector2i] = [
 	Vector2i(1, -1), Vector2i(1, 1), Vector2i(-1, 1), Vector2i(-1, -1)]
 
-## 1 buoc khoang cach = STEP_COST; doi target phai tiet kiem >= STICKY_COST.
+## Một bước khoảng cách = STEP_COST; đổi target phải tiết kiệm ≥ STICKY_COST.
 const STEP_COST := 4
 const STICKY_COST := 6
 
@@ -41,10 +30,11 @@ var _dist := PackedInt32Array()
 var _prev := PackedInt32Array()
 var _queue := PackedInt32Array()
 var _dirs: Array[Vector2i] = []
-## O bi cam tam thoi trong 1 lan BFS (o vua di qua), -1 = khong co.
+## Ô bị cấm tạm thời trong một lần BFS (ô vừa đi qua), -1 = không có.
 var _avoid_id := -1
 
 
+## Gắn lưới chung và chế độ di chuyển/đánh chéo để bắt đầu tìm đường.
 func setup(p_grid: BattleGrid, p_move_diagonal := false, p_attack_diagonal := false) -> void:
 	grid = p_grid
 	move_diagonal = p_move_diagonal
@@ -65,9 +55,9 @@ func setup(p_grid: BattleGrid, p_move_diagonal := false, p_attack_diagonal := fa
 
 
 # ---------------------------------------------------------------------------
-# Vat can
+# Vật cản
 # ---------------------------------------------------------------------------
-## Nap vat can tu occupancy (o -> unit). Unit `ignore` (chinh no) khong tu chan minh.
+## Nạp vật cản từ occupancy (ô -> unit). Unit `ignore` (chính nó) không tự chặn mình.
 func rebuild(occupancy: Dictionary, ignore: BattleUnitData = null) -> void:
 	if _w == 0:
 		return
@@ -77,6 +67,7 @@ func rebuild(occupancy: Dictionary, ignore: BattleUnitData = null) -> void:
 			_set_solid(tile)
 
 
+## Ô có đang bị vật cản không (ngoài lưới cũng tính là bị chặn).
 func is_solid(tile: Vector2i) -> bool:
 	if not _in(tile):
 		return true
@@ -84,9 +75,9 @@ func is_solid(tile: Vector2i) -> bool:
 
 
 # ---------------------------------------------------------------------------
-# Tam danh / slot
+# Tầm đánh / slot
 # ---------------------------------------------------------------------------
-## `a` co danh duoc `b` khong (khong tinh a == b).
+## `a` có đánh được `b` không (không tính a == b).
 func in_attack_range(a: Vector2i, b: Vector2i, attack_range: int = 1) -> bool:
 	var dx := absi(a.x - b.x)
 	var dy := absi(a.y - b.y)
@@ -97,7 +88,7 @@ func in_attack_range(a: Vector2i, b: Vector2i, attack_range: int = 1) -> bool:
 	return dx + dy <= attack_range
 
 
-## Cac o ma 1 unit co the dung de danh `center`, gan -> xa, thu tu co dinh.
+## Các ô mà một unit có thể đứng để đánh `center`, gần -> xa, thứ tự cố định.
 func attack_slots(center: Vector2i, attack_range: int = 1) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
 	for r in range(1, attack_range + 1):
@@ -113,14 +104,12 @@ func attack_slots(center: Vector2i, attack_range: int = 1) -> Array[Vector2i]:
 
 
 # ---------------------------------------------------------------------------
-# Chon (target, slot) + duong
+# Chọn (target, slot) + đường
 # ---------------------------------------------------------------------------
-## Tra ve {"target": BattleUnitData, "slot": Vector2i, "path": Array[Vector2i]}
-## hoac {} neu khong co duong toi bat ky target nao (unit dung yen, khong di loan).
-##
-## Goi rebuild(occupancy, data) TRUOC. `claims`: slot -> unit dang chay toi do.
-## `anchor_of`: Callable(BattleUnitData) -> Vector2i, o target dang huong toi
-## (target dang di thi la o dich cua no).
+## Trả về {"target": BattleUnitData, "slot": Vector2i, "path": Array[Vector2i]}
+## hoặc {} nếu không có đường tới bất kỳ target nào (unit đứng yên, không đi loạn).
+## Gọi rebuild(occupancy, data) trước. `claims`: slot -> unit đang chạy tới đó.
+## `anchor_of`: Callable(BattleUnitData) -> Vector2i, ô target đang hướng tới (target đang đi thì là ô đích của nó).
 func plan(data: BattleUnitData, units: Array[BattleUnitData], claims: Dictionary,
 		anchor_of: Callable, sticky: BattleUnitData = null, attack_range: int = 1,
 		avoid: Vector2i = Vector2i(-1, -1)) -> Dictionary:
@@ -129,13 +118,14 @@ func plan(data: BattleUnitData, units: Array[BattleUnitData], claims: Dictionary
 	_avoid_id = _id(avoid) if _in(avoid) else -1
 	var result := _plan_once(data, units, claims, anchor_of, sticky, attack_range)
 	if result.is_empty() and _avoid_id >= 0:
-		# Chi con duong quay dau -> van cho di (tot hon dung yen mai).
+		# Chỉ còn đường quay đầu -> vẫn cho đi (tốt hơn đứng yên mãi).
 		_avoid_id = -1
 		result = _plan_once(data, units, claims, anchor_of, sticky, attack_range)
 	_avoid_id = -1
 	return result
 
 
+## Một lần lập kế hoạch không thử lại khi đường duy nhất bị `avoid` cấm.
 func _plan_once(data: BattleUnitData, units: Array[BattleUnitData], claims: Dictionary,
 		anchor_of: Callable, sticky: BattleUnitData, attack_range: int) -> Dictionary:
 	_flood(data.tile)
@@ -147,8 +137,7 @@ func _plan_once(data: BattleUnitData, units: Array[BattleUnitData], claims: Dict
 	for other: BattleUnitData in units:
 		if other == null or other == data or other.team == data.team:
 			continue
-		# Ep7: unit da chet khong con la target (BattleHandler se go no khoi
-		# danh sach ngay sau tick, nhung sim van phai bo qua cho an toan).
+		# Unit đã chết không còn là target (BattleHandler sẽ gỡ nó khỏi danh sách ngay sau tick, nhưng sim vẫn phải bỏ qua cho an toàn).
 		if other.is_dead():
 			continue
 		var anchor: Vector2i = anchor_of.call(other)
@@ -157,8 +146,7 @@ func _plan_once(data: BattleUnitData, units: Array[BattleUnitData], claims: Dict
 			var d := _dist[_id(slot)]
 			if d < 0:
 				continue
-			# Slot dang bi unit khac giu cho -> bo qua. (Slot co unit dung da la
-			# vat can nen _flood khong toi duoc -> d < 0.)
+			# Slot đang bị unit khác giữ chỗ -> bỏ qua. (Slot có unit đứng đã là vật cản nên _flood không tới được -> d < 0.)
 			if slot != data.tile and claims.has(slot) and claims[slot] != data:
 				continue
 			var cost := d * STEP_COST + penalty
@@ -176,6 +164,7 @@ func _plan_once(data: BattleUnitData, units: Array[BattleUnitData], claims: Dict
 # ---------------------------------------------------------------------------
 # BFS
 # ---------------------------------------------------------------------------
+## Chạy BFS từ ô `from` ra toàn lưới, ghi khoảng cách vào `_dist`.
 func _flood(from: Vector2i) -> void:
 	_dist.fill(-1)
 	var head := 0
@@ -198,7 +187,7 @@ func _flood(from: Vector2i) -> void:
 			var nid := ny * _w + nx
 			if _dist[nid] >= 0 or _solid[nid] != 0 or nid == _avoid_id:
 				continue
-			# Di cheo khong cat goc: 2 o ke phai trong.
+			# Đi chéo không cắt góc: hai ô kề phải trống.
 			if dir.x != 0 and dir.y != 0:
 				if _solid[cy * _w + nx] != 0 or _solid[ny * _w + cx] != 0:
 					continue
@@ -208,6 +197,7 @@ func _flood(from: Vector2i) -> void:
 			tail += 1
 
 
+## Dựng đường đi từ ô bắt đầu BFS tới `tile` bằng cách lần ngược `_dist`.
 func _path_to(tile: Vector2i) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
 	var cur := _id(tile)
@@ -218,14 +208,17 @@ func _path_to(tile: Vector2i) -> Array[Vector2i]:
 	return out
 
 
+## Ô có nằm trong lưới không.
 func _in(tile: Vector2i) -> bool:
 	return tile.x >= 0 and tile.y >= 0 and tile.x < _w and tile.y < _h
 
 
+## Chỉ số mảng phẳng của ô trong lưới.
 func _id(tile: Vector2i) -> int:
 	return tile.y * _w + tile.x
 
 
+## Đánh dấu một ô là vật cản (bỏ qua ô ngoài lưới).
 func _set_solid(tile: Vector2i) -> void:
 	if _in(tile):
 		_solid[_id(tile)] = 1

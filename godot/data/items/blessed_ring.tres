@@ -25,9 +25,9 @@ value = SubResource("Resource_vqvtp")
 
 [resource]
 script = ExtResource("4_y7w7u")
-name = "Blessed Ring"
+name = "Nhẫn Thánh"
 id = &"blessed_ring"
-description = "Blessed ring."
+description = "Nhẫn được chúc phúc."
 component = false
 icon = ExtResource("1_2bfy2")
 sell_value = 3

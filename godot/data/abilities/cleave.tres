@@ -6,11 +6,11 @@
 
 [resource]
 script = ExtResource("1_script")
-name = "Cleave"
+name = "Chém Quét"
 style = 2
 cast_anim = "attack"
 sound = ExtResource("3_sound")
-description = "Sweeps 3 tiles forward, dealing {dmg} damage and knocking enemies back 1 tile."
+description = "Quét 3 ô phía trước, gây {dmg} sát thương và hất lùi địch 1 ô."
 damage_ratio = 1.5
 texture = ExtResource("2_tex")
 texture_angle = -45.0

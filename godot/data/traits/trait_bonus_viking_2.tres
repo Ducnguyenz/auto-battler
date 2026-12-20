@@ -26,7 +26,7 @@ value = SubResource("Resource_b2bo0")
 [resource]
 script = ExtResource("1_232wn")
 source = "trait_bonus_viking_2"
-description = "At HP <= 75%: 70% faster attacks, +20 armor."
+description = "Khi máu còn ≤ 75%: đánh nhanh hơn 70%, +20 Giáp."
 stat_modifiers = Array[ExtResource("2_q3aig")]([SubResource("Resource_cpeod"), SubResource("Resource_0o2a2")])
 hp_threshold = 0.75
 tint = Color(1, 0.55, 0.42, 1)

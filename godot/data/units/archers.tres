@@ -5,7 +5,7 @@
 
 [resource]
 script = ExtResource("1_tw204")
-name = "Archers"
+name = "Cung Thủ"
 gold_cost = 10
 skin_path = "uid://cc1w5mcuwpv01"
 max_health = Array[int]([18, 24, 31, 40])

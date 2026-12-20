@@ -6,8 +6,8 @@
 
 [resource]
 script = ExtResource("4_0gpw4")
-name = "Plate Boot"
+name = "Ủng Thép"
 id = &"plate_boot"
-description = "Heavy plated boots."
+description = "Đôi ủng thép nặng trịch."
 icon = ExtResource("1_jeltm")
 shield_health = 30.0

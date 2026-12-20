@@ -1,41 +1,33 @@
 class_name AreaBorder
 extends Node2D
-## Ve 1 duong vien bao quanh TOAN BO 1 PlayArea (arena, bench...) de nguoi choi
-## biet vung nao tha duoc. CHI hien trong luc keo unit — UnitMover bat/tat.
-##
-## Dung CHUNG shader voi vien o (shader/tile_highlight.gdshader, xem
-## components/tile_highlighter.gd) nhung set tham so "nhat, tinh":
-##   - fill_color alpha 0  -> chi vien, khong to nen
-##   - wave_on    false    -> khong song / khong glow
-##   - anim_speed 0        -> dung yen, khong nhap nhay
-##   - shadow_color alpha 0 -> vien 1 net (khong hang toi cua style 2)
-##
-## Node phu ca hinh chu nhat cua PlayArea, va `cell_size` = CHINH kich thuoc do,
-## nen shader coi CA KHU la "1 o" -> chi ve dung 1 vien duy nhat quanh khu.
-##
-## Khac vien o: vien o = 1 o dang tro, sang + co song; vien khu = ca khu, nhat + tinh.
+## Vẽ một đường viền bao quanh toàn bộ một PlayArea để người chơi biết vùng nào thả được — chỉ hiện lúc đang kéo unit, UnitMover bật/tắt.
+## Dùng chung shader với viền ô nhưng đặt thông số "nhạt, tĩnh": fill alpha 0 (chỉ viền, không tô nền), wave_on false, anim_speed 0, shadow alpha 0.
+## Node phủ cả hình chữ nhật của PlayArea và `cell_size` = chính kích thước đó, nên shader coi cả khu là "một ô" và chỉ vẽ đúng một viền quanh khu.
 
 const HIGHLIGHT_SHADER := preload("res://shader/tile_highlight.gdshader")
 
+## Bật/tắt vẽ viền khu vực.
 @export var enabled := false : set = _set_enabled
+## Vùng lưới cần vẽ viền.
 @export var play_area: PlayArea
 
 @export_group("Look")
-## Mau vien. Alpha that khi hien = alpha nay * do mo cua fade.
+## Màu viền. Alpha thực tế = alpha này × độ mờ khi fade.
 @export var line_color := Color(1.0, 1.0, 1.0, 0.35) : set = _set_line_color
-## Hang toi ben trong cua style 2. Alpha 0 = vien 1 net cho gon.
+## Hàng tối bên trong của kiểu viền 2. Alpha 0 = một nét viền gọn.
 @export var shadow_color := Color(0.0, 0.0, 0.0, 0.0) : set = _set_shadow_color
+## Kiểu viền: 0 = viền chạy, 1 = góc khung, 2 = đặc hai tông, 3 = đặc có chấm điểm.
 @export_enum("Marching ants", "Corner brackets", "Two-tone solid", "Solid + dither")
 var style := 2 : set = _set_style
-## Do day vien, tinh theo "art pixel" (1-3).
+## Độ dày viền, tính theo pixel hình (1–3).
 @export_range(1.0, 3.0, 1.0) var line_width := 1.0 : set = _set_line_width
-## Bo goc (art pixel). 0 = goc vuong kieu pixel-art.
+## Bo góc (pixel hình). 0 = góc vuông kiểu pixel-art.
 @export_range(0.0, 4.0, 1.0) var corner_radius := 0.0 : set = _set_corner_radius
-## Screen pixel cho 1 art pixel (giong vien o; dat N neu game render o scale xN).
+## Pixel màn hình cho một pixel hình (giống viền ô; đặt N nếu game render ở độ phóng xN).
 @export_range(1.0, 8.0, 1.0) var pixel_size := 1.0 : set = _set_pixel_size
 
 @export_group("Fade")
-## Thoi gian mo dan khi bat / tan dan khi tat (giay). 0 = hien/tat ngay.
+## Thời gian mờ khi bật / tan khi tắt (giây). 0 = hiện/tắt ngay.
 @export_range(0.0, 1.0, 0.01, "suffix:s") var fade_time := 0.12
 
 var _visual: ColorRect
@@ -44,6 +36,7 @@ var _fade := 0.0
 var _fade_tween: Tween
 
 
+## Tạo khung vẽ nền và áp độ mờ ban đầu.
 func _ready() -> void:
 	_visual = ColorRect.new()
 	_visual.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -54,17 +47,16 @@ func _ready() -> void:
 	add_child(_visual)
 	_push_all_parameters()
 	_update_size()
-	# Scene co the da set enabled tu truoc khi _ready chay -> ap dung do mo ban dau.
+	# Scene có thể đã đặt enabled trước khi _ready chạy -> áp độ mờ ban đầu.
 	_apply_fade(1.0 if enabled else 0.0)
 
 
-## Tinh lai vi tri / kich thuoc theo PlayArea. Goi khi vung doi kich thuoc LUC CHAY
-## (vd SellPlace doi `zone_size` trong Inspector -> components/sell_place.gd).
+## Tính lại vị trí/kích thước theo PlayArea. Gọi khi vùng đổi kích thước lúc chạy (ví dụ SellPlace đổi `zone_size`).
 func refresh() -> void:
 	_update_size()
 
 
-## Khop node voi ca hinh chu nhat cua PlayArea. Goi lai duoc neu doi kich thuoc.
+## Khớp node với cả hình chữ nhật của PlayArea. Gọi lại được nếu đổi kích thước.
 func _update_size() -> void:
 	if _visual == null or play_area == null:
 		return
@@ -75,10 +67,11 @@ func _update_size() -> void:
 		maxf(floorf(rect.size.y / px_scale), 2.0))
 	_visual.position = to_local(rect.position)
 	_visual.size = cells * px_scale
-	# cell_size = CHINH kich thuoc node -> shader ve 1 vien quanh ca khu.
+	# cell_size = chính kích thước node -> shader vẽ một viền quanh cả khu.
 	_material.set_shader_parameter("cell_size", cells * px_scale)
 
 
+## Đẩy toàn bộ thông số viền xuống shader.
 func _push_all_parameters() -> void:
 	if _material == null:
 		return
@@ -93,7 +86,7 @@ func _push_all_parameters() -> void:
 	_push_colors()
 
 
-## Day mau vien, co nhan voi do mo hien tai (fade).
+## Đẩy màu viền, có nhân với độ mờ hiện tại (fade).
 func _push_colors() -> void:
 	if _material == null:
 		return
@@ -105,6 +98,7 @@ func _push_colors() -> void:
 	_material.set_shader_parameter("shadow_color", sc)
 
 
+## Áp mức mờ hiện tại lên màu viền.
 func _apply_fade(value: float) -> void:
 	_fade = value
 	if _visual:
@@ -112,6 +106,7 @@ func _apply_fade(value: float) -> void:
 	_push_colors()
 
 
+## Bật/tắt viền; bật thì hiện dần theo fade.
 func _set_enabled(value: bool) -> void:
 	enabled = value
 	if _visual == null:
@@ -128,15 +123,22 @@ func _set_enabled(value: bool) -> void:
 	_fade_tween.tween_method(_apply_fade, _fade, target, fade_time)
 
 
+## Đặt một uniform của shader nếu material đã sẵn sàng.
 func _push(param_name: String, value) -> void:
 	if _material:
 		_material.set_shader_parameter(param_name, value)
 
 
-# --- Setters: cho phep tune live qua Remote Inspector ---
+# --- Setter: chỉnh trực tiếp qua Remote Inspector lúc chạy ---
+## Đặt màu viền rồi đẩy xuống shader.
 func _set_line_color(value: Color) -> void: line_color = value; _push_colors()
+## Đặt màu hàng tối rồi đẩy xuống shader.
 func _set_shadow_color(value: Color) -> void: shadow_color = value; _push_colors()
+## Đặt kiểu viền rồi đẩy xuống shader.
 func _set_style(value: int) -> void: style = value; _push("style", value)
+## Đặt độ dày viền rồi đẩy xuống shader.
 func _set_line_width(value: float) -> void: line_width = value; _push("line_width", value)
+## Đặt bo góc rồi đẩy xuống shader.
 func _set_corner_radius(value: float) -> void: corner_radius = value; _push("corner_radius", value)
+## Đặt tỉ lệ pixel rồi đẩy xuống shader và khớp lại kích thước node.
 func _set_pixel_size(value: float) -> void: pixel_size = value; _push("pixel_size", value); _update_size()

@@ -1,23 +1,17 @@
 class_name UnitTooltip
 extends VBoxContainer
-## Bang thong tin chi tiet 1 unit phong cach DTCL (TFT Inspect Panel) - Co lon, ro rang.
-##
-## Tinh nang:
-##   - Co chu lon (font_size 16-24), ro net, de doc tren moi man hinh.
-##   - Khung anh chan dung unit (frame 0 tu skin_path) + vien mau theo cap sao.
-##   - Ten tuong (size 24) + sao (size 20) + Toc/He (size 18) + Gia vang + nut dong [X].
-##   - Thanh HP (kem Shield) va thanh Mana (size 16).
-##   - Bang chi so co ban (ATK, AP, Armor, MR, Attack Speed, Range) chia 2 dong size 16.
-##   - 3 o trang bi tuong tac (ItemUI, hover xem tooltip chi tiet o canh phai).
-##   - Khung ky nang voi icon, ten (size 20), mana (size 16) va mo ta sat thuong dong (size 16).
-##   - Cap nhat REAL-TIME: tu dong dong bo khi trang bi/thao do va khi danh nhau trong tran!
+## Bảng thông tin chi tiết một unit phong cách DTCL (TFT Inspect Panel) — cỡ chữ lớn, rõ ràng.
+## Gồm: chân dung + viền theo cấp sao, tên + sao + hệ + giá + nút đóng [X], thanh HP (kèm Shield) và mana,
+## bảng chỉ số cơ bản (ATK, AP, Armor, MR, Attack Speed, Range) chia 2 dòng, 3 ô trang bị tương tác (hover xem tooltip chi tiết ở bên phải),
+## và khung kỹ năng với icon, tên, mana cùng mô tả sát thương động.
+## Cập nhật real-time: tự đồng bộ khi trang bị/tháo đồ và khi đánh nhau trong trận.
 
 const BAR_WIDTH := 260.0
 const BAR_HEIGHT := 16.0
 const MANA_BAR_HEIGHT := 14.0
 const ITEM_SLOTS := 3
 
-const FONT := preload("res://assets/fonts/m5x7.ttf")
+const FONT := preload("res://assets/fonts/VT323-Regular.ttf")
 const COIN := preload("res://assets/rpg_8x8/rpg_8x8/individual_8x8/coin.png")
 
 const NAME_COLOR := Color(1.0, 0.88, 0.40)
@@ -28,7 +22,7 @@ const MANA_COLOR := Color(0.0, 0.655, 0.937)
 const STAT_COLOR := Color(0.88, 0.90, 0.96)
 
 
-## Thanh do day pixel: nen + vien + phan da day. Ti le 0..1.
+## Thanh độ đầy pixel: nền + viền + phần đã đầy. Tỉ lệ 0..1.
 class TooltipBar:
 	extends Control
 
@@ -38,9 +32,11 @@ class TooltipBar:
 	var ratio := 1.0
 	var fill_color := Color.WHITE
 
+## Khởi tạo thanh (không nhận chuột).
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
+## Vẽ nền, phần đã đầy và viền của thanh.
 	func _draw() -> void:
 		var rect := Rect2(Vector2.ZERO, size)
 		draw_rect(rect, BG, true)
@@ -70,7 +66,7 @@ var atk_speed := 1.0
 var atk_range := 1
 var is_dead := false
 
-# Cache kiem tra thay doi realtime
+# Cache kiểm tra thay đổi real-time
 var _last_hp := -999.0
 var _last_hp_max := -999.0
 var _last_mp := -999.0
@@ -88,7 +84,7 @@ var _last_item_keys: Array[int] = []
 
 var _built := false
 
-# UI Nodes
+# Các node UI
 var _portrait_box: PanelContainer
 var _portrait_rect: TextureRect
 var _name: Label
@@ -115,11 +111,13 @@ var _ability_mana: Label
 var _ability_desc: RichTextLabel
 
 
+## Dựng giao diện và áp dữ liệu ban đầu.
 func _ready() -> void:
 	_build()
 	_refresh()
 
 
+## Đang hiện thì đồng bộ dữ liệu từ source và làm mới khi thay đổi.
 func _process(_delta: float) -> void:
 	if not is_visible_in_tree():
 		return
@@ -128,6 +126,7 @@ func _process(_delta: float) -> void:
 	_sync_from_source()
 
 
+## Nhận nguồn là UnitRec hoặc BattleUnitData rồi đọc dữ liệu và dựng bảng.
 func setup_from_source(p_source: Object) -> void:
 	source = p_source
 	_read_source_data()
@@ -135,6 +134,7 @@ func setup_from_source(p_source: Object) -> void:
 	_refresh()
 
 
+## Nhận dữ liệu trực tiếp (stats + HP/mana + item) rồi dựng bảng.
 func setup(p_stats: UnitStats, p_hp: float, p_hp_max: float,
 		p_mp: float, p_mp_max: float,
 		p_items: Array[ItemInstance] = [], p_shield := 0.0) -> void:
@@ -157,6 +157,7 @@ func setup(p_stats: UnitStats, p_hp: float, p_hp_max: float,
 	_refresh()
 
 
+## Đọc toàn bộ dữ liệu hiển thị từ source (ngoài trận hoặc trong trận).
 func _read_source_data() -> void:
 	if source is UnitRec:
 		var rec := source as UnitRec
@@ -178,7 +179,7 @@ func _read_source_data() -> void:
 			var spd_mult := 1.0
 			atk_range = stats.attack_range
 
-			# Cong modifier tu cac item dang mac ngoai tran
+			# Cộng modifier từ các item đang mặc ngoài trận
 			for stack: ItemInstance in items:
 				if stack == null or stack.item == null:
 					continue
@@ -196,7 +197,7 @@ func _read_source_data() -> void:
 						Modifier.Type.UNIT_MAGICRESIST:
 							mr += mod.value.flat_value
 						Modifier.Type.UNIT_ATTACK_SPEED:
-							# percent_value la PHAN SO (0.12 = +12%), khong chia 100.
+							# percent_value là phân số (0.12 = +12%), không chia 100.
 							spd_mult *= (1.0 + mod.value.percent_value)
 			atk_speed = stats.attack_speed * spd_mult
 
@@ -221,15 +222,15 @@ func _read_source_data() -> void:
 				float(stats.armor), Modifier.Type.UNIT_ARMOR)
 			mr = data.modifiers.get_modified_value(
 				float(stats.magic_resist), Modifier.Type.UNIT_MAGICRESIST)
-			# get_modified_value(1.0) = 1 + tong percent -> he so toc do danh,
-			# dung CUNG cong thuc voi BattleSim.attack_interval_of().
+			# get_modified_value(1.0) = 1 + tổng percent -> hệ số tốc độ đánh,
+			# dùng cùng công thức với BattleSim.attack_interval_of().
 			var spd_mult := data.modifiers.get_modified_value(
 				1.0, Modifier.Type.UNIT_ATTACK_SPEED)
 			atk_speed = stats.attack_speed * spd_mult
 			atk_range = stats.attack_range
 
 
-## Dong bo real-time neu co du lieu thay doi
+## Đồng bộ real-time nếu có dữ liệu thay đổi.
 func _sync_from_source() -> void:
 	_read_source_data()
 	var item_keys: Array[int] = []
@@ -263,6 +264,7 @@ func _sync_from_source() -> void:
 		_refresh()
 
 
+## Dựng toàn bộ giao diện bảng một lần duy nhất.
 func _build() -> void:
 	if _built:
 		return
@@ -271,13 +273,13 @@ func _build() -> void:
 	add_theme_constant_override("separation", 4)
 	mouse_filter = Control.MOUSE_FILTER_PASS
 
-	# --- 1) Top row: Portrait | Info Column | Close [X] Button ---
+	# --- 1) Hàng trên: chân dung | cột thông tin | nút đóng [X] ---
 	var top_row := HBoxContainer.new()
 	top_row.add_theme_constant_override("separation", 8)
 	top_row.mouse_filter = Control.MOUSE_FILTER_PASS
 	add_child(top_row)
 
-	# Portrait Box (36 x 36)
+	# Hộp chân dung (36 × 36)
 	_portrait_box = PanelContainer.new()
 	_portrait_box.custom_minimum_size = Vector2(36, 36)
 	var portrait_box_style := StyleBoxFlat.new()
@@ -294,14 +296,14 @@ func _build() -> void:
 	_portrait_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_portrait_box.add_child(_portrait_rect)
 
-	# Info Column
+	# Cột thông tin
 	var info_col := VBoxContainer.new()
 	info_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	info_col.add_theme_constant_override("separation", 1)
 	info_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top_row.add_child(info_col)
 
-	# Line 1: Name + Tier Stars
+	# Dòng 1: tên + sao cấp
 	var name_row := HBoxContainer.new()
 	name_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	name_row.add_theme_constant_override("separation", 6)
@@ -322,7 +324,7 @@ func _build() -> void:
 	_tier_label.add_theme_color_override("font_color", Color(1.0, 0.84, 0.32))
 	name_row.add_child(_tier_label)
 
-	# Line 2: Traits + Cost
+	# Dòng 2: hệ + giá
 	var sub_row := HBoxContainer.new()
 	sub_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	sub_row.add_theme_constant_override("separation", 6)
@@ -346,7 +348,7 @@ func _build() -> void:
 	_cost_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	sub_row.add_child(_cost_icon)
 
-	# Close Button [X]
+	# Nút đóng [X]
 	_close_btn = Button.new()
 	_close_btn.text = "x"
 	_close_btn.custom_minimum_size = Vector2(20, 20)
@@ -357,7 +359,7 @@ func _build() -> void:
 	_close_btn.pressed.connect(_on_close_pressed)
 	top_row.add_child(_close_btn)
 
-	# --- 2) HP / Shield & Mana Bars ---
+	# --- 2) Thanh HP/lá chắn & mana ---
 	var hp_holder := _make_bar_holder(BAR_HEIGHT, 16)
 	add_child(hp_holder)
 	_hp_bar = hp_holder.get_child(0) as TooltipBar
@@ -370,7 +372,7 @@ func _build() -> void:
 	_mp_label = mp_holder.get_child(1) as Label
 	_mp_bar.fill_color = MANA_COLOR
 
-	# --- 3) Core Stats Panel (2 rows x 3 cols, size 16) ---
+	# --- 3) Bảng chỉ số cốt lõi (2 dòng × 3 cột, cỡ 16) ---
 	var stats_box := PanelContainer.new()
 	var stats_box_style := StyleBoxFlat.new()
 	stats_box_style.bg_color = Color(0.08, 0.10, 0.14, 0.85)
@@ -392,14 +394,14 @@ func _build() -> void:
 	_stats_line2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	stats_vbox.add_child(_stats_line2)
 
-	# --- 4) Items Row (size 18 label, 26x26 slots) ---
+	# --- 4) Hàng trang bị (nhãn cỡ 18, ô 26x26) ---
 	var item_bar := HBoxContainer.new()
 	item_bar.add_theme_constant_override("separation", 8)
 	item_bar.mouse_filter = Control.MOUSE_FILTER_PASS
 	add_child(item_bar)
 
 	var item_title := _make_label(18, Color(1.0, 0.84, 0.32))
-	item_title.text = "ITEMS:"
+	item_title.text = "TRANG BỊ:"
 	item_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	item_bar.add_child(item_title)
 
@@ -414,11 +416,11 @@ func _build() -> void:
 		_item_row.add_child(slot)
 
 	var item_hint := _make_label(14, Color(0.58, 0.64, 0.74))
-	item_hint.text = "(hover to view)"
+	item_hint.text = "(di chuột xem)"
 	item_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	item_bar.add_child(item_hint)
 
-	# --- 5) Ability Section ---
+	# --- 5) Khung kỹ năng ---
 	_ability_panel = PanelContainer.new()
 	var ability_style := StyleBoxFlat.new()
 	ability_style.bg_color = Color(0.06, 0.08, 0.12, 0.95)
@@ -474,12 +476,14 @@ func _build() -> void:
 	ability_vbox.add_child(_ability_desc)
 
 
+## Bấm đóng: nhờ TooltipHandler ẩn bảng.
 func _on_close_pressed() -> void:
 	var handler := get_node_or_null("/root/TooltipHandler")
 	if handler != null:
 		handler.hide_unit()
 
 
+## Tạo một Label cấu hình sẵn (font, cỡ, màu, bóng chữ).
 func _make_label(font_size: int, color: Color) -> Label:
 	var label := Label.new()
 	label.add_theme_font_override("font", FONT)
@@ -492,6 +496,7 @@ func _make_label(font_size: int, color: Color) -> Label:
 	return label
 
 
+## Tạo một thanh tiến trình có nhãn số nằm giữa.
 func _make_bar_holder(bar_height: float, font_size: int) -> Control:
 	var holder := Control.new()
 	holder.custom_minimum_size = Vector2(BAR_WIDTH, bar_height)
@@ -514,6 +519,7 @@ func _make_bar_holder(bar_height: float, font_size: int) -> Control:
 	return holder
 
 
+## Đổ toàn bộ dữ liệu hiện tại lên các phần tử của bảng.
 func _refresh() -> void:
 	if not _built:
 		return
@@ -521,7 +527,7 @@ func _refresh() -> void:
 		_name.text = "?"
 		return
 
-	# Portrait: frame 0 tu skin_path
+	# Chân dung: frame 0 từ skin_path
 	if stats.skin_path != "":
 		var sheet := load(stats.skin_path) as Texture2D
 		if sheet != null:
@@ -543,7 +549,7 @@ func _refresh() -> void:
 
 	var stars := ""
 	for s in stats.tier:
-		stars += "★"
+		stars += "*"
 	_tier_label.text = stars
 	_tier_label.add_theme_color_override("font_color", _tier_color(stats.tier))
 
@@ -553,10 +559,10 @@ func _refresh() -> void:
 
 	_cost_label.text = "%d" % stats.gold_cost
 
-	# Bars & Dead state
+	# Thanh & trạng thái chết
 	if is_dead:
 		_hp_bar.ratio = 0.0
-		_hp_label.text = "DEAD"
+		_hp_label.text = "ĐÃ CHẾT"
 		_mp_bar.ratio = 0.0
 		_mp_label.text = "0 / %d" % roundi(mp_max)
 	else:
@@ -569,16 +575,16 @@ func _refresh() -> void:
 		_mp_bar.ratio = mp / mp_max
 		_mp_label.text = "%d / %d" % [roundi(mp), roundi(mp_max)]
 
-	# Stats (2 dong can xung, size 16 - tap trung bo chi so cot loi)
+	# Chỉ số (2 dòng căn giữa, cỡ 16 — tập trung bộ chỉ số cốt lõi)
 	_stats_line1.text = "ATK: %d        AP: %d" % [roundi(atk), roundi(ap)]
 	_stats_line2.text = "SPD: %.2f/s     RNG: %d" % [atk_speed, atk_range]
 
-	# Items
+	# Trang bị
 	for i in ITEM_SLOTS:
 		var slot := _item_row.get_child(i) as ItemUI
 		slot.item = items[i].item if i < items.size() and items[i] != null else null
 
-	# Ability
+	# Kỹ năng
 	if stats.ability != null:
 		_ability_panel.visible = true
 		_ability_icon.texture = stats.ability.texture
@@ -589,11 +595,11 @@ func _refresh() -> void:
 	else:
 		_ability_panel.visible = true
 		_ability_icon.visible = false
-		_ability_name.text = "Basic Attack"
+		_ability_name.text = "Đánh Thường"
 		_ability_mana.text = ""
-		_ability_desc.text = "Deals physical damage with basic attacks."
+		_ability_desc.text = "Gây sát thương vật lý bằng đòn đánh thường."
 
-	# Ghi nho trang thai cache
+	# Ghi nhớ trạng thái cache
 	_last_hp = hp
 	_last_hp_max = hp_max
 	_last_mp = mp
@@ -615,14 +621,16 @@ func _refresh() -> void:
 			_last_item_keys.append(-1)
 
 
+## Màu viền theo cấp sao.
 func _tier_color(tier: int) -> Color:
 	var colors := UnitField.TIER_BORDER_COLORS
 	return colors[clampi(tier - 1, 0, colors.size() - 1)]
 
 
+## Mô tả kỹ năng với sát thương đã tính theo AD/AP hiện tại (thay {dmg}/{shield}); không có mô tả sẵn thì sinh theo kiểu kỹ năng.
 static func get_ability_desc(ability: BattleAbility, p_stats: UnitStats, p_ad: float = -1.0, p_ap: float = -1.0) -> String:
 	if ability == null:
-		return "Basic attacks only."
+		return "Chỉ đánh thường."
 	if p_ad < 0.0 and p_stats != null:
 		p_ad = float(p_stats._value_for_tier(p_stats.attack_damage))
 	if p_ap < 0.0 and p_stats != null:
@@ -635,36 +643,36 @@ static func get_ability_desc(ability: BattleAbility, p_stats: UnitStats, p_ad: f
 
 	match ability.style:
 		BattleAbility.Style.CLEAVE:
-			var desc := "Sweeps %d tiles forward, dealing [color=#f5c542]%d damage[/color] (%d%% AD+AP) & knocks back 1 tile." % [
+			var desc := "Quét %d ô phía trước, gây [color=#f5c542]%d sát thương[/color] (%d%% AD+AP) và hất lùi 1 ô." % [
 				ability.cleave_tiles, dmg, roundi(ability.damage_ratio * 100)
 			]
 			if shld > 0:
-				desc += " Gains [color=#7fe9ff]%d shield[/color]." % shld
+				desc += " Nhận [color=#7fe9ff]%d lá chắn[/color]." % shld
 			return desc
 		BattleAbility.Style.PIERCING_ARROW:
-			return "Fires piercing arrow dealing [color=#f5c542]%d damage[/color] (%d%% AD+AP) to all enemies in %d-tile line." % [
+			return "Bắn mũi tên xuyên gây [color=#f5c542]%d sát thương[/color] (%d%% AD+AP) cho mọi địch trong đường thẳng %d ô." % [
 				dmg, roundi(ability.damage_ratio * 100), ability.range_tiles
 			]
 		BattleAbility.Style.ORB_VOLLEY:
-			return "Fires %d magic orbs. Each orb deals [color=#6eb4f8]%d magic damage[/color] (%d%% AD+AP)." % [
+			return "Bắn %d cầu phép. Mỗi cầu gây [color=#6eb4f8]%d sát thương phép[/color] (%d%% AD+AP)." % [
 				ability.orb_count, dmg, roundi(ability.damage_ratio * 100)
 			]
 		BattleAbility.Style.AREA_BURST:
-			var desc := "Bursts in %.1f tiles dealing [color=#f5c542]%d damage[/color] (%d%% AD+AP)." % [
+			var desc := "Phát nổ trong %.1f ô gây [color=#f5c542]%d sát thương[/color] (%d%% AD+AP)." % [
 				ability.burst_radius_tiles, dmg, roundi(ability.damage_ratio * 100)
 			]
 			if shld > 0:
-				desc += " Gains [color=#7fe9ff]%d shield[/color]." % shld
+				desc += " Nhận [color=#7fe9ff]%d lá chắn[/color]." % shld
 			return desc
 		BattleAbility.Style.SPREAD_SHOT:
-			return "Unleashes a fan of %d projectiles in a cone, each dealing [color=#f5c542]%d damage[/color] (%d%% AD)." % [
+			return "Bắn loạt %d đạn hình quạt, mỗi đạn gây [color=#f5c542]%d sát thương[/color] (%d%% AD)." % [
 				ability.projectile_count, dmg, roundi(ability.damage_ratio * 100)
 			]
 		_:
-			return "Deals [color=#f5c542]%d damage[/color] to target." % dmg
+			return "Gây [color=#f5c542]%d sát thương[/color] lên mục tiêu." % dmg
 
 
-## Debug cho test: 1 dong tom tat du lieu dang hien.
+## Debug cho test: một dòng tóm tắt dữ liệu đang hiện.
 func debug_text() -> String:
 	var item_count := 0
 	for stack: ItemInstance in items:

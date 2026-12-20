@@ -1,27 +1,25 @@
 class_name XpBar
 extends Control
-## XP TRACKER kieu ep8: nen phang + thanh do day 8 px o tren
-## + "xp/can" ben trai, "lvl: N" ben phai. Khong co mirror: shop ben nao thi thanh XP
-## van day tu trai sang phai, chu giu nguyen vi tri.
-##
-## Dung:
-##   xp_bar.set_value(player_stats.xp, player_stats.get_xp_requirement())
-##   xp_bar.set_level(player_stats.level)
-## maximum <= 0 (hoac da cap cao nhat) -> hien "MAX" + day kin + mau vang.
+## Thanh XP: nền phẳng + thanh đầy 8px ở trên + "xp/cần" bên trái, "Cấp N" bên phải.
+## Không có mirror: shop bên nào thì thanh XP vẫn đầy từ trái sang phải, chữ giữ nguyên vị trí.
+## Dùng: xp_bar.set_value(player_stats.xp, player_stats.get_xp_requirement()); xp_bar.set_level(player_stats.level).
+## maximum <= 0 (đã cấp cao nhất) -> hiện "MAX" + đầy kín + màu vàng.
 
 const SHADER := preload("res://shader/pixel_frame.gdshader")
-const FONT := preload("res://assets/fonts/m5x7.ttf")
+const FONT := preload("res://assets/fonts/VT323-Regular.ttf")
 
-const FONT_SIZE := 32
-## Chieu cao thanh do day (px man hinh) — phan con lai danh cho chu.
+const FONT_SIZE := 24
+## Chiều cao thanh đầy (px màn hình) — phần còn lại dành cho chữ.
 const BAR_H := 8.0
 const INSET := 2.0
 const TEXT_COLOR := Color(0.94, 0.96, 1.0)
 const LEVEL_COLOR := Color(0.98, 0.98, 0.51)
-## Nen chip mo (de doc tren co).
+## Nền chip mờ (để đọc trên cỏ).
 const CHIP_BG := Color(0.0, 0.0, 0.0, 0.58)
 
+## Màu thanh khi chưa tối đa.
 @export var fill_color := Color(0.337, 0.635, 0.882)
+## Màu thanh khi đã tối đa.
 @export var max_color := Color(0.95, 0.73, 0.29)
 var value := 0
 var maximum := 0
@@ -35,6 +33,7 @@ var _left: Label
 var _right: Label
 
 
+## Dựng giao diện và áp giá trị hiện tại.
 func _ready() -> void:
 	_build()
 	_layout()
@@ -42,11 +41,13 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
+## Khi đổi kích thước thì bố cục lại.
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_RESIZED:
 		_layout()
 
 
+## Tạo nền, thanh đầy và hai nhãn chữ.
 func _build() -> void:
 	if _mat != null:
 		return
@@ -64,7 +65,7 @@ func _build() -> void:
 	add_child(rect)
 	_rect = rect
 
-	# Thanh do day: 1 px = 1 px man hinh cho net.
+	# Thanh đầy: 1px = 1px màn hình cho nét.
 	_bar_mat = ShaderMaterial.new()
 	_bar_mat.shader = SHADER
 	_bar_mat.set_shader_parameter("pixel", 1.0)
@@ -82,6 +83,7 @@ func _build() -> void:
 	_right = _label("Level", HORIZONTAL_ALIGNMENT_RIGHT, LEVEL_COLOR)
 
 
+## Tạo một nhãn chữ với font/màu đã cấu hình sẵn.
 func _label(node_name: String, align: HorizontalAlignment, color: Color) -> Label:
 	var label := Label.new()
 	label.name = node_name
@@ -100,6 +102,7 @@ func _label(node_name: String, align: HorizontalAlignment, color: Color) -> Labe
 	return label
 
 
+## Đặt vị trí thanh đầy và hai nhãn theo kích thước hiện tại.
 func _layout() -> void:
 	if _mat == null or size.x < 16.0 or size.y < 16.0:
 		return
@@ -122,19 +125,21 @@ func _layout() -> void:
 	_right.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 
 
-## `need` <= 0 = da cap cao nhat (hien "MAX").
+## `need` <= 0 = đã cấp cao nhất (hiện "MAX").
 func set_value(new_value: int, need: int) -> void:
 	value = new_value
 	maximum = need
 	_apply()
 
 
+## Đặt cấp hiển thị ở nhãn bên phải.
 func set_level(new_level: int) -> void:
 	level = new_level
 	if _right != null:
-		_right.text = "lvl: %d" % level
+		_right.text = "Cấp %d" % level
 
 
+## Cập nhật độ đầy thanh và nhãn bên trái theo giá trị hiện tại.
 func _apply() -> void:
 	if _bar_mat == null:
 		return

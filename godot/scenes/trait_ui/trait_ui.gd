@@ -1,8 +1,10 @@
 class_name TraitUI
 extends PanelContainer
-## 1 dong toc he trong panel goc trai: icon + ten + so unit + cac moc 2/4/6.
+## Một dòng hệ trong panel góc trái: icon + tên + số unit + các mốc 2/4/6.
 
+## Hệ trait của dòng này.
 @export var trait_data: Trait : set = _set_trait_data
+## true = hệ đang đạt mốc kích hoạt.
 @export var active := false : set = _set_active
 
 @onready var trait_icon: TextureRect = %TraitIcon
@@ -11,8 +13,9 @@ extends PanelContainer
 @onready var trait_level_labels: RichTextLabel = %TraitLevelLabels
 
 
+## Nhận hover để hiện tooltip và áp dữ liệu hệ hiện tại.
 func _ready() -> void:
-	# Ep14: can nhan hover de hien GamePopup (truoc day chi co tooltip_text native).
+	# Cần nhận hover để hiện GamePopup (trước đây chỉ có tooltip_text native).
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	mouse_entered.connect(_show_tooltip)
 	mouse_exited.connect(_hide_tooltip)
@@ -20,18 +23,19 @@ func _ready() -> void:
 	_apply_trait_data()
 
 
+## Rời cây thì ẩn tooltip đang hiện.
 func _exit_tree() -> void:
 	_hide_tooltip()
 
 
 
+## Đặt dữ liệu hệ rồi áp lên giao diện.
 func _set_trait_data(value: Trait) -> void:
 	trait_data = value
 	_apply_trait_data()
 
 
-## Ap header ngay khi node da ready. Setter co the duoc goi truoc luc add_child()
-## (vd tu scene/Inspector), khi do _ready() se goi lai mot lan.
+## Áp header ngay khi node đã ready. Setter có thể được gọi trước lúc add_child() (ví dụ từ scene/Inspector), khi đó _ready() sẽ gọi lại một lần.
 func _apply_trait_data() -> void:
 	if not is_node_ready() or trait_data == null:
 		return
@@ -40,11 +44,13 @@ func _apply_trait_data() -> void:
 	trait_label.text = trait_data.name
 
 
+## Đặt trạng thái đạt mốc (đậm/mờ) cho dòng hệ.
 func _set_active(value: bool) -> void:
 	active = value
 	modulate.a = 1.0 if active else 0.55
 
 
+## Cập nhật số unit khác tên và các mốc cho một danh sách unit.
 func update(units: Array[UnitRec]) -> void:
 	if not is_node_ready() or trait_data == null:
 		return
@@ -54,7 +60,7 @@ func update(units: Array[UnitRec]) -> void:
 	active = trait_data.is_active(unit_count)
 
 
-## Ep14: hover ca dong trait -> DetailedTooltip (icon + ten + mo ta + moc).
+## Hover cả dòng trait -> DetailedTooltip (icon + tên + mô tả + mốc).
 func _show_tooltip() -> void:
 	if trait_data == null:
 		return
@@ -66,6 +72,7 @@ func _show_tooltip() -> void:
 				get_global_rect().end + Vector2(6.0, 0.0), self)
 
 
+## Ẩn tooltip chi tiết của dòng này.
 func _hide_tooltip() -> void:
 	var tree := Engine.get_main_loop() as SceneTree
 	if tree != null and is_instance_valid(tree.root):
@@ -75,7 +82,7 @@ func _hide_tooltip() -> void:
 
 
 
-## Tooltip: mo ta + hieu ung tung moc (ep12). De trong neu trait chua co bonus.
+## Tooltip: mô tả + hiệu ứng từng mốc. Để trống nếu trait chưa có thưởng.
 func _build_tooltip() -> String:
 	if trait_data == null:
 		return ""
@@ -90,6 +97,6 @@ func _build_tooltip() -> String:
 		if effect != "":
 			lines.append("%d: %s" % [req, effect])
 		else:
-			lines.append("%d: Activates %s trait effect" % [req, trait_data.name])
+			lines.append("%d: Kích hoạt hiệu ứng hệ %s" % [req, trait_data.name])
 	return "\n".join(lines)
 

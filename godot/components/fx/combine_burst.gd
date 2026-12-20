@@ -1,16 +1,11 @@
 class_name CombineBurst
 extends Node2D
-## HIEU UNG GOP UNIT: 2 con bi gop bay vao con song sot, nho + mo dan roi bien mat.
-##
-## Vi sao khong animate thang UnitRec: record bi thu hoi ngay khi gop de nha o
-## luoi (xem UnitCombiner), nen chi con cach ve ban sao frame bang Sprite2D trong
-## ~0.32s. Node tu xoa minh khi xong, khong de rac.
-##
-## Them 1 lop shader tang bac (shader/tier_up_burst.gdshader): 1 ColorRect trong
-## suot, 1 draw call, 4 style theo tier moi (dong / bac / vang / kim cuong).
-## Lop nay giu lai lau hon ghost de thay ro hieu ung.
-##
-## Toa do truyen vao la toa do LOCAL cua UnitField (noi cha cua effect).
+## Hiệu ứng gộp unit: hai con bị gộp bay vào con sống sót, nhỏ dần + mờ dần rồi biến mất.
+## Không animate thẳng UnitRec vì record bị thu hồi ngay khi gộp để nhả ô lưới;
+## thay vào đó vẽ bản sao frame bằng Sprite2D trong ~0.32s. Node tự xoá khi xong.
+## Thêm một lớp shader tăng bậc (tier_up_burst.gdshader): một ColorRect trong suốt, một draw call,
+## bốn style theo cấp sao mới (đồng/bạc/vàng/kim cương), giữ lại lâu hơn ghost để thấy rõ hiệu ứng.
+## Toạ độ truyền vào là toạ độ local của UnitField (cha của effect).
 
 const FX_SHADER := preload("res://shader/tier_up_burst.gdshader")
 const FLY_DURATION := 0.32
@@ -26,10 +21,11 @@ var _fx: ColorRect
 var _fx_mat: ShaderMaterial
 
 
+## Bắt đầu hiệu ứng: các bản sao bay từ `from_positions` về `target`.
 func begin(from_positions: Array[Vector2], target: Vector2,
 		snapshots: Array[Dictionary], new_tier := 2) -> void:
 	_target = target
-	# z TUYET DOI: UnitField dang o z thap, effect phai noi len tren cac unit khac.
+	# z tuyệt đối: UnitField đang ở z thấp, effect phải nổi lên trên các unit khác.
 	z_as_relative = false
 	z_index = 60
 	_spawn_tier_fx(target, new_tier)
@@ -59,6 +55,7 @@ func begin(from_positions: Array[Vector2], target: Vector2,
 	set_process(true)
 
 
+## Tạo lớp hiệu ứng tăng bậc tại vị trí đích theo cấp sao mới.
 func _spawn_tier_fx(target: Vector2, new_tier: int) -> void:
 	_fx_mat = ShaderMaterial.new()
 	_fx_mat.shader = FX_SHADER
@@ -82,6 +79,7 @@ func _spawn_tier_fx(target: Vector2, new_tier: int) -> void:
 	add_child(_fx)
 
 
+## Cập nhật chuyển động bay và xoá node khi hiệu ứng xong.
 func _process(delta: float) -> void:
 	_time += delta
 	var fly_t := clampf(_time / FLY_DURATION, 0.0, 1.0)

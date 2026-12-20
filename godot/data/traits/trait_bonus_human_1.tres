@@ -27,5 +27,5 @@ value = SubResource("Resource_0fkly")
 [resource]
 script = ExtResource("1_5n52o")
 source = "trait_bonus_human_1"
-description = "+30 Max Health and +10 Starting Mana."
+description = "+30 Máu Tối Đa và +10 Mana Khởi Đầu."
 stat_modifiers = Array[ExtResource("2_n3sex")]([SubResource("Resource_os1p5"), SubResource("Resource_1qu1f")])

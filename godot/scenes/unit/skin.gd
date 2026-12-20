@@ -164,6 +164,7 @@ const NON_LOOP_PREFIX := [
 	"weapon_attack", "weapon_cast", "weapon_bow_tall_fire", "weapon_bow_short_fire",
 ]
 
+## FPS mặc định của animation khi node không chỉ định riêng.
 @export var default_fps := DEFAULT_FPS
 ## Animation chọn sẵn (dropdown trong Inspector). "none" = không tự chạy khi vào game.
 ## Trong editor sprite luôn hiện frame đầu của animation được chọn.
@@ -203,20 +204,19 @@ var autoplay: String = "idle":
 		if Engine.is_editor_hint() and is_inside_tree():
 			_editor_restart()
 
-## Trang thai hien thi cua RIENG skin nay (khong phai "dong ho" animation).
-## Dong ho nam o `clock` — dung chung cho moi skin cung loai + cung anim.
+## Trạng thái hiển thị của riêng skin này (không phải "đồng hồ" animation). Đồng hồ nằm ở `clock` — dùng chung cho mọi skin cùng loại + cùng anim.
 var current_anim := ""
-## true = skin dang theo dong ho (nhan frame moi).
+## true = skin đang theo đồng hồ (nhận frame mới).
 var playing := false
 var loop := true
 var fps := 10.0
-## Dong ho animation dang theo: khi chay game la dong ho DUNG CHUNG (UnitAnim),
-## trong editor (hoac khi thieu autoload) la dong ho rieng cua skin nay.
+## Đồng hồ animation đang theo: khi chạy game là đồng hồ dùng chung (UnitAnim), trong editor (hoặc khi thiếu autoload) là đồng hồ riêng của skin này.
 var clock: UnitAnimClock
-## true = dang dung dong ho rieng -> skin phai tu tick trong _process.
+## true = đang dùng đồng hồ riêng -> skin phải tự tick trong _process.
 var _own_clock := false
 
 
+## Khởi tạo vùng cắt frame và áp animation chọn sẵn trong editor.
 func _ready() -> void:
 	hframes = 1
 	vframes = 1
@@ -230,6 +230,7 @@ func _ready() -> void:
 		set_process(false)  # chay game: UnitAnim tick thay, khong moi unit 1 _process
 
 
+## Rời cây thì gỡ khỏi đồng hồ animation đang theo.
 func _exit_tree() -> void:
 	_unfollow()
 
@@ -269,24 +270,27 @@ func _editor_restart() -> void:
 	_preview(autoplay)
 
 
-## Doi ten goi tat -> ten that trong ANIMS ("attack" -> "weapon_attack_sword").
-## `static` de UnitField / BattleField (ve mesh, khong co node skin) dung chung.
+## Đổi tên gọi tắt -> tên thật trong ANIMS ("attack" -> "weapon_attack_sword"). `static` để UnitField/BattleField (vẽ mesh, không có node skin) dùng chung.
 static func resolve_anim(anim_name: String) -> String:
 	return ALIASES.get(anim_name, anim_name)
 
 
+## Phân giải tên gọi tắt thành tên thật trong ANIMS.
 func _resolve(anim_name: String) -> String:
 	return resolve_anim(anim_name)
 
 
+## Animation đã phân giải có tồn tại trong ANIMS không.
 func has_anim(anim_name: String) -> bool:
 	return ANIMS.has(_resolve(anim_name))
 
 
+## Danh sách tên animation có trong ANIMS.
 func get_anim_names() -> Array:
 	return ANIMS.keys()
 
 
+## Số frame của animation đã phân giải; 0 nếu không có.
 func get_frame_count(anim_name: String) -> int:
 	var n := _resolve(anim_name)
 	return ANIMS[n][1] if ANIMS.has(n) else 0
@@ -351,6 +355,7 @@ func rebind() -> void:
 		stop()
 
 
+## Lật hình trái/phải.
 func set_flip(left: bool) -> void:
 	flip_h = left
 
@@ -387,6 +392,7 @@ func _clock_for(anim_name: String) -> UnitAnimClock:
 	return clock
 
 
+## Theo một đồng hồ animation (gỡ đồng hồ cũ nếu khác).
 func _follow(c: UnitAnimClock) -> void:
 	if clock != c:
 		_unfollow()
@@ -394,6 +400,7 @@ func _follow(c: UnitAnimClock) -> void:
 	c.register(self)  # register() tự bỏ qua nếu đã theo; áp luôn frame hiện tại
 
 
+## Gỡ khỏi đồng hồ đang theo.
 func _unfollow() -> void:
 	if clock == null:
 		return

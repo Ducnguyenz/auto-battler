@@ -21,6 +21,7 @@ const SHADER := "res://shader/arena_ground.gdshader"
 const KEEP_GRID: Array[String] = ["GameArena", "ai", "Decor"]
 const SKIP_LAYERS: Array[String] = []
 
+## Chạy bake ngay khi script được nạp (đầu vào của lệnh headless).
 func _init() -> void:
 	var baker := ArenaBaker.new()
 	var msg: String = baker.bake(

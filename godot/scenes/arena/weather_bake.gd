@@ -7,8 +7,11 @@ extends Node
 ## Không cần sửa weather_overlay.gd. Shader overlay phải là bản *_baked.
 ## Tắt bake: bake_enabled = false (overlay tự quay về tính trực tiếp, hoa văn giống hệt).
 
+## WeatherOverlay cần bake hoa văn.
 @export var overlay: ColorRect
+## Shader dùng để bake hoa văn chậm vào SubViewport.
 @export var bake_shader: Shader = preload("res://shader/weather_bake.gdshader")
+## Tắt = overlay tự tính trực tiếp (hoa văn giống hệt, tốn GPU hơn).
 @export var bake_enabled: bool = true:
 	set(value):
 		bake_enabled = value
@@ -46,6 +49,7 @@ var _confirmed := false        # đã có 1 lần bake đúng material này chư
 var _warned_size := false
 
 
+## Tự tìm WeatherOverlay nếu chưa gán và chuẩn bị viewport bake.
 func _ready() -> void:
 	if overlay == null:
 		overlay = get_node_or_null("../WeatherOverlay") as ColorRect
@@ -80,12 +84,14 @@ func _ready() -> void:
 	_update_debug()
 
 
+## Tắt bake và xoá viewport tạm khi rời cây.
 func _exit_tree() -> void:
 	_disable_bake()
 	if is_instance_valid(_vp):
 		_vp.queue_free()
 
 
+## Đến nhịp bake thì chụp lại hoa văn vào SubViewport.
 func _process(delta: float) -> void:
 	if not bake_enabled or _vp == null or not _vp.is_inside_tree():
 		return
@@ -97,6 +103,7 @@ func _process(delta: float) -> void:
 	_bake()
 
 
+## Chụp ảnh overlay hiện tại vào texture bake tần suất thấp.
 func _bake() -> void:
 	var mat := overlay.material as ShaderMaterial
 	if mat == null or mat.shader == null or not overlay.is_visible_in_tree():
@@ -196,6 +203,7 @@ func _light_dir(mat: ShaderMaterial) -> Vector2:
 	return ((Vector2(0.5, 0.5) - lp) * aspect).normalized()
 
 
+## Tắt bake: gỡ texture khỏi mọi material đã chạm tới.
 func _disable_bake() -> void:
 	for m in _touched:
 		if is_instance_valid(m):
@@ -203,6 +211,7 @@ func _disable_bake() -> void:
 	_confirmed = false
 
 
+## Hiện/ẩn texture bake ở góc trên-trái để kiểm tra.
 func _update_debug() -> void:
 	if _vp == null:
 		return

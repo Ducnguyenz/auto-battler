@@ -7,8 +7,8 @@
 
 [resource]
 script = ExtResource("1_trait")
-name = "Noble"
+name = "Quý Tộc"
 icon = ExtResource("2_coin")
-description = "Noble champions empower themselves with extra Health and Attack Damage."
+description = "Tướng quý tộc tự cường hóa bản thân với thêm Máu và Sát Thương Vật Lý."
 unit_requirements = Array[int]([1])
 trait_bonuses = Array[ExtResource("3_1g87t")]([ExtResource("4_fqdb8")])

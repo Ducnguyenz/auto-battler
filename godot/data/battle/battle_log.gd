@@ -1,33 +1,15 @@
 class_name BattleLog
 extends RefCounted
-## Xuat log tran dau ra JSONL de train AI sau nay.
-##
-## Day la SIDECAR tach biet hoan toan voi gameplay:
-##   - Mac dinh TAT. Khong mo file, khong tao node, khong doi BattleSim.
-##   - Bat bang bien moi truong AUTOBATTLER_LOG=1 (hoac project setting
-##     autobattler/battle_log).
-##   - Thu muc ghi co the doi bang AUTOBATTLER_LOG_DIR (mac dinh user://battle_logs).
-##
-## Moi dong la 1 JSON doc lap (JSONL):
-##   {"type":"battle_start", ...}
-##   {"type":"tick", "t":..., "units":[...], "actions":[...]}
-##   {"type":"battle_end", "winner":"player", ...}
-##
-## Du lieu du de train navigation sau nay: grid, unit id/team/tile/pos/hp,
-## target, state AI, va action move / arrive / state / attack / hurt / death.
-## Ep6 them chi so tran (attack_range / attack_speed / attack_damage / hp_max /
-## mp_max). Ep7 don danh tru HP that nen "hurt"/"death" duoc ghi khi don trung
-## (unit chet bi go khoi danh sach ngay trong tick do). Khi tat log thi chi co 1
-## phep kiem tra boolean trong BattleHandler, khong anh huong logic tran.
-## Ep8 them action "shoot" (ban dan) va "projectile_hit"/"projectile_miss" (dan
-## toi noi); "hurt"/"death" cua danh xa den sau "shoot" 1 khoang bay.
-## Ep9 them action "cast" (bat dau dung ky nang, mana ve 0), "ability" (phat
-## hieu ung), "ability_hit" (1 enemy trung don ky nang) va "knockback" (bi day
-## lui); tran van ghi "hurt"/"death" khi HP ve 0.
+## Xuất log trận đấu ra JSONL để train AI sau này — tách biệt hoàn toàn với gameplay.
+## Mặc định tắt (không mở file, không tạo node); bật bằng biến môi trường AUTOBATTLER_LOG=1
+## (hoặc project setting autobattler/battle_log). Thư mục ghi đổi bằng AUTOBATTLER_LOG_DIR
+## (mặc định user://battle_logs). Khi tắt thì chỉ tốn một phép kiểm tra boolean trong BattleHandler.
+## Mỗi dòng là một JSON độc lập (battle_start / tick / battle_end) gồm grid, unit, target, state AI
+## và các action move/arrive/attack/hurt/death/shoot/cast/ability…
 
 const SCHEMA_VERSION := 4
 const DEFAULT_DIR := "user://battle_logs"
-## Tan so lay mau tick (giay). Action van duoc ghi ngay khi co.
+## Tần số lấy mẫu tick (giây). Action vẫn được ghi ngay khi có.
 const SAMPLE_SECONDS := 0.1
 
 var enabled := false
@@ -38,16 +20,17 @@ var _grid: BattleGrid
 var _battle_id := ""
 var _started_at := 0.0
 var _last_sample := -100000.0
-## Action giua 2 lan sample van phai duoc giu lai, neu khong log se mat move.
+## Action giữa hai lần lấy mẫu vẫn phải giữ lại, nếu không log sẽ mất move.
 var _pending_actions: Array[Dictionary] = []
 
 
+## Tạo bộ ghi log với trạng thái bật/tắt và đường dẫn file kèm theo.
 func _init(p_enabled: bool = false, p_path: String = "") -> void:
 	enabled = p_enabled
 	path = p_path
 
 
-## Doc cau hinh bat/tat. Uu tien bien moi truong de chay test / train tu CLI.
+## Đọc cấu hình bật/tắt. Ưu tiên biến môi trường để chạy test/train từ CLI.
 static func logging_enabled() -> bool:
 	var value := OS.get_environment("AUTOBATTLER_LOG").strip_edges().to_lower()
 	if value != "":
@@ -55,6 +38,7 @@ static func logging_enabled() -> bool:
 	return bool(ProjectSettings.get_setting("autobattler/battle_log", false))
 
 
+## Thư mục ghi log (biến môi trường AUTOBATTLER_LOG_DIR, mặc định user://battle_logs).
 static func logging_dir() -> String:
 	var value := OS.get_environment("AUTOBATTLER_LOG_DIR").strip_edges()
 	if value != "":
@@ -63,11 +47,12 @@ static func logging_dir() -> String:
 		"autobattler/battle_log_dir", DEFAULT_DIR))
 
 
+## File log đã mở chưa.
 func is_open() -> bool:
 	return _file != null
 
 
-## Mo file va ghi dong battle_start. No-op khi enabled = false.
+## Mở file và ghi dòng battle_start. Không làm gì khi enabled = false.
 func begin(p_battle_id: String, p_grid: BattleGrid,
 		p_units: Array[BattleUnitData]) -> void:
 	if not enabled or _file != null:
@@ -100,7 +85,7 @@ func begin(p_battle_id: String, p_grid: BattleGrid,
 	print("BattleLog: ghi log tai ", path)
 
 
-## Ghi snapshot theo tan so SAMPLE_SECONDS. `force` dung khi ket thuc / xoa phe.
+## Ghi snapshot theo tần số SAMPLE_SECONDS. `force` dùng khi kết thúc/xoá phe.
 func record_tick(p_time: float, p_units: Array[BattleUnitData],
 		p_actions: Array[Dictionary], force: bool = false) -> void:
 	if _file == null:
@@ -120,6 +105,7 @@ func record_tick(p_time: float, p_units: Array[BattleUnitData],
 	})
 
 
+## Ghi dòng battle_end rồi đóng file.
 func end(winner: String, p_time: float,
 		p_units: Array[BattleUnitData] = []) -> void:
 	if _file == null:
@@ -137,6 +123,7 @@ func end(winner: String, p_time: float,
 	print("BattleLog: ket thuc ", path)
 
 
+## Flush và đóng file (nếu đang mở).
 func close() -> void:
 	if _file != null:
 		_file.flush()
@@ -144,6 +131,7 @@ func close() -> void:
 		_file = null
 
 
+## Đường dẫn file log mặc định theo thời gian trong thư mục ghi.
 func _default_path() -> String:
 	var stamp := Time.get_datetime_string_from_system()
 	stamp = stamp.replace(":", "-").replace("T", "_")
@@ -151,14 +139,16 @@ func _default_path() -> String:
 		"battle_%s_%d.jsonl" % [stamp, Time.get_ticks_msec()])
 
 
+## Ghi một dòng JSON và flush ngay để trận tắt giữa chừng vẫn còn dữ liệu train.
 func _write_line(data: Dictionary) -> void:
 	if _file == null:
 		return
 	_file.store_line(JSON.stringify(data))
-	# Flush de tran bi tat giua chung van con du lieu train.
+	# Flush để trận bị tắt giữa chừng vẫn còn dữ liệu train.
 	_file.flush()
 
 
+## Dạng Dictionary của lưới trận để ghi vào log.
 func _grid_dict() -> Dictionary:
 	if _grid == null:
 		return {}
@@ -170,6 +160,7 @@ func _grid_dict() -> Dictionary:
 	}
 
 
+## Danh sách unit dạng Dictionary để ghi vào log.
 func _units_list(p_units: Array[BattleUnitData]) -> Array:
 	var out: Array = []
 	for data: BattleUnitData in p_units:
@@ -179,6 +170,7 @@ func _units_list(p_units: Array[BattleUnitData]) -> Array:
 	return out
 
 
+## Một unit dạng Dictionary để ghi vào log.
 func _unit_dict(data: BattleUnitData) -> Dictionary:
 	var name := ""
 	var tier := 0

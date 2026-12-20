@@ -16,9 +16,9 @@ value = SubResource("Resource_sfeni")
 
 [resource]
 script = ExtResource("4_7hxpg")
-name = "Ring Ring"
+name = "Nhẫn Lửa"
 id = &"ring_ring"
-description = "Ring of embers."
+description = "Nhẫn tàn lửa."
 component = false
 icon = ExtResource("1_htamt")
 gold_cost = 9

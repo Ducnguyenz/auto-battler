@@ -3,17 +3,22 @@ extends Camera2D
 ## Camera cho arena: WASD/mũi tên hoặc giữ chuột giữa để di chuyển,
 ## lăn chuột để zoom (giữ điểm dưới chuột). Có smoothing nên mượt.
 
+## Tốc độ di chuyển camera bằng phím (pixel/giây).
 @export var pan_speed := 600.0
+## Mức zoom tối thiểu.
 @export var min_zoom := 0.5
+## Mức zoom tối đa.
 @export var max_zoom := 2.5
 ## true = tự nâng min_zoom sao cho view không bao giờ rộng hơn arena
 ## (+ padding). Tắt nếu muốn zoom out thấy toàn cảnh + vùng ngoài.
 @export var fit_zoom_to_arena := true
 ## Khoảng đệm (px world) quanh arena khi fit zoom. 0 = vừa khít.
 @export var fit_padding := 0.0
-## Khoảng đệm (px world) quanh arena khi fit zoom. 0 = vừa khít.
+## Bước zoom mỗi nấc lăn chuột (hệ số nhân).
 @export var zoom_step := 0.12
+## Độ mượt khi zoom tới mức đích.
 @export var zoom_smooth := 10.0
+## Nút chuột giữ để kéo camera.
 @export var drag_button := MOUSE_BUTTON_MIDDLE
 ## Giới hạn camera trong vùng arena (tọa độ world). Mặc định = full Background 1088x736.
 @export var limit_rect := Rect2(0, 0, 1088, 736)
@@ -23,6 +28,7 @@ extends Camera2D
 var _target_zoom := Vector2.ONE
 var _dragging := false
 
+## Bật camera hiện tại và smoothing vị trí.
 func _ready() -> void:
 	make_current()
 	position_smoothing_enabled = true
@@ -31,6 +37,7 @@ func _ready() -> void:
 	drag_vertical_enabled = false
 	_target_zoom = zoom
 
+## Phím/mũi tên di chuyển, chuột giữa kéo, lăn chuột zoom giữ điểm dưới chuột.
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
@@ -44,6 +51,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		var mm := event as InputEventMouseMotion
 		position = _clamp_to_arena(position - mm.relative / zoom.x)
 
+## Zoom thêm một bước, giữ nguyên điểm world dưới con chuột.
 func _zoom_by(amount: float) -> void:
 	var before := get_global_mouse_position()
 	var lo := _effective_min_zoom()
@@ -54,6 +62,7 @@ func _zoom_by(amount: float) -> void:
 	position += before - get_global_mouse_position()
 	position = _clamp_to_arena(position)
 
+## Di chuyển camera theo phím và zoom mượt về mức đích.
 func _process(delta: float) -> void:
 	var dir := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
 	if dir == Vector2.ZERO:
@@ -90,6 +99,7 @@ func _clamp_to_arena(p: Vector2) -> Vector2:
 	var cy := _clamp_axis(p.y, limit_rect.position.y, limit_rect.end.y, half.y)
 	return Vector2(cx, cy)
 
+## Kẹp một trục tâm camera trong giới hạn, trừ khi cho phép overscroll.
 func _clamp_axis(c: float, lo: float, hi: float, half: float) -> float:
 	# Chỉ thả khi view rộng hơn HẲN arena (cộng epsilon chống float làm tròn).
 	# Trường hợp view vừa khít (= nhau) thì kẹp tâm về giữa -> không hở mép.

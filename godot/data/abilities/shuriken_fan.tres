@@ -6,11 +6,11 @@
 
 [resource]
 script = ExtResource("1_script")
-name = "Shuriken Fan"
+name = "Phi Tiêu Hình Quạt"
 style = 4
 cast_anim = "attack"
 sound = ExtResource("3_sound")
-description = "Throws 3 fan-shaped shurikens, each dealing {dmg} damage."
+description = "Ném 3 phi tiêu hình quạt, mỗi phi tiêu gây {dmg} sát thương."
 damage_ratio = 1.4
 texture = ExtResource("2_tex")
 texture_angle = 0.0

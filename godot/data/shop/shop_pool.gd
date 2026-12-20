@@ -1,40 +1,25 @@
 class_name ShopPool
 extends Resource
-## BE TUONG CUA SHOP — moi loai unit duoc nhan ban `pool_count` lan, shop rut ra
-## theo do hiem, mua thi mat 1 ban, ban unit thi tra lai 1 ban.
-##
-## Vi sao doi ten: bai giang goi la `UnitPool`, nhung du an nay da co
-## components/unit_pool.gd (class_name UnitPool) = pool THUC THE cho giai doan
-## tran dau -> dat ten ShopPool de khong trung.
-##
-## Khac bai giang:
-##   - Rong do hiem -> tu lay dai 1 con bat ky (bai giang tra null -> the trong).
-##   - `add_unit()` tra lai dung so ban theo `tier` (3^(tier-1): tier 2 = 3 ban,
-##     tier 4 = 27 ban), dong thoi
-##     duplicate + ha tier ve 1 giong bai giang ep9: con tra ve shop khong mang
-##     tier cu (vd ban con tier 2 thi shop phai nhan lai 3 ban tier 1).
-##   - Co `count_of()` / `size()` de test va de HUD hien thi sau nay.
-##   - `pool_count` mac dinh 30/loai: du 27 ban de ghep 1 unit tier 4,
-##     con 3 ban le. Xem cong thuc 3^(tier-1) trong data/units/unit_stats.gd.
-##
-## Dung:
-##   shop_pool.generate()                       # dau van / khi mo shop
-##   var stats := shop_pool.take_random(rarity) # rut 1 con
-##   shop_pool.add_unit(stats)                  # tra lai
+## Bể tướng của shop — mỗi loại unit được nhân bản `pool_count` lần, shop rút theo độ hiếm,
+## mua thì mất một bản, bán unit thì trả lại một bản.
+## (Đặt tên ShopPool để tránh trùng với components/unit_pool.gd — pool thực thể cho giai đoạn trận đấu.)
+## Trống độ hiếm -> lấy đại một con bất kỳ thay vì trả null;
+## `add_unit()` trả đúng số bản theo tier (3^(tier-1)) và hạ tier về 1.
+## `pool_count` mặc định 30/loại: đủ 27 bản ghép một unit tier 4, còn 3 bản lẻ.
 
-## Cac loai unit duoc phep ra trong shop. Dien trong Inspector (file .tres).
+## Các loại unit được phép ra trong shop. Điền trong Inspector (file .tres).
 @export var available_units: Array[UnitStats] = []
 
-## So ban cua MOT loai can de ghep tier 4: 3^(4-1) = 27.
-## Giu hang so nay o day de sau nay doi MAX_TIER / pool_count thi biet moc can chinh.
+## Số bản của một loại cần để ghép tier 4: 3^(4-1) = 27.
+## Giữ hằng này ở đây để sau này đổi MAX_TIER/pool_count thì biết mốc cần chỉnh.
 const COPIES_FOR_TIER4 := 27
 
-## Be thuc te luc chay (khong luu vao file): moi phan tu = 1 ban copy.
+## Bể thực tế lúc chạy (không lưu vào file): mỗi phần tử là một bản copy.
 var _units: Array[UnitStats] = []
 
 
-## Dung lai be tu `available_units`. Goi 1 lan khi shop khoi dong.
-## LUU Y: pool_count < 27 thi mot loai khong the ghep ra tier 4.
+## Dựng lại bể từ `available_units`. Gọi một lần khi shop khởi động.
+## Lưu ý: pool_count < 27 thì một loại không thể ghép ra tier 4.
 func generate() -> void:
 	_units.clear()
 	for stats: UnitStats in available_units:
@@ -49,10 +34,12 @@ func generate() -> void:
 			_units.append(stats)
 
 
+## Tổng số bản đang có trong bể.
 func size() -> int:
 	return _units.size()
 
 
+## Số bản còn lại của độ hiếm đã cho.
 func count_of(rarity: UnitStats.Rarity) -> int:
 	var n := 0
 	for stats: UnitStats in _units:
@@ -61,9 +48,8 @@ func count_of(rarity: UnitStats.Rarity) -> int:
 	return n
 
 
-## Rut ngau nhien 1 con cua do hiem `rarity`. Het loai do -> lay dai con khac
-## (du an moi co vai loai unit, de trong shop se xau hon la lech ti le).
-## Tra ve null chi khi be rong hoan toan.
+## Rút ngẫu nhiên một con của độ hiếm `rarity`. Hết loại đó -> lấy đại con khác.
+## Trả null chỉ khi bể rỗng hoàn toàn.
 func take_random(rarity: UnitStats.Rarity) -> UnitStats:
 	var picked := _take(func(stats: UnitStats) -> bool: return stats.rarity == rarity)
 	if picked == null:
@@ -71,14 +57,13 @@ func take_random(rarity: UnitStats.Rarity) -> UnitStats:
 	return picked
 
 
-## Rut ngau nhien bat ky (dung khi can 1 con ma khong quan tam do hiem).
+## Rút ngẫu nhiên bất kỳ (dùng khi cần một con mà không quan tâm độ hiếm).
 func take_any() -> UnitStats:
 	return _take(func(_stats: UnitStats) -> bool: return true)
 
 
-## Tra 1 con ve be — tra dung so ban theo `tier` (unit gop 3 ban).
-## Duplicate + dat tier = 1 giong ep9: ban tier 2 tra 3 ban tier 1, khong de
-## resource goc (dang duoc cac record khac dung) bi doi tier.
+## Trả một con về bể — trả đúng số bản theo `tier` (unit gộp 3 bản).
+## Duplicate + đặt tier = 1: bản tier 2 trả 3 bản tier 1, không để resource gốc bị đổi tier.
 func add_unit(stats: UnitStats) -> void:
 	if stats == null:
 		return
@@ -91,6 +76,7 @@ func add_unit(stats: UnitStats) -> void:
 		_units.append(copy)
 
 
+## Rút bản đầu tiên thoả điều kiện của `match_fn`; null nếu không có.
 func _take(match_fn: Callable) -> UnitStats:
 	var found: Array[int] = []
 	for i in _units.size():

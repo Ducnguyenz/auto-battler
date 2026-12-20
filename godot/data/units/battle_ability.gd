@@ -1,124 +1,111 @@
 class_name BattleAbility
 extends Resource
-## Du lieu 1 KY NANG CHU DONG (ep9). Khong phai node, khong spawn scene:
-## BattleSim doc resource nay luc mana day, tu chay hieu ung bang du lieu
-## (projectile / vet chem MultiMesh) giong cach ep8 lam voi don danh xa.
-##
-## Khoa hoc ep9 (custom_nodes/unit_ability.gd + scenes/_abilities/*):
-##   - UnitStats.ability = PackedScene (UnitAbility), UnitStats.ability_power.
-##   - UnitAI nghe mana_bar_filled -> CastState: mana = 0, play "cast", spawn
-##     ability, ability bao ability_cast_finished thi quay lai chase.
-##   - HailOfArrows: ban them nhieu vien dan vao enemy ngau nhien.
-##   - BjornSwing: HitBox quet + animation "swing".
-##
-## Ban data-only thay cac node/scene do bang:
-##   - Resource nay giu cau hinh ky nang; BattleSim._begin_cast() /
-##     _execute_ability() tick bang du lieu, BattleUnitData.State.CAST.
-##   - PIERCING_ARROW : 1 vien dan xuyen qua moi enemy tren duong bay.
-##   - ORB_VOLLEY     : trieu hoi N vien bi xoay quanh nguoi ban roi ban ra.
-##   - CLEAVE         : chem N o truoc mat, sat thuong + day lui.
-##   - Hinh anh / toc do / goc xoay deu la du lieu: doi .tres la doi hinh, khong
-##     phai sua BattleSim. Moi texture 1 lop MultiMesh (BattleField).
-##
-## Ky nang CUA 1 UNIT nam o UnitStats.ability. De trong = unit khong co ky nang
-## (chay y nhu ep8).
+## Dữ liệu một kỹ năng chủ động — không phải node, không spawn scene.
+## BattleSim đọc resource này lúc mana đầy và thi triển hoàn toàn bằng dữ liệu
+## (đạn/vết chém MultiMesh), đổi hình chỉ cần sửa .tres, không sửa BattleSim.
+## Kỹ năng của một unit nằm ở `UnitStats.ability`. Để trống = unit không có kỹ năng.
 
 enum Style { PIERCING_ARROW, ORB_VOLLEY, CLEAVE, AREA_BURST, SPREAD_SHOT }
 
+## Tên kỹ năng hiển thị trong tooltip.
 @export var name := ""
+## Kiểu kỹ năng quyết định cách thi triển trong BattleSim.
 @export var style: Style = Style.PIERCING_ARROW
-## Animation luc dung ky nang (alias cua UnitSkin: "shoot" / "cast" / "attack").
+## Animation lúc dùng kỹ năng (alias của UnitSkin: "shoot" / "cast" / "attack").
 @export var cast_anim := "cast"
-## Am luc bat dau dung ky nang (khoa hoc: UnitAbility.sound).
+## Âm lúc bắt đầu dùng kỹ năng.
 @export var sound: AudioStream
-## Mana can de dung. 0 = phai day thanh mana (CastState cua khoa hoc dat mana=0).
+## Mana cần để dùng. 0 = phải đầy thanh mana mới dùng được.
 @export var mana_cost := 0
 
 @export_category("Damage & Shield")
-## Mo ta tuy chon cua ky nang (hien thi o tooltip TFT).
+## Mô tả tuỳ chọn của kỹ năng (hiển thị ở tooltip).
 @export_multiline var description := ""
-## Sat thuong = attack_damage cua nguoi dung * damage_ratio + ability_power.
-## Neu damage_per_tier co phan tu thi dung so do thay cho attack_damage * ratio.
+## Sát thương = attack_damage của người dùng × damage_ratio + ability_power.
+## Nếu damage_per_tier có phần tử thì dùng số đó thay cho attack_damage × ratio.
 @export var damage_ratio := 1.5
+## Sát thương cố định theo cấp sao (phần tử 0 = sao 1). Để trống = dùng damage_ratio.
 @export var damage_per_tier: Array[int] = []
-## Luong giap tu than nhan duoc khi dung ky nang (nhan them 100% AP).
+## Lượng giáp bản thân nhận được khi dùng kỹ năng (cộng thêm 100% AP).
 @export var self_shield := 0.0
+## Lá chắn cố định theo cấp sao. Để trống = dùng self_shield.
 @export var shield_per_tier: Array[int] = []
 
 @export_category("Visual")
-## Anh cua dan / vet chem. De trong = khong ve (van gay sat thuong).
+## Ảnh của đạn / vết chém. Để trống = không vẽ (vẫn gây sát thương).
 @export var texture: Texture2D
-## Huong goc cua texture so voi huong bay (do). 19.png / 1.png ve cheo len phai
-## nen = -45; bi tron nen = 0.
+## Hướng góc của texture so với hướng bay (độ). 19.png / 1.png vẽ chéo lên phải
+## nên = -45; bi tròn nên = 0.
 @export_range(-180.0, 180.0) var texture_angle := -45.0
-## Diem quay cua anh (pixel, tinh tu tam texture): 1.png co can kiem o goc trai
-## duoi nen = (-5.5, 4.5) de kiem quay quanh can tay, khong quay quanh than.
+## Điểm quay của ảnh (pixel, tính từ tâm texture): 1.png có cán kiếm ở góc trái
+## dưới nên = (-5.5, 4.5) để kiếm quay quanh cán tay, không quay quanh thân.
 @export var texture_pivot := Vector2.ZERO
+## Tự xoay đạn theo hướng bay.
 @export var rotate := true
-## Toc do tu xoay dan quanh tam (radian / giay).
+## Tốc độ tự xoay đạn quanh tâm (radian/giây).
 @export var spin_speed := 0.0
-## 1.0 = 1 pixel texture = 2 pixel man hinh (cung ti le voi unit).
+## 1.0 = một pixel texture bằng hai pixel màn hình (cùng tỉ lệ với unit).
 @export_range(0.25, 4.0) var scale := 1.0
 
 @export_category("Projectile")
-## Toc do bay (o / giay).
+## Tốc độ bay (ô/giây).
 @export_range(1.0, 60.0) var speed := 14.0
-## Tam ban / do xa cua dan (so o).
+## Tầm bắn / độ xa của đạn (số ô).
 @export_range(1, 16) var range_tiles := 8
 
 @export_category("Piercing arrow")
-## So enemy toi da 1 vien dan xuyen qua duoc. 0 = khong gioi han.
+## Số địch tối đa một viên đạn xuyên qua được. 0 = không giới hạn.
 @export var max_targets := 0
-## Ban kinh cham (pixel) khi dan bay qua 1 unit.
+## Bán kính chạm (pixel) khi đạn bay qua một unit.
 @export var hit_radius := 13.0
 
 @export_category("Orb volley")
-## So bi trieu hoi (moi bi 1 vien dan).
+## Số cầu triệu hồi (mỗi cầu là một viên đạn).
 @export_range(1, 12) var orb_count := 3
-## Khoang cach giua 2 lan phong bi (giay).
+## Khoảng cách giữa hai lần phóng cầu (giây).
 @export var orb_interval := 0.12
-## Giu bi quanh nguoi ban bao lau truoc khi ban ra (giay).
+## Giữ cầu quanh người bắn bao lâu trước khi bắn ra (giây).
 @export var orbit_time := 0.35
-## Ban kinh vong tron trieu hoi bi (pixel).
+## Bán kính vòng tròn triệu hồi cầu (pixel).
 @export var orbit_radius := 22.0
 
 @export_category("Cleave")
-## So o chem ve phia truoc (thang hang).
+## Số ô chém về phía trước (thẳng hàng).
 @export_range(1, 8) var cleave_tiles := 3
-## Goc quet cua vet chem (do).
+## Góc quét của vết chém (độ).
 @export_range(20.0, 360.0) var cleave_sweep := 150.0
-## Thoi gian hien vet chem (giay).
+## Thời gian hiện vết chém (giây).
 @export var fx_duration := 0.3
-## So o day lui moi enemy trung don (0 = khong day).
+## Số ô đẩy lùi mỗi địch trúng đòn (0 = không đẩy).
 @export_range(0, 4) var knockback_tiles := 1
-## Thoi gian truot khi bi day (giay / o).
+## Thời gian trượt khi bị đẩy (giây/ô).
 @export var knockback_seconds := 0.18
 
 @export_category("Area burst")
-## Ban kinh vung no (so o).
+## Bán kính vùng nổ (số ô).
 @export_range(0.5, 5.0, 0.5) var burst_radius_tiles := 1.5
-## So o day lui ke dich xung quanh tam no (0 = khong day).
+## Số ô đẩy lùi kẻ địch xung quanh tâm nổ (0 = không đẩy).
 @export_range(0, 4) var burst_knockback := 0
-## true = no tai vi tri muc tieu; false = no quanh nguoi dung ky nang.
+## true = nổ tại vị trí mục tiêu; false = nổ quanh người dùng kỹ năng.
 @export var burst_on_target := false
-## So luong hat hieu ung toa ra thanh vong tron (0 = chi hien tam).
+## Số lượng hạt hiệu ứng toả ra thành vòng tròn (0 = chỉ hiện tâm).
 @export_range(0, 8) var burst_ring_count := 0
-## Toc do toa ra cua hat (pixel / giay).
+## Tốc độ toả ra của hạt (pixel/giây).
 @export var burst_ring_speed := 100.0
 
 @export_category("Spread shot")
-## So luong vien dan ban ra theo hinh non.
+## Số lượng viên đạn bắn ra theo hình nón.
 @export_range(2, 9) var projectile_count := 3
-## Tong goc toa cua hinh non (do).
+## Tổng góc toả của hình nón (độ).
 @export_range(10.0, 180.0) var spread_angle := 35.0
 
 
-## Ten kieu de ghi log / test ("PIERCING_ARROW", ...).
+## Tên kiểu để ghi log/test ("PIERCING_ARROW", ...).
 func style_name() -> String:
 	return Style.keys()[style]
 
 
-## Do dai animation dung ky nang (giay) theo sheet 16x24, fps mac dinh.
+## Độ dài animation dùng kỹ năng (giây) theo sheet 16x24, fps mặc định.
 func cast_seconds() -> float:
 	var anim := UnitSkin.resolve_anim(cast_anim)
 	if not UnitSkin.ANIMS.has(anim):
@@ -126,14 +113,14 @@ func cast_seconds() -> float:
 	return float(UnitSkin.ANIMS[anim][1]) / UnitSkin.DEFAULT_FPS
 
 
-## Sat thuong cua 1 lan trung don (truoc khi lam tron), da cong ability_power.
+## Sát thương của một lần trúng đòn (trước khi làm tròn), đã cộng ability_power.
 func damage_for(stats: UnitStats, base_attack: float) -> float:
 	if stats == null:
 		return 0.0
 	return damage_for_power(stats, base_attack, float(stats.ability_power))
 
 
-## Nhu damage_for nhung dung ability_power DA QUA modifier (item AP, trait...).
+## Như damage_for nhưng dùng ability_power đã qua modifier (item AP, trait…).
 func damage_for_power(stats: UnitStats, base_attack: float,
 		power: float) -> float:
 	if stats == null:
@@ -145,7 +132,7 @@ func damage_for_power(stats: UnitStats, base_attack: float,
 	return maxf(0.0, base + power)
 
 
-## Luong giap tu than nhan duoc, da cong ability_power (100% AP scaling chuan TFT).
+## Lượng giáp tự thân nhận được, đã cộng ability_power (scaling 100% AP).
 func shield_for_power(stats: UnitStats, power: float) -> float:
 	if stats == null or self_shield <= 0.0:
 		return 0.0

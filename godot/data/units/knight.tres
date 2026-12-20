@@ -5,7 +5,7 @@
 
 [resource]
 script = ExtResource("1_uh664")
-name = "Knight"
+name = "Kỵ Sĩ"
 rarity = 2
 gold_cost = 2
 skin_path = "uid://0ei5hbjcit6f"

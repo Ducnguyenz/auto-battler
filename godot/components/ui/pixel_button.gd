@@ -1,78 +1,65 @@
 class_name PixelButton
 extends Control
-## Nut bam pixel-art: NEN + VIEN + BEVEL ve bang shader (shader/pixel_frame.gdshader),
-## icon + chu la node con.
-##
-## Vi sao khong dung Button + theme:
-##   - Button phai co StyleBox cho tung trang thai (normal/hover/pressed/disabled) ->
-##     ít nhat 1 file .tres hoac 4 sub_resource moi nut, doi mau la phai sua StyleBox.
-##   - O day doi mau / do dam chi la set_shader_parameter().
-## So node: Control + ColorRect + TextureRect (icon) + 2 Label = 5 (khong co StyleBox).
-##
-## 2 kieu bo cuc:
-##   - ngang (mac dinh): [icon] chu [gia][xu]   -> nut dai
-##   - doc (`vertical = true`): icon tren, chu duoi, dong gia [gia][xu] duoi nua
-##     -> o vuong nhu nut +XP cua bai giang.
-##
-## GIA TIEN: dat `subtext` = so tien + `sub_icon` = icon dong vang -> luon hien
-## "so roi den icon" (vd "2 [coin]"). Khong con `mirror`: nut KHONG bao gio bi dao
-## noi dung, shop ben trai chi doi VI TRI nut.
-##
-## Dung:
-##   var btn := PixelButton.new()
-##   btn.size = Vector2(88, 56)
-##   btn.text = "REROLL"
-##   btn.subtext = "2"
-##   btn.sub_icon = preload("res://.../coin.png")
-##   btn.vertical = true
-##   btn.icon = preload("res://.../dice_d6.png")
-##   btn.pressed.connect(_on_reroll)
-##   add_child(btn)
+## Nút bấm pixel-art: nền + viền + bevel vẽ bằng shader (pixel_frame.gdshader), icon + chữ là node con.
+## Không dùng Button + theme vì Button cần StyleBox cho từng trạng thái; ở đây đổi màu/độ đậm chỉ là set_shader_parameter().
+## Hai kiểu bố cục: ngang mặc định ([icon] chữ [giá][xu] -> nút dài) và dọc (`vertical = true`: icon trên, chữ dưới, dòng giá dưới cùng -> ô vuông như nút +XP).
+## Giá tiền: `subtext` = số tiền + `sub_icon` = icon đồng vàng -> luôn hiện "số rồi đến icon" (ví dụ "2 [coin]").
+## Dùng: đặt size/text/subtext/sub_icon/vertical/icon rồi nối signal `pressed`.
 
 signal pressed
 signal toggled(on: bool)
 
 const SHADER := preload("res://shader/pixel_frame.gdshader")
-const FONT := preload("res://assets/fonts/m5x7.ttf")
+const FONT := preload("res://assets/fonts/VT323-Regular.ttf")
 
-## 1 art px = 1 px man hinh (ep8: vien 1 px, khong bi day).
+## Một art px = một px màn hình (viền 1px, không bị dày).
 const PIXEL := 1.0
 const BORDER := 1.0
-## Vien + chu khi hover (ep8: vien vang).
+## Viền + chữ khi hover (viền vàng).
 const HOVER := Color(0.98, 0.98, 0.51)
 
+## Chữ chính trên nút.
 @export var text := "" : set = _set_text
+## Icon cạnh chữ (bố cục dọc: icon ở trên).
 @export var icon: Texture2D : set = _set_icon
-## Do phong icon (1 = 1 px icon = 1 px man hinh; 2 = 1 px icon = 2 px man hinh).
+## Độ phóng icon (1 = một pixel icon bằng một pixel màn hình; 2 = gấp đôi).
 @export var icon_scale := 2.0
+## Cỡ chữ chính. Tự co xuống tối thiểu 16 nếu nút quá nhỏ.
 @export var font_size := 16
+## Màu chữ chính.
 @export var text_color := Color(0.94, 0.96, 1.0)
-## Xep doc: icon tren, `text` duoi, `subtext` (gia) duoi cung.
+## Xếp dọc: icon trên, `text` dưới, `subtext` (giá) dưới cùng.
 @export var vertical := false
-## Dong phu (gia tien) — hien o ca 2 kieu bo cuc, luon sau chu.
+## Dòng phụ (giá tiền) — hiện ở cả hai kiểu bố cục, luôn sau chữ.
 @export var subtext := "" : set = _set_subtext
-## Icon dat NGAY SAU so tien (vd dong vang). null = khong icon.
+## Icon đặt ngay sau số tiền (ví dụ đồng vàng). null = không icon.
 @export var sub_icon: Texture2D : set = _set_sub_icon
-## Phong icon gia (0 = tu tinh theo sub_font_size: 16 -> x1, 24/32 -> x2).
+## Độ phóng icon giá (0 = tự tính theo sub_font_size: 16 -> x1, 24/32 -> x2).
 @export var sub_icon_scale := 0.0
+## Cỡ chữ dòng phụ. Tự co như `font_size`.
 @export var sub_font_size := 14
+## Màu chữ dòng phụ.
 @export var sub_color := Color(0.95, 0.73, 0.29)
-## Mau vien (ep8: xam nhat, hover vang).
+## Màu viền (hover: viền vàng).
 @export var accent := Color(0.72, 0.76, 0.82)
+## Màu nền nút.
 @export var base_color := Color(0.0, 0.0, 0.0, 0.72)
-## Mau khi o trang thai BAT (nut khoa shop / nut dang chon).
+## Màu khi ở trạng thái bật (nút khoá shop / nút đang chọn).
 @export var toggle_color := Color(0.95, 0.73, 0.29)
+## Bật chế độ chuyển đổi khi bấm.
 @export var toggle_mode := false
+## Trạng thái đang bật của nút chuyển đổi.
 @export var button_pressed := false : set = _set_button_pressed
+## Vô hiệu hoá nút (không bấm được, hiển thị mờ).
 @export var disabled := false : set = _set_disabled
 
-@export_group("Giu de lap")
-## Bat: giu chuot tren nut -> sau `hold_delay` tu phat `pressed` lien tuc.
-## Dung cho nut +XP de khong phai bam nhieu lan.
+@export_group("Hold to Repeat")
+## Bật: giữ chuột trên nút -> sau `hold_delay` tự phát `pressed` liên tục.
+## Dùng cho nút +XP để không phải bấm nhiều lần.
 @export var hold_repeat := false
-## Thoi gian giu truoc khi bat dau lap (giay).
+## Thời gian giữ trước khi bắt đầu lặp (giây).
 @export_range(0.1, 5.0, 0.05, "suffix:s") var hold_delay := 1.0
-## Khoang cach giua 2 lan lap (giay).
+## Khoảng cách giữa hai lần lặp (giây).
 @export_range(0.05, 2.0, 0.01, "suffix:s") var hold_repeat_interval := 0.15
 
 var _rect: ColorRect
@@ -91,6 +78,7 @@ var _repeat_time := 0.0
 var _repeating := false
 
 
+## Dựng node con, áp style và bố cục lần đầu.
 func _ready() -> void:
 	_build()
 	_apply_style()
@@ -102,14 +90,16 @@ func _ready() -> void:
 	set_process(false)
 
 
+## Khi đổi kích thước thì bố cục lại.
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_RESIZED:
 		_layout()
 
 
 # ---------------------------------------------------------------------------
-# Dung node con (1 lan)
+# Dựng node con (một lần)
 # ---------------------------------------------------------------------------
+## Tạo nền, icon và hai Label một lần duy nhất.
 func _build() -> void:
 	if _rect != null:
 		return
@@ -176,8 +166,9 @@ func _build() -> void:
 
 
 # ---------------------------------------------------------------------------
-# Bo cuc
+# Bố cục
 # ---------------------------------------------------------------------------
+## Chọn kiểu bố cục dọc/ngang rồi tính lại vị trí mọi phần tử.
 func _layout() -> void:
 	if _rect == null or size.x < 8.0 or size.y < 8.0:
 		return
@@ -193,7 +184,7 @@ func _layout() -> void:
 		_layout_horizontal()
 
 
-## Kich thuoc icon gia (0 neu khong co gia / khong co icon).
+## Kích thước icon giá (0 nếu không có giá / không có icon).
 func _sub_icon_size(sub_fs: int) -> Vector2:
 	if sub_icon == null or subtext == "":
 		return Vector2.ZERO
@@ -203,6 +194,7 @@ func _sub_icon_size(sub_fs: int) -> Vector2:
 	return sub_icon.get_size() * k
 
 
+## Bề rộng chuỗi ở cỡ chữ cho trước; 0 nếu rỗng.
 func _text_w(label: Label, txt: String, fsize: int) -> float:
 	if txt == "" or label == null:
 		return 0.0
@@ -210,13 +202,14 @@ func _text_w(label: Label, txt: String, fsize: int) -> float:
 	return font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize).x
 
 
+## Áp cỡ chữ chính và dòng phụ đã tính vào hai Label.
 func _apply_font_sizes(main_fs: int, sub_fs: int) -> void:
 	_label.add_theme_font_size_override("font_size", main_fs)
 	_sub.add_theme_font_size_override("font_size", sub_fs)
 
 
-## O vuong: icon tren, chu giua, dong gia [so][xu] duoi cung — canh giua ca nhom.
-## Qua cao / qua rong thi tu giam co chu (moi lan 8 px, khong xuong duoi 16).
+## Ô vuông: icon trên, chữ giữa, dòng giá [số][xu] dưới cùng — căn giữa cả nhóm.
+## Quá cao/quá rộng thì tự giảm cỡ chữ (mỗi lần 8px, không xuống dưới 16).
 func _layout_vertical() -> void:
 	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -282,8 +275,8 @@ func _layout_vertical() -> void:
 			_sub_icon.size = coin
 
 
-## Nut dai: [icon] chu [so][xu] xep thanh 1 nhom canh giua.
-## Qua rong thi tu giam co chu (moi lan 8 px, khong xuong duoi 16) cho vua nut.
+## Nút dài: [icon] chữ [số][xu] xếp thành một nhóm căn giữa.
+## Quá rộng thì tự giảm cỡ chữ (mỗi lần 8px, không xuống dưới 16) cho vừa nút.
 func _layout_horizontal() -> void:
 	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -341,8 +334,9 @@ func _layout_horizontal() -> void:
 
 
 # ---------------------------------------------------------------------------
-# Trang thai
+# Trạng thái
 # ---------------------------------------------------------------------------
+## Cập nhật màu nền/viền theo trạng thái hover, bật, vô hiệu hoá.
 func _apply_style() -> void:
 	if _mat == null:
 		return
@@ -367,6 +361,7 @@ func _apply_style() -> void:
 		_sub_icon.modulate.a = alpha
 
 
+## Đặt chữ chính rồi bố cục lại.
 func _set_text(value: String) -> void:
 	text = value
 	if _label != null:
@@ -374,6 +369,7 @@ func _set_text(value: String) -> void:
 		_layout()
 
 
+## Đặt icon chính rồi bố cục lại.
 func _set_icon(value: Texture2D) -> void:
 	icon = value
 	if _icon != null:
@@ -381,6 +377,7 @@ func _set_icon(value: Texture2D) -> void:
 		_layout()
 
 
+## Đặt dòng phụ rồi bố cục lại.
 func _set_subtext(value: String) -> void:
 	subtext = value
 	if _sub != null:
@@ -388,6 +385,7 @@ func _set_subtext(value: String) -> void:
 		_layout()
 
 
+## Đặt icon giá rồi bố cục lại.
 func _set_sub_icon(value: Texture2D) -> void:
 	sub_icon = value
 	if _sub_icon != null:
@@ -395,6 +393,7 @@ func _set_sub_icon(value: Texture2D) -> void:
 		_layout()
 
 
+## Bật/tắt vô hiệu hoá rồi áp style/bố cục lại.
 func _set_disabled(value: bool) -> void:
 	disabled = value
 	if not is_inside_tree():
@@ -407,6 +406,7 @@ func _set_disabled(value: bool) -> void:
 	_apply_style()
 
 
+## Đặt trạng thái bật của nút chuyển đổi rồi áp style lại.
 func _set_button_pressed(value: bool) -> void:
 	button_pressed = value
 	if is_inside_tree():
@@ -414,8 +414,9 @@ func _set_button_pressed(value: bool) -> void:
 
 
 # ---------------------------------------------------------------------------
-# Chuot
+# Chuột
 # ---------------------------------------------------------------------------
+## Chuột: hover, bấm (kèm giữ để lặp) và nhả.
 func _gui_input(event: InputEvent) -> void:
 	if disabled:
 		return
@@ -441,6 +442,7 @@ func _gui_input(event: InputEvent) -> void:
 		accept_event()
 
 
+## Kích hoạt nút: ở chế độ chuyển đổi thì lật trạng thái bật.
 func _activate() -> void:
 	if toggle_mode:
 		button_pressed = not button_pressed
@@ -448,11 +450,13 @@ func _activate() -> void:
 	pressed.emit()
 
 
+## Bắt đầu hiệu ứng hover.
 func _on_mouse_entered() -> void:
 	_hover_target = 1.0
 	set_process(true)
 
 
+## Kết thúc hover và huỷ giữ chuột.
 func _on_mouse_exited() -> void:
 	_hover_target = 0.0
 	_reset_hold()
@@ -460,6 +464,7 @@ func _on_mouse_exited() -> void:
 	set_process(true)
 
 
+## Tiến hiệu ứng hover và xử lý giữ-lặp theo thời gian.
 func _process(delta: float) -> void:
 	_update_hold_repeat(delta)
 	_hover = move_toward(_hover, _hover_target, delta * 14.0)
@@ -471,7 +476,7 @@ func _process(delta: float) -> void:
 		set_process(false)
 
 
-## Dem thoi gian giu. Chi nut bat `hold_repeat` moi tu phat lai `pressed`.
+## Đếm thời gian giữ. Chỉ nút bật `hold_repeat` mới tự phát lại `pressed`.
 func _update_hold_repeat(delta: float) -> void:
 	if not _holding or not hold_repeat:
 		return
@@ -490,6 +495,7 @@ func _update_hold_repeat(delta: float) -> void:
 	_activate()
 
 
+## Huỷ trạng thái đang giữ chuột.
 func _reset_hold() -> void:
 	_holding = false
 	_hold_time = 0.0

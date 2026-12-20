@@ -1,71 +1,50 @@
 class_name UnitMover
 extends Node
-## Dieu khien keo/tha unit giua cac PlayArea (arena, bench...).
-## Gop TOAN BO logic di chuyen vao 1 cho — theo UnitMover cua bai giang
-## autobattler (season1_episode_05), de sau nay them luat moi chi sua o day.
-##
-## Don vi lam viec la UnitRec (du lieu), KHONG phai node: unit tren ban duoc ve
-## bang MultiMesh (components/unit_field.gd). Vi vay mover khong con noi signal
-## cua DragAndDrop nhu ban cu, ma do UnitField goi:
-##   UnitField bat dau keo  -> begin_drag(rec)
-##   tha chuot             -> drop_record(rec, vi_tri_luc_bat_dau_keo)
-##   huy (chuot phai/Esc)   -> cancel_drag(rec, vi_tri_luc_bat_dau_keo)
-##
-## Khac ban goc (vi du an cua minh khac):
-##  - PlayArea cua minh extends Node2D (arena da BAKE thanh anh), khong phai
-##    TileMapLayer -> khong co local_to_map(), dung toan hoc tile thu cong.
-##  - Unit KHONG bi reparent vao UnitGrid; PlayArea tu lo toan hoc snap.
-##  - Nhieu PlayArea chong nhau -> vung co `priority` cao hon duoc uu tien.
-##
-## Quy uoc CHI SO vung (giong ep5), theo thu tu `play_areas`:
-##   -1 = khong vao vung nao   ->  KHONG dat duoc, coi nhu huy keo
-##    0 = play_areas[0] (arena)
-##    1 = play_areas[1] (bench) ...
-##
-## LUAT THEM (ep7): tha vao `sell_place` -> BAN unit (xem components/sell_place.gd).
-## Vung ban KHONG nam trong `play_areas` (no khong phai vung dat) nen khong lam xao
-## tron y nghia chi so vung o tren.
+## Điều khiển kéo/thả unit giữa các PlayArea (arena, bench…).
+## Gom toàn bộ logic di chuyển vào một chỗ để sau này thêm luật mới chỉ sửa ở đây.
+## Đơn vị làm việc là UnitRec (dữ liệu), không phải node: unit trên bàn được vẽ bằng MultiMesh (unit_field.gd) nên UnitField gọi vào đây:
+##   bắt đầu kéo -> begin_drag(rec); thả chuột -> drop_record(rec, vị trí lúc bắt đầu kéo); huỷ (chuột phải/Esc) -> cancel_drag(rec, vị trí lúc bắt đầu kéo).
+## PlayArea của mình extends Node2D (arena đã bake thành ảnh) nên dùng toàn học tile thủ công thay vì TileMapLayer.
+## Nhiều PlayArea chồng nhau -> vùng `priority` cao hơn được ưu tiên. Thả vào `sell_place` -> bán unit (xem sell_place.gd); vùng bán không nằm trong `play_areas`.
+## Quy ước chỉ số vùng theo thứ tự `play_areas`: -1 = không vào vùng nào -> không đặt được, coi như huỷ kéo; 0 = play_areas[0] (arena); 1 = play_areas[1] (bench)…
 
-## Cac vung luoi do mover quan ly (arena, bench...).
+## Các vùng lưới mover quản lý (arena, bench…).
 @export var play_areas: Array[PlayArea] = []
-## Phase cua van. Dang BATTLE thi khong cho keo unit tu bench vao arena.
-## UnitSpawner tu tao va gan resource nay luc chay (xem _setup_game_state).
+## Phase của ván. Đang BATTLE thì không cho kéo unit từ bench vào arena.
+## UnitSpawner tự tạo và gắn resource này lúc chạy (xem `_setup_game_state`).
 @export var game_state: GameState
 
-## Am khi dat unit xuong o / tra ve cho cu. Tam dung touch_ground.
+## Âm khi đặt unit xuống ô / trả về chỗ cũ.
 @export var unit_place_sound: AudioStream = AudioCues.UNIT_PLACE
 
-## Chi so "khong thuoc vung nao" (chuot khong o arena lan bench).
+## Chỉ số "không thuộc vùng nào" (chuột không ở arena lẫn bench).
 const NO_AREA := -1
 
-## S02E15 Bugfix 4: Giu o xuat phat cua unit dang keo
-## de tranh viec unit moi duoc sinh/mua chiem mat o dang keo.
+## Giữ ô xuất phát của unit đang kéo để tránh việc unit mới sinh/mua chiếm mất ô đang kéo.
 var dragged_record: UnitRec = null
 var drag_origin_area: PlayArea = null
 var drag_origin_tile: Vector2i = Vector2i(-1, -1)
 
-@export_group("Ban unit (ep7)")
-## Vung ban: THA unit trong vung nay = BAN (thu hoi + cong vang), khong dat xuong luoi.
-## Phai kiem tra TRUOC nhanh NO_AREA ben duoi: vung ban nam NGOAI arena/bench nen
-## theo luat cu se bi coi la "tha ra ngoai" -> tra unit ve cho cu.
-## Bo trong = khong ban bang keo tha (van ban nhanh duoc neu vung ban tu nhan phim).
+@export_group("Sell Unit")
+## Vùng bán: thả unit trong vùng này = bán (thu hồi + cộng vàng), không đặt xuống lưới.
+## Phải kiểm tra trước nhánh NO_AREA: vùng bán nằm ngoài arena/bench nên
+## theo luật cũ sẽ bị coi là "thả ra ngoài" -> trả unit về chỗ cũ.
+## Để trống = không bán bằng kéo-thả (vẫn bán nhanh được nếu vùng bán tự nhận phím).
 @export var sell_place: SellPlace
 
 @export_group("Snap Motion")
-## Thoi gian truot khi snap / doi cho / tra ve cho cu (giay). 0 = nhay tuc thi.
+## Thời gian trượt khi snap / đổi chỗ / trả về chỗ cũ (giây). 0 = nhảy tức thì.
 @export_range(0.0, 1.0, 0.01, "suffix:s") var snap_duration := 0.05
-## Do nhac len giua duong bay (pixel) -> cam giac nhay len roi roi xuong.
-## 0 = bay thang. Vd 8-14 cho hoi "nay" nhe.
+## Độ nhấc lên giữa đường bay (pixel) -> cảm giác nhảy lên rồi rơi xuống.
+## 0 = bay thẳng. Ví dụ 8–14 cho độ "nảy" nhẹ.
 @export_range(0.0, 64.0, 1.0, "suffix:px") var snap_arc := 0.0
 
 
-## Bat/tat vien (o + ca khu) cua MOI vung. UnitMover goi cai nay — vien chi hien
-## khi dang keo 1 unit, giong bai giang ep5. Vung ban (ep7) cung bat/tat theo.
+## Bật/tắt viền (ô + cả khu) của mọi vùng. Viền chỉ hiện khi đang kéo một unit; vùng bán cũng bật/tắt theo.
 func _set_highlighters(enabled: bool) -> void:
 	for i in play_areas.size():
 		var area: PlayArea = play_areas[i]
-		# Trong tran, arena da khoa (quan arena tam go khoi luoi). Keo quan
-		# bench chi sang o bench, khong sang vien arena gay hieu nham.
+		# Trong trận, arena đã khoá (quân arena tạm gỡ khỏi lưới). Kéo quân bench chỉ sáng ô bench, không sáng viền arena gây hiểu nhầm.
 		if enabled and _is_battling() and i == 0:
 			continue
 		if area.tile_highlighter:
@@ -76,20 +55,22 @@ func _set_highlighters(enabled: bool) -> void:
 		sell_place.set_highlighters(enabled)
 
 
+## Tắt toàn bộ viền highlight lúc khởi động.
 func _ready() -> void:
 	_set_highlighters(false)
 
 
-## Kiem tra co unit dang duoc keo hay khong.
+## Kiểm tra có unit đang được kéo hay không.
 func is_dragging() -> bool:
 	return dragged_record != null
 
 
-## O nay co dang bi giu cho cho unit dang keo khong.
+## Ô này có đang bị giữ chỗ cho unit đang kéo không.
 func is_tile_reserved(area: PlayArea, tile: Vector2i) -> bool:
 	return dragged_record != null and area == drag_origin_area and tile == drag_origin_tile
 
 
+## Nhả chỗ đã giữ của unit đang kéo và xoá trạng thái kéo.
 func _clear_drag_reservation() -> void:
 	if drag_origin_area != null and is_instance_valid(drag_origin_area) \
 			and drag_origin_area.grid != null and drag_origin_tile.x >= 0:
@@ -99,7 +80,7 @@ func _clear_drag_reservation() -> void:
 	drag_origin_tile = Vector2i(-1, -1)
 
 
-## Bat dau keo: bat vien + nha o cu (de tim o moi) + giu cho o cu de khong bi chiem.
+## Bắt đầu kéo: bật viền + nhả ô cũ (để tìm ô mới) + giữ chỗ ô cũ để không bị chiếm.
 func begin_drag(rec: UnitRec) -> void:
 	if rec == null:
 		return
@@ -112,27 +93,26 @@ func begin_drag(rec: UnitRec) -> void:
 		drag_origin_area.grid.reserve_tile(drag_origin_tile)
 
 
-## Huy keo: tat vien + tra ve cho cu.
+## Huỷ kéo: tắt viền + trả về chỗ cũ.
 func cancel_drag(rec: UnitRec, starting_position: Vector2) -> void:
 	_set_highlighters(false)
 	reset_record_to_starting_position(starting_position, rec)
 
 
-## Ket thuc highlight khi record da bi thu hoi tu ben ngoai (quick sell luc keo).
-## Khong dua record ve cho cu vi no da ban/despawn.
+## Kết thúc highlight khi record đã bị thu hồi từ bên ngoài (bán nhanh lúc kéo). Không đưa record về chỗ cũ vì nó đã bán/despawn.
 func end_drag_after_sell() -> void:
 	_set_highlighters(false)
 	_clear_drag_reservation()
 
 
-## Tha: tat vien, ban neu tha vao vung ban, doi cho neu o dich da co unit, roi dat.
+## Thả: tắt viền, bán nếu thả vào vùng bán, đổi chỗ nếu ô đích đã có unit, rồi đặt.
 func drop_record(rec: UnitRec, starting_position: Vector2) -> void:
 	_set_highlighters(false)
 	if rec == null:
 		_clear_drag_reservation()
 		return
 
-	# VUNG BAN (ep7): tha trong vung ban -> ban luon, khong dat xuong luoi.
+	# Vùng bán: thả trong vùng bán -> bán luôn, không đặt xuống lưới.
 	if sell_place != null and sell_place.contains_record(rec):
 		_clear_drag_reservation()
 		sell_place.sell(rec)
@@ -140,8 +120,7 @@ func drop_record(rec: UnitRec, starting_position: Vector2) -> void:
 
 	var drop_index := get_play_area_index_for_position(rec.pos)
 
-	# -1 = chuot KHONG o arena lan bench -> khong dat duoc, coi nhu HUY KEO
-	# (dung logic ep5: tra unit ve cho cu).
+	# -1 = chuột không ở arena lẫn bench -> không đặt được, coi như huỷ kéo (trả unit về chỗ cũ).
 	if drop_index == NO_AREA:
 		reset_record_to_starting_position(starting_position, rec)
 		return
@@ -150,16 +129,15 @@ func drop_record(rec: UnitRec, starting_position: Vector2) -> void:
 	var drop_tile := drop_area.get_tile_from_global(rec.pos)
 	var origin_index := get_play_area_index_for_position(starting_position)
 
-	# Dang danh: bench -> arena bi chan (phai xep quan o phase chuan bi).
-	# Arena -> bench van cho phep, giong bai giang.
+	# Đang đánh: bench -> arena bị chặn (phải xếp quân ở phase chuẩn bị). Arena -> bench vẫn cho phép.
 	if _is_battling() and origin_index == 1 and drop_index == 0:
 		reset_record_to_starting_position(starting_position, rec)
 		return
 
-	# Xoa giu cho o cu truoc khi sap xep
+	# Xoá giữ chỗ ô cũ trước khi sắp xếp
 	_clear_drag_reservation()
 
-	# DOI CHO: o dich da co unit khac VA biet cho xuat phat -> day no ve cho cu.
+	# Đổi chỗ: ô đích đã có unit khác và biết chỗ xuất phát -> đẩy nó về chỗ cũ.
 	if origin_index != NO_AREA:
 		var origin_area := play_areas[origin_index]
 		var origin_tile := origin_area.get_tile_from_global(starting_position)
@@ -172,15 +150,13 @@ func drop_record(rec: UnitRec, starting_position: Vector2) -> void:
 
 
 
+## Đang ở phase trận đấu không.
 func _is_battling() -> bool:
 	return game_state != null and game_state.current_phase == GameState.Phase.BATTLE
 
 
-## CHI SO vung luoi chua 1 diem the gioi (giong ep5):
-##   -1  = khong vao arena lan bench   ->  NO_AREA
-##    0  = play_areas[0] (arena)
-##    1  = play_areas[1] (bench) ...
-## Nhieu vung chong nhau -> vung `priority` cao hon thang.
+## Chỉ số vùng lưới chứa một điểm thế giới: -1 = không vào arena lẫn bench -> NO_AREA; 0 = play_areas[0] (arena); 1 = play_areas[1] (bench)…
+## Nhiều vùng chồng nhau -> vùng `priority` cao hơn thắng.
 func get_play_area_index_for_position(pos: Vector2) -> int:
 	var best_index := NO_AREA
 	var best_priority := 0
@@ -196,7 +172,7 @@ func get_play_area_index_for_position(pos: Vector2) -> int:
 	return best_index
 
 
-## Vung luoi chua 1 diem the gioi, hoac null neu diem do ra ngoai moi vung.
+## Vùng lưới chứa một điểm thế giới, hoặc null nếu điểm đó ra ngoài mọi vùng.
 func get_play_area_for_position(pos: Vector2) -> PlayArea:
 	var index := get_play_area_index_for_position(pos)
 	if index == NO_AREA:
@@ -204,16 +180,14 @@ func get_play_area_for_position(pos: Vector2) -> PlayArea:
 	return play_areas[index]
 
 
-## Bo record khoi MOI luoi. Bat buoc truoc khi dat vao luoi khac, neu khong record
-## doi vung se con nam lai ("bong ma") trong luoi cu.
+## Bỏ record khỏi mọi lưới. Bắt buộc trước khi đặt vào lưới khác, nếu không record đổi vùng sẽ còn nằm lại ("bóng ma") trong lưới cũ.
 func _clear_from_all_areas(rec: UnitRec) -> void:
 	for area: PlayArea in play_areas:
 		if area != null:
 			area.free_slot_for(rec)
 
 
-## CUA DUY NHAT de dat 1 record vao 1 o: don luoi cu -> dang ky luoi dich -> truot toi.
-## `instant = true` dat ngay (dung luc khoi tao, khong cho hieu ung bay).
+## Cửa duy nhất để đặt một record vào một ô: dọn lưới cũ -> đăng ký lưới đích -> trượt tới. `instant = true` đặt ngay (dùng lúc khởi tạo, không chờ hiệu ứng bay).
 func _move_record(rec: UnitRec, area: PlayArea, tile: Vector2i, fallback: Vector2, instant := false) -> void:
 	if rec == null or area == null:
 		return
@@ -222,9 +196,8 @@ func _move_record(rec: UnitRec, area: PlayArea, tile: Vector2i, fallback: Vector
 	rec.slide_to(target, 0.0 if instant else snap_duration, snap_arc)
 
 
-## Tra record ve cho cu: truot ve o cu + dang ky lai vao luoi cua vung do.
-## S02E15 Bugfix 5: Neu vi tri cu bi chiem ngoai y muon thi fallback vao o trong
-## gan nhat thay vi lam mat unit (detach) khoi luoi.
+## Trả record về chỗ cũ: trượt về ô cũ + đăng ký lại vào lưới của vùng đó.
+## Nếu vị trí cũ bị chiếm ngoài ý muốn thì fallback vào ô trống gần nhất thay vì làm mất unit khỏi lưới.
 func reset_record_to_starting_position(starting_position: Vector2, rec: UnitRec) -> void:
 	if rec == null:
 		_clear_drag_reservation()

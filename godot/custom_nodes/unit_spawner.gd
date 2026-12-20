@@ -1,109 +1,83 @@
 @tool
 class_name UnitSpawner
 extends Node2D
-## Sinh unit tu 1 UnitStats: uu tien xep vao bench, het cho thi xep vao arena.
-## Dung cho shop / load tran / nut debug / XEP LEVEL BANG TAY.
-##
-## Sinh ra la 1 UnitRec (DU LIEU), khong phai node: components/unit_field.gd ve
-## bang MultiMesh, custom_nodes/unit_mover.gd lo keo/tha. Xem components/unit_rec.gd.
-## Du lieu TRAN DAU la BattleUnitData (data/battle/battle_unit_data.gd) — cung la
-## RefCounted, khong tao node. `rec.unit` + UnitPool la duong cu, giu lai de test.
-##
-## [XEP LEVEL BANG TAY]
-## Ban bai giang (season1_episode_06) dat unit bang cach keo PREFAB Unit vao scene
-## roi chon `stats` trong Inspector (Unit la Area2D @tool). Du an nay khong co node
-## Unit, nen tuong duong la: dien `initial_placements` — moi dong = 1 unit, chon
-## duoc loai / vung / O / lat hinh / anim. Xem components/unit_placement.gd.
-## Muon nhanh chi can "co san may con" thi dung `initial_units` (tu dong lay o
-## trong dau tien cua bench, het thi sang arena).
-##
-## Node nay la @tool: trong EDITOR no ve khung luoi + dau tung con se duoc xep
-## (xem _draw) nen nhin la biet minh vua xep gi, khong phai chay game moi thay.
-## Ham nay KHONG chay khi o trong editor (xem _ready).
-##
-## Khac ban bai giang:
-##   1. PlayArea extends Node2D + toan hoc tile, khong phai TileMapLayer.
-##      Luoi theo doi o nam o `PlayArea.grid` (UnitGrid), KHONG phai `.unit_grid`.
-##   2. get_global_from_tile() cua du an tra ve TAM o, nen KHONG tru
-##      Arena.HALF_CELL_SIZE nua (tru nua o se lech dung nua o).
-##   3. Dat unit qua PlayArea.place_request() — cung 1 cua ma UnitMover dung —
-##      nen luoi va vi tri luon khop nhau, khong tu ghi luoi tay.
-##
-## Cach dung trong scene:
-##   - Gan `bench` / `game_area` (PlayArea).
-##   - Dien `initial_placements` (dat tay) va/hoac `initial_units` (xep nhanh).
-##   - Goi: $UnitSpawner.spawn_unit(knight_stats)
+## Sinh unit từ một UnitStats: ưu tiên xếp vào bench, hết chỗ thì xếp vào arena.
+## Sinh ra là một UnitRec (dữ liệu), không phải node: UnitField vẽ bằng MultiMesh, UnitMover lo kéo/thả. Dữ liệu trận đấu là BattleUnitData (cùng RefCounted, không tạo node).
+## Xếp level bằng tay: điền `initial_placements` — mỗi dòng một unit, chọn được loại/vùng/ô/lật hình/anim. Muốn nhanh chỉ cần "có sẵn mấy con" thì dùng `initial_units` (tự động lấy ô trống đầu tiên của bench, hết thì sang arena).
+## Node này là @tool: trong editor nó vẽ khung lưới + đầu từng con sẽ được xếp (xem _draw) nên nhìn là biết vừa xếp gì, không phải chạy game mới thấy. Hàm sinh unit không chạy trong editor (xem _ready).
+## PlayArea extends Node2D + toàn học tile (không phải TileMapLayer); lưới theo dõi ô nằm ở `PlayArea.grid` (UnitGrid).
+## get_global_from_tile() trả về tâm ô nên không trừ HALF_CELL_SIZE nữa. Đặt unit qua PlayArea.place_request() — cùng một cửa mà UnitMover dùng — nên lưới và vị trí luôn khớp nhau.
+## Cách dùng trong scene: gán `bench`/`game_area` (PlayArea); điền `initial_placements` và/hoặc `initial_units`; gọi $UnitSpawner.spawn_unit(knight_stats).
 
 signal unit_spawned(rec: UnitRec)
 
-## Resource mac dinh de tao GameState runtime. Moi arena nhan 1 ban sao rieng,
-## tranh 2 scene dung chung phase.
+## Resource mặc định để tạo GameState lúc chạy. Mỗi arena nhận một bản sao riêng, tránh hai scene dùng chung phase.
 const DEFAULT_GAME_STATE := preload("res://data/battle/game_state.tres")
 
-@export_group("Vung")
-## Xep vao day truoc (bench).
+@export_group("Areas")
+## Xếp vào đây trước (bench).
 @export var bench: PlayArea
-## Bench het cho thi xep vao day (arena).
+## Bench hết chỗ thì xếp vào đây (arena).
 @export var game_area: PlayArea
 
-@export_group("Xep unit co san")
-## Bang xep TAY: moi dong 1 unit, chon duoc vung + O cu the (xem unit_placement.gd).
-## Day la cach chinh de thiet ke man.
+@export_group("Initial Units")
+## Bảng xếp tay: mỗi dòng một unit, chọn được vùng + ô cụ thể (xem unit_placement.gd).
+## Đây là cách chính để thiết kế màn.
 @export var initial_placements: Array[UnitPlacement] = []
-## Xep NHANH: lan luot vao o trong dau tien (bench truoc, het cho thi arena).
-## Thu tu trong mang = thu tu lay o trong. Dung khi chi can test.
+## Xếp nhanh: lần lượt vào ô trống đầu tiên (bench trước, hết chỗ thì arena).
+## Thứ tự trong mảng = thứ tự lấy ô trống. Dùng khi chỉ cần test.
 @export var initial_units: Array[UnitStats] = []
-## Animation luc moi sinh ("" = "idle"). Dong xep tay co the ghi de rieng.
+## Animation lúc mới sinh ("" = "idle"). Dòng xếp tay có thể ghi đè riêng.
 @export var initial_anim := "idle"
 
 @export_group("Spawn Motion")
-## Thoi gian unit roi xuong o (giay). 0 = hien ngay (giong bai giang).
+## Thời gian unit rơi xuống ô (giây). 0 = hiện ngay.
 @export_range(0.0, 1.0, 0.01, "suffix:s") var spawn_duration := 0.0
-## Do cao bat dau roi xuong (pixel), chi co tac dung khi spawn_duration > 0.
+## Độ cao bắt đầu rơi xuống (pixel), chỉ có tác dụng khi spawn_duration > 0.
 @export_range(0.0, 64.0, 1.0, "suffix:px") var spawn_drop_height := 12.0
 
-@export_group("Tran dau")
-## Phase dung chung voi UnitMover. De trong = UnitSpawner tu tao 1 ban sao luc
-## chay va gan cho UnitMover (khong can sua arena.tscn).
+@export_group("Battle")
+## Phase dùng chung với UnitMover. Để trống = UnitSpawner tự tạo một bản sao lúc
+## chạy và gắn cho UnitMover (không cần sửa arena.tscn).
 @export var game_state: GameState
+## Bộ kéo-thả unit dùng chung khi vào trận.
 @export var mover: UnitMover
-## Noi chua THUC THE that khi tran dau bat dau. De trong = cha cua node nay.
-
+## Nơi chứa thực thể thật khi trận đấu bắt đầu. Để trống = cha của node này.
 @export var unit_parent: Node
-## Pool thuc the that (xem components/unit_pool.gd). Hien tai chua dung.
+## Pool thực thể thật (xem components/unit_pool.gd). Hiện chưa dùng.
 @export var pool: UnitPool
 
-@export_group("Xem truoc trong editor")
-## Ve khung luoi + dau cua tung unit se duoc xep (chi de NHIN, khong anh huong game).
+@export_group("Editor Preview")
+## Vẽ khung lưới + đầu của từng unit sẽ được xếp (chỉ để nhìn, không ảnh hưởng game).
 @export var preview_in_editor := true
-## Ve them duong ke tung o trong khung luoi.
+## Vẽ thêm đường kẻ từng ô trong khung lưới.
 @export var preview_tile_grid := true
 
-## Vien khung cua 1 vung luoi (khop mau vien ArenaAreaBorder).
+## Viền khung của một vùng lưới (khớp màu viền ArenaAreaBorder).
 const PREVIEW_AREA_COLOR := Color(0.44038647, 0.79954743, 0.55750567, 0.45)
-## Duong ke tung o trong khung luoi.
+## Đường kẻ từng ô trong khung lưới.
 const PREVIEW_TILE_COLOR := Color(0.44038647, 0.79954743, 0.55750567, 0.16)
-## Vung bam chuot cua 1 unit (giong UnitField.PICK_SIZE / PICK_OFFSET).
+## Vùng bấm chuột của một unit (giống UnitField.PICK_SIZE/PICK_OFFSET).
 const PREVIEW_MARK_SIZE := Vector2(22, 36)
 const PREVIEW_MARK_OFFSET := Vector2(0, -18)
-## Mau cho unit "xep nhanh" (initial_units) — nhat hon de phan biet voi xep tay.
+## Màu cho unit "xếp nhanh" (initial_units) — nhạt hơn để phân biệt với xếp tay.
 const PREVIEW_AUTO_ALPHA := 0.45
 
 var _next_id := 1
-## Ep ve xem truoc CA KHI khong o trong editor — chi de test rieng phan ve
-## (xem _draw). Luc chay game binh thuong luon false.
+## Ép vẽ xem trước cả khi không ở trong editor — chỉ để test riêng phần vẽ. Lúc chạy game bình thường luôn false.
 var force_preview := false : set = _set_force_preview
-## Occupancy GIA LAP cho preview trong editor: PlayArea -> { tile: true }.
-## (Luoi that khong chay trong editor vi UnitGrid/PlayArea khong phai @tool.)
+## Occupancy giả lập cho preview trong editor: PlayArea -> { tile: true }.
+## (Lưới thật không chạy trong editor vì UnitGrid/PlayArea không phải @tool.)
 var _sim_occ := {}
 
-## Bo gop 3 unit (ep11). Tao luc chay, khong can sua arena.tscn.
+## Bộ gộp 3 unit. Tạo lúc chạy, không cần sửa arena.tscn.
 var _combiner: UnitCombiner
 
 
+## Ngoài editor mới sinh unit xếp sẵn; trong editor chỉ vẽ xem trước.
 func _ready() -> void:
 	if Engine.is_editor_hint():
-		return  # trong editor: chi ve xem truoc, KHONG sinh unit
+		return  # trong editor: chỉ vẽ xem trước, không sinh unit
 	_setup_game_state()
 	if unit_parent == null:
 		unit_parent = get_parent()
@@ -115,8 +89,7 @@ func _ready() -> void:
 	set_process(force_preview)
 
 
-## Tao GameState neu scene chua gan, roi chia se cung resource cho UnitMover.
-## Nho vay khong phai sua arena.tscn (scene dang duoc bao ve).
+## Tạo GameState nếu scene chưa gán, rồi chia sẻ cùng resource cho UnitMover. Nhờ vậy không phải sửa arena.tscn (scene đang được bảo vệ).
 func _setup_game_state() -> void:
 	if game_state == null:
 		game_state = DEFAULT_GAME_STATE.duplicate() as GameState
@@ -131,8 +104,7 @@ func _setup_game_state() -> void:
 
 
 
-## Tao BattleHandler runtime (khong sua arena.tscn). Handler tu tao BattleField
-## va lang nghe GameState; UnitSpawner chi noi day du cac tham chieu.
+## Tạo BattleHandler lúc chạy (không sửa arena.tscn). Handler tự tạo BattleField và lắng nghe GameState; UnitSpawner chỉ nối đầy đủ các tham chiếu.
 func _setup_battle_handler(parent: Node) -> void:
 	if parent == null or get_node_or_null("BattleHandler") != null:
 		return
@@ -142,22 +114,22 @@ func _setup_battle_handler(parent: Node) -> void:
 	handler.arena = game_area
 	handler.bench_area = bench
 	handler.enemy_area = get_node_or_null("../../Fields/EnemyPlayArea") as PlayArea
-	# Shop nam tren HUD cung scene; lay cung resource de gioi han unit khop level.
+	# Shop nằm trên HUD cùng scene; lấy cùng resource để giới hạn unit khớp level.
 	var shop := get_node_or_null("../../HUD/Shop") as Shop
 	if shop != null:
 		handler.player_stats = shop.player_stats
 		shop.game_state = game_state
 		shop.connect_battle_handler(handler)
-	# Gan vao chinh spawner: luc _ready, node cha (Units) dang ban them con nen
-	# khong the add_child vao parent ngay duoc.
+	# Gán vào chính spawner: lúc _ready, node cha (Units) đang bán thêm con nên không thể add_child vào parent ngay được.
 	add_child(handler)
 
 
+## Đang ở phase trận đấu không.
 func _is_battling() -> bool:
 	return game_state != null and game_state.current_phase == GameState.Phase.BATTLE
 
 
-## Bat `force_preview` tu test = bat luon _process de ve lai (xem _draw).
+## Bật `force_preview` từ test = bật luôn _process để vẽ lại (xem _draw).
 func _set_force_preview(value: bool) -> void:
 	force_preview = value
 	if not is_inside_tree():
@@ -168,10 +140,9 @@ func _set_force_preview(value: bool) -> void:
 
 
 # ---------------------------------------------------------------------------
-# Xep unit
+# Xếp unit
 # ---------------------------------------------------------------------------
-## Sinh 1 unit theo 1 dong trong `initial_placements`.
-## Tra ve record vua sinh, hoac null neu dong thieu du lieu / khong con cho.
+## Sinh một unit theo một dòng trong `initial_placements`. Trả về record vừa sinh, hoặc null nếu dòng thiếu dữ liệu/không còn chỗ.
 func spawn_placement(pl: UnitPlacement) -> UnitRec:
 	if pl == null or pl.stats == null:
 		push_warning("UnitSpawner: 1 dong `initial_placements` thieu `stats` -> bo qua.")
@@ -187,18 +158,17 @@ func spawn_placement(pl: UnitPlacement) -> UnitRec:
 	return rec
 
 
-## Sinh 1 unit tu `stats` (auto: bench truoc, het cho thi arena).
-## Tra ve record vua sinh, hoac null neu het cho / du lieu sai.
+## Sinh một unit từ `stats` (auto: bench trước, hết chỗ thì arena). Trả về record vừa sinh, hoặc null nếu hết chỗ/dữ liệu sai.
 func spawn_unit(stats: UnitStats, anim := "", tier := 1) -> UnitRec:
 	if stats == null:
 		push_warning("UnitSpawner: UnitStats = null, khong sinh duoc unit.")
 		return null
 	var pick := _resolve_placement(UnitPlacement.Area.AUTO, Vector2i(-1, -1), Callable(self, "_grid_occupied"))
 	if pick.is_empty():
-		# Ep14: thong bao cho nguoi choi (khong chi push_warning vao console).
+		# Thông báo cho người chơi (không chỉ push_warning vào console).
 		var tooltip_handler := get_node_or_null("/root/TooltipHandler")
 		if tooltip_handler != null:
-			tooltip_handler.show_timed_popup("No available space for units!",
+			tooltip_handler.show_timed_popup("Không còn chỗ cho tướng!",
 				2.0)
 		if _is_battling():
 			push_warning("UnitSpawner: bench day, arena dang khoa trong tran -> khong sinh unit.")
@@ -212,8 +182,7 @@ func spawn_unit(stats: UnitStats, anim := "", tier := 1) -> UnitRec:
 	return rec
 
 
-## Mua tu shop. Bench day nhung mua con nay se du bo 3 -> gop ngay nhu TFT,
-## khong can o trong. Cac truong hop khac giu nguyen spawn_unit().
+## Mua từ shop. Bench đầy nhưng mua con này sẽ đủ bộ 3 -> gộp ngay như TFT, không cần ô trống. Các trường hợp khác giữ nguyên spawn_unit().
 func buy_unit(stats: UnitStats) -> UnitRec:
 	if stats == null:
 		push_warning("UnitSpawner: UnitStats = null, khong mua duoc unit.")
@@ -226,8 +195,7 @@ func buy_unit(stats: UnitStats) -> UnitRec:
 	return spawn_unit(stats)
 
 
-## Thu hoi 1 record (ban, gop, bi giet...): bo khoi luoi -> khong con duoc ve.
-## Co thuc the that (giai doan tran dau) thi tra node ve pool / xoa han.
+## Thu hồi một record (bán, gộp, bị giết...): bỏ khỏi lưới -> không còn được vẽ. Có thực thể thật (giai đoạn trận đấu) thì trả node về pool/xoá hẳn.
 func despawn(rec: UnitRec) -> void:
 	if rec == null:
 		return
@@ -242,33 +210,31 @@ func despawn(rec: UnitRec) -> void:
 
 
 # ---------------------------------------------------------------------------
-# Chon o
+# Chọn ô
 # ---------------------------------------------------------------------------
-## Chon [PlayArea, Vector2i] cho 1 unit. Rong = khong xep duoc.
-## `occupied` la ham (area, tile) -> bool: runtime hoi luoi that, preview hoi bang
-## gia lap (xem _simulate) — nho vay 2 duong luon giong nhau, sua 1 cho la du.
+## Chọn [PlayArea, Vector2i] cho một unit. Rỗng = không xếp được.
+## `occupied` là hàm (area, tile) -> bool: runtime hỏi lưới thật, preview hỏi bản giả lập — nhờ vậy hai đường luôn giống nhau, sửa một chỗ là đủ.
 func _resolve_placement(area_mode: int, tile: Vector2i, occupied: Callable) -> Array:
 	for area: PlayArea in _areas_for_mode(area_mode):
-		# Dang danh thi khong sinh them unit vao arena. Bench van nhan (shop mua
-		# trong tran se xep vao bench, giong bai giang).
+		# Đang đánh thì không sinh thêm unit vào arena. Bench vẫn nhận (shop mua trong trận sẽ xếp vào bench).
 		if _is_battling() and game_area != null and area == game_area:
 			continue
 		if not _has_grid(area):
 			continue
 		var t := tile
 		if t.x < 0 or t.y < 0:
-			# Khong chi dinh O -> lay O trong dau tien cua vung.
+			# Không chỉ định ô -> lấy ô trống đầu tiên của vùng.
 			t = _first_empty_tile(area, occupied)
 			if t.x < 0:
 				continue
 		elif not _is_tile_free(area, t, occupied):
-			# Co chi dinh O nhung O do khong dung duoc -> thu vung ke tiep (AUTO).
+			# Có chỉ định ô nhưng ô đó không dùng được -> thử vùng kế tiếp (AUTO).
 			continue
 		return [area, t]
 	return []
 
 
-## Vung theo lua chon cua 1 dong xep tay (AUTO = bench truoc, het cho thi arena).
+## Vùng theo lựa chọn của một dòng xếp tay (AUTO = bench trước, hết chỗ thì arena).
 func _areas_for_mode(mode: int) -> Array[PlayArea]:
 	var wanted: Array[PlayArea] = []
 	match mode:
@@ -285,6 +251,7 @@ func _areas_for_mode(mode: int) -> Array[PlayArea]:
 	return out
 
 
+## Vùng có lưới hợp lệ không (cảnh báo nếu chưa gán grid).
 func _has_grid(area: PlayArea) -> bool:
 	if area == null or area.grid == null:
 		push_warning("UnitSpawner: co PlayArea chua gan grid -> bo qua.")
@@ -295,15 +262,14 @@ func _has_grid(area: PlayArea) -> bool:
 	return true
 
 
-## `tile` co nam trong luoi va dang trong khong.
+## `tile` có nằm trong lưới và đang trống không.
 func _is_tile_free(area: PlayArea, tile: Vector2i, occupied: Callable) -> bool:
 	if tile.x < 0 or tile.x >= area.grid.size.x or tile.y < 0 or tile.y >= area.grid.size.y:
 		return false
 	return not bool(occupied.call(area, tile))
 
 
-## O trong dau tien cua vung. Duyet CUNG THU TU voi UnitGrid._ready ((0,0), (0,1)...
-## roi (1,0)) nen ket qua giong get_first_empty_tile() cua luoi that.
+## Ô trống đầu tiên của vùng. Duyệt cùng thứ tự với UnitGrid._ready ((0,0), (0,1)… rồi (1,0)) nên kết quả giống get_first_empty_tile() của lưới thật.
 func _first_empty_tile(area: PlayArea, occupied: Callable) -> Vector2i:
 	var size := area.grid.size
 	for i in size.x:
@@ -314,7 +280,7 @@ func _first_empty_tile(area: PlayArea, occupied: Callable) -> Vector2i:
 	return Vector2i(-1, -1)
 
 
-## Tao record + giao cho PlayArea dat vao O. `anim` rong = theo `initial_anim`.
+## Tạo record + giao cho PlayArea đặt vào ô. `anim` rỗng = theo `initial_anim`.
 func _place(stats: UnitStats, area: PlayArea, tile: Vector2i, anim: String, flip: bool) -> UnitRec:
 	Trait.ensure_default_traits(stats)
 	var rec := UnitRec.new(stats)
@@ -322,15 +288,15 @@ func _place(stats: UnitStats, area: PlayArea, tile: Vector2i, anim: String, flip
 	_next_id += 1
 	rec.anim = anim if anim != "" else initial_anim
 	rec.flip = flip
-	# Lech pha ngau nhien cho hieu ung vien (giong OutlineHighlighter.randomize_phase).
+	# Lệch pha ngẫu nhiên cho hiệu ứng viền (giống OutlineHighlighter.randomize_phase).
 	rec.phase = randf() * 10.0
 
 	var target := area.get_global_from_tile(tile)
-	# Vi tri: de PlayArea quyet dinh (ghi luoi + tra ve dung tam O).
+	# Vị trí: để PlayArea quyết định (ghi lưới + trả về đúng tâm ô).
 	var placed := area.place_request(rec, target, target)
 
 	if spawn_duration > 0.0:
-		# Roi tu tren xuong: bat dau o tren cao roi truot xuong tam O.
+		# Rơi từ trên xuống: bắt đầu ở trên cao rồi trượt xuống tâm ô.
 		rec.pos = placed - Vector2(0.0, spawn_drop_height)
 		rec.slide_to(placed, spawn_duration, 0.0)
 	else:
@@ -341,10 +307,9 @@ func _place(stats: UnitStats, area: PlayArea, tile: Vector2i, anim: String, flip
 
 
 # ---------------------------------------------------------------------------
-# Gop unit (ep11)
+# Gộp unit
 # ---------------------------------------------------------------------------
-## Tao UnitCombiner 1 lan luc chay. Khong dat node trong arena.tscn (scene duoc
-## giu nguyen); combiner nghe `unit_spawned` va tu gom cac record hien co.
+## Tạo UnitCombiner một lần lúc chạy. Không đặt node trong arena.tscn (scene được giữ nguyên); combiner nghe `unit_spawned` và tự gom các record hiện có.
 func _setup_combiner() -> void:
 	if _combiner != null:
 		return
@@ -359,10 +324,12 @@ func _setup_combiner() -> void:
 	_connect_combiner_to_item_shop()
 
 
+## Bộ gộp unit đang dùng; null nếu chưa tạo.
 func get_combiner() -> UnitCombiner:
 	return _combiner
 
 
+## Nối combiner với ItemShopUI để trả trang bị về túi khi gộp.
 func _connect_combiner_to_item_shop() -> void:
 	if _combiner == null:
 		return
@@ -379,8 +346,7 @@ func _connect_combiner_to_item_shop() -> void:
 			_combiner.combined.connect(item_shop.on_unit_combined)
 
 
-## Toan bo record dang nam trong cac vung (bench + arena), khong gom con dang keo.
-## Dung cho UnitCombiner; tra ve ban sao mang de ben goi sua cung khong anh huong luoi.
+## Toàn bộ record đang nằm trong các vùng (bench + arena), không gồm con đang kéo. Dùng cho UnitCombiner; trả về bản sao mảng để bên gọi sửa cũng không ảnh hưởng lưới.
 func get_all_records() -> Array[UnitRec]:
 	var out: Array[UnitRec] = []
 	for area: PlayArea in _all_areas():
@@ -393,20 +359,22 @@ func get_all_records() -> Array[UnitRec]:
 
 
 # ---------------------------------------------------------------------------
-# Truy van luoi (runtime)
+# Truy vấn lưới (runtime)
 # ---------------------------------------------------------------------------
+## Ô trong lưới thật đã có unit chưa.
 func _grid_occupied(area: PlayArea, tile: Vector2i) -> bool:
 	return area.grid != null and area.grid.is_tile_occupied(tile)
 
 
-## Cac vung record co the dang nam (dung khi thu hoi).
+## Các vùng record có thể đang nằm (dùng khi thu hồi).
 func _all_areas() -> Array[PlayArea]:
 	return _areas_for_mode(UnitPlacement.Area.AUTO)
 
 
 # ---------------------------------------------------------------------------
-# Xem truoc trong editor
+# Xem trước trong editor
 # ---------------------------------------------------------------------------
+## Chỉ trong editor/preview: vẽ lại khung lưới và đầu unit xếp sẵn.
 func _process(_delta: float) -> void:
 	if not Engine.is_editor_hint() and not force_preview:
 		return
@@ -414,6 +382,7 @@ func _process(_delta: float) -> void:
 		queue_redraw()  # de sua xong 1 dong la thay ngay (khong doi chay game)
 
 
+## Vẽ khung lưới và đầu từng unit sẽ được xếp (chỉ editor/preview).
 func _draw() -> void:
 	if not (Engine.is_editor_hint() or force_preview) or not preview_in_editor:
 		return
@@ -425,7 +394,7 @@ func _draw() -> void:
 		_draw_marker(e["area"], e["tile"], e["stats"], e["explicit"])
 
 
-## Khung luoi cua 1 vung (+ duong ke tung O).
+## Khung lưới của một vùng (+ đường kẻ từng ô).
 func _draw_area(area: PlayArea) -> void:
 	var rect := _area_rect(area)
 	draw_rect(Rect2(to_local(rect.position), rect.size), PREVIEW_AREA_COLOR, false, 1.0)
@@ -439,7 +408,7 @@ func _draw_area(area: PlayArea) -> void:
 		draw_line(to_local(Vector2(rect.position.x, y)), to_local(Vector2(rect.end.x, y)), PREVIEW_TILE_COLOR, 1.0)
 
 
-## Dau 1 unit: khung = VUNG BAM CHUOT cua unit do, mau theo rarity.
+## Đầu một unit: khung = vùng bấm chuột của unit đó, màu theo rarity.
 func _draw_marker(area: PlayArea, tile: Vector2i, stats: UnitStats, explicit: bool) -> void:
 	var center := to_local(_tile_center(area, tile))
 	var color := _preview_color(stats)
@@ -449,8 +418,7 @@ func _draw_marker(area: PlayArea, tile: Vector2i, stats: UnitStats, explicit: bo
 	draw_circle(center, 2.5, color)
 
 
-## Gia lap viec xep unit -> danh sach [{area, tile, stats, explicit}] theo DUNG thu
-## tu `_ready` se xep (xep tay truoc, roi den xep nhanh). Dung cho _draw.
+## Giả lập việc xếp unit -> danh sách [{area, tile, stats, explicit}] theo đúng thứ tự `_ready` sẽ xếp (xếp tay trước, rồi đến xếp nhanh). Dùng cho _draw.
 func _simulate() -> Array:
 	_sim_occ = {}
 	var rows: Array = []
@@ -473,30 +441,30 @@ func _simulate() -> Array:
 	return out
 
 
+## Ô trong bản giả lập preview đã có unit chưa.
 func _sim_occupied(area: PlayArea, tile: Vector2i) -> bool:
 	var used: Dictionary = _sim_occ.get(area, {})
 	return used.has(tile)
 
 
+## Đánh dấu một ô đã có unit trong bản giả lập preview.
 func _sim_mark(area: PlayArea, tile: Vector2i) -> void:
 	var used: Dictionary = _sim_occ.get(area, {})
 	used[tile] = true
 	_sim_occ[area] = used
 
 
-## Vung chu nhat cua luoi theo toa do THE GIOI (giong PlayArea.get_area_rect, nhung
-## khong goi PlayArea vi script do khong chay trong editor).
+## Vùng chữ nhật của lưới theo toạ độ thế giới (giống PlayArea.get_area_rect, nhưng không gọi PlayArea vì script đó không chạy trong editor).
 func _area_rect(area: PlayArea) -> Rect2:
 	return Rect2(area.grid.global_position, Vector2(area.grid.size) * Vector2(area.tile_size))
 
 
-## Tam 1 O theo toa do THE GIOI (giong PlayArea.get_global_from_tile).
+## Tâm một ô theo toạ độ thế giới (giống PlayArea.get_global_from_tile).
 func _tile_center(area: PlayArea, tile: Vector2i) -> Vector2:
 	return area.grid.global_position + Vector2(tile) * Vector2(area.tile_size) + Vector2(area.tile_size) * 0.5
 
 
-## Mau dau unit theo rarity (lay tu bang PRESETS cua OutlineHighlighter cho khop
-## mau vien luc hover).
+## Màu đầu unit theo rarity (lấy từ bảng PRESETS của OutlineHighlighter cho khớp màu viền lúc hover).
 func _preview_color(stats: UnitStats) -> Color:
 	if stats == null:
 		return Color.WHITE

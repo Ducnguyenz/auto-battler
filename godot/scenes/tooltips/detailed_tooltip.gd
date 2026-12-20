@@ -1,22 +1,17 @@
 class_name DetailedTooltip
 extends VBoxContainer
-## Tooltip CHI TIET (S02E14): icon + ten + mo ta + cac dong chi so.
-##
-## Dung cho item (tui do / shop / icon tren unit) va trait. Khoa hoc chi co
-## icon + ten + description; ban nay them phan `details` de hien luon chi so /
-## hieu ung cua item (du lieu da co san trong Item, khong phai viet tay).
-##
-## Khong phai scene: dung tu TooltipHandler.make_item_tooltip() /
-## make_trait_tooltip(). Nho vay them loai tooltip moi chi can tao data.
+## Tooltip chi tiết: icon + tên + mô tả + các dòng chỉ số.
+## Dùng cho item (túi đồ/shop/icon trên unit) và trait. Thêm phần `details` để hiện luôn chỉ số/hiệu ứng của item.
+## Không phải scene: dùng từ TooltipHandler.make_item_tooltip()/make_trait_tooltip() nên thêm loại tooltip mới chỉ cần tạo data.
 
-const FONT := preload("res://assets/fonts/m5x7.ttf")
+const FONT := preload("res://assets/fonts/VT323-Regular.ttf")
 
 const TITLE_COLOR := Color(1.0, 0.84, 0.32)
 const DESC_COLOR := Color(0.78, 0.80, 0.84)
 const MIN_WIDTH := 160.0
 
 
-## Du lieu 1 tooltip chi tiet. `details` la BBCode (moi dong 1 y).
+## Dữ liệu một tooltip chi tiết. `details` là BBCode (mỗi dòng một ý).
 class DetailedTooltipData:
 	var texture: Texture2D
 	var title := ""
@@ -25,9 +20,7 @@ class DetailedTooltipData:
 	var min_size_x := 0.0
 
 
-## Du lieu tooltip. Gan TRUC TIEP cung duoc (giong ban cuoi cua khoa hoc:
-## `new_tooltip.tooltip_data = data`), khong bat buoc goi setup() — setter tu
-## refresh khi node da build xong, con chua add_child thi _ready() se refresh.
+## Dữ liệu tooltip. Gán trực tiếp cũng được, không bắt buộc gọi setup() — setter tự refresh khi node đã build xong, còn chưa add_child thì _ready() sẽ refresh.
 var tooltip_data: DetailedTooltipData: set = _set_tooltip_data
 
 var _built := false
@@ -37,18 +30,19 @@ var _description: RichTextLabel
 var _details: RichTextLabel
 
 
+## Dựng giao diện và áp dữ liệu hiện tại.
 func _ready() -> void:
 	_build()
 	_refresh()
 
 
+## Khi dữ liệu đổi thì làm mới hiển thị.
 func _set_tooltip_data(value: DetailedTooltipData) -> void:
 	tooltip_data = value
 	_refresh()
 
 
-## Giong `setup(data, min_x)` cua khoa hoc: `min_x` = be rong toi thieu cua
-## phan mo ta (trait can rong hon item de khong bi ngat dong xau).
+## `min_x` = bề rộng tối thiểu của phần mô tả (trait cần rộng hơn item để không bị ngắt dòng xấu).
 func setup(data: DetailedTooltipData, min_x := 0.0) -> void:
 	if data != null and min_x > 0.0:
 		data.min_size_x = min_x
@@ -57,6 +51,7 @@ func setup(data: DetailedTooltipData, min_x := 0.0) -> void:
 	_refresh()
 
 
+## Dựng header (icon + tên) và hai khối mô tả/chi tiết một lần duy nhất.
 func _build() -> void:
 	if _built:
 		return
@@ -78,6 +73,7 @@ func _build() -> void:
 	header.add_child(_icon)
 
 	_title = Label.new()
+	_title.add_theme_font_override("font", FONT)
 	_title.add_theme_font_size_override("font_size", 24)
 	_title.add_theme_color_override("font_color", TITLE_COLOR)
 	_title.add_theme_color_override("font_outline_color", Color.BLACK)
@@ -92,6 +88,7 @@ func _build() -> void:
 	add_child(_details)
 
 
+## Tạo một RichTextLabel cấu hình sẵn (BBCode, tự xuống dòng, tự khớp chiều cao).
 func _make_rich_text(color: Color) -> RichTextLabel:
 	var label := RichTextLabel.new()
 	label.bbcode_enabled = true
@@ -105,6 +102,7 @@ func _make_rich_text(color: Color) -> RichTextLabel:
 	return label
 
 
+## Đổ dữ liệu vào icon/tên/mô tả/chi tiết và đặt bề rộng tối thiểu.
 func _refresh() -> void:
 	if not _built or tooltip_data == null:
 		return

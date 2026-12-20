@@ -9,9 +9,9 @@
 
 [resource]
 script = ExtResource("1_trait")
-name = "Human"
+name = "Con Người"
 icon = ExtResource("2_coin")
-description = "Resilient and disciplined, humans gain Max Health and Starting Mana."
+description = "Con người kiên cường và kỷ luật, nhận thêm Máu Tối Đa và Mana Khởi Đầu."
 levels = 3
 unit_requirements = Array[int]([2, 4, 6])
 trait_bonuses = Array[ExtResource("3_gwd0b")]([ExtResource("4_w1ub2"), ExtResource("5_wfru4"), ExtResource("6_rb0m8")])

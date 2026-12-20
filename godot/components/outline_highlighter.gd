@@ -1,58 +1,40 @@
 @tool
 class_name OutlineHighlighter
 extends Node
-## Vien cho unit: tu theo rarity + highlight khi hover/chon/keo tha
-## (chuan ep03: highlight() / clear_highlight()).
-##
-## BAN MOI KHONG DUNG CanvasGroup nua. Ly do: CanvasGroup luon ton 1 pass
-## offscreen MOI unit MOI frame, ke ca khi khong hover — do duoc ~6.4ms/unit
-## (may khong GPU, 121 unit ~= 827ms). Thay bang:
-##   - "Visuals" chi con la Node2D thuong.
-##   - Them 1 Sprite2D "Outline" (show_behind_parent = true, nam SAU "Skin"):
-##     sprite nay ve vien + glow bang cach tap chinh texture cua no
-##     (shader sprite_outline.gdshader) trong 1 vung region mo rong `pad` pixel,
-##     nen ve duoc vien RA NGOAI sprite ma khong can group.
-##   - Moi diem tap mau deu bi gioi han trong frame that (frame_rect) -> khong
-##     lem mau sang frame ben canh trong sheet.
-##   - Sprite vien AN khi khong dung -> binh thuong ton 0 chi phi.
-##
-## Cach dung:
-##   1. Unit: Visuals (Node2D) > Skin (Sprite2D) + Outline (Sprite2D, show_behind_parent)
-##   2. Keo `skin` + `outline` vao node nay (de trong thi tu tim
-##      "../Visuals/Skin" va "../Visuals/Outline").
-##   3. Keo file sprite_outline.gdshader vao `shader`.
-##   4. Trong code Unit:  $OutlineHighlighter.apply_stats(stats)
-##   5. Hover/chon:  $OutlineHighlighter.highlight()  /  .clear_highlight()
-##   6. Mua/gop unit:  $OutlineHighlighter.flash()
+## Viền cho unit: tự theo rarity + highlight khi hover/chọn/kéo-thả (highlight()/clear_highlight()).
+## Không dùng CanvasGroup (tốn một pass offscreen mỗi unit mỗi frame kể cả khi không hover).
+## Thay bằng: "Visuals" chỉ là Node2D thường; thêm Sprite2D "Outline" (show_behind_parent, nằm sau "Skin") vẽ viền + glow bằng cách táp chính texture của nó trong vùng region mở rộng `pad` pixel;
+## mọi điểm táp màu bị giới hạn trong frame thật nên không lem sang frame bên cạnh. Sprite viền ẩn khi không dùng nên bình thường tốn 0 chi phí.
+## Cách dùng: kéo `skin` + `outline` vào node này (để trống thì tự tìm ../Visuals/Skin và ../Visuals/Outline), kéo shader vào `shader`, rồi gọi apply_stats/highlight/clear_highlight/flash.
 
-## Sprite2D cua nhan vat — nguon texture / region / flip / vi tri cho vien.
+## Sprite2D nhân vật — nguồn texture/region/flip/vị trí cho viền.
 @export var skin: Sprite2D
-## Sprite2D ve vien (nam sau Skin trong cay).
+## Sprite2D vẽ viền (nằm sau Skin trong cây).
 @export var outline: Sprite2D
+## Shader vẽ viền/glow (`sprite_outline.gdshader`).
 @export var shader: Shader
+## Độ hiếm quyết định màu viền mặc định.
 @export var rarity: UnitStats.Rarity = UnitStats.Rarity.COMMON : set = set_rarity
-## Tat vien mac dinh (khong hien gi cho den khi highlight() hoac apply_stats()).
-## Bat = hien vien rarity ngay khi vao game (nhu cu). Tat di de cac component
-## khac (hover/chon/keo) tu quyet dinh khi nao hien.
+## Tắt = không hiện viền cho đến khi gọi `highlight()` hoặc `apply_stats()`.
+## Bật = hiện viền rarity ngay khi vào game.
 @export var show_on_ready := false
-## Vien khi highlight (hover/chon), mac dinh trang. De trong = giu mau rarity.
+## Màu viền khi highlight (hover/chọn), mặc định trắng.
 @export var highlight_color := Color(1, 1, 1, 1)
-## true = highlight giu mau rarity (chi tang boost), false = doi sang highlight_color.
+## true = highlight giữ màu rarity (chỉ tăng độ mạnh), false = đổi sang `highlight_color`.
 @export var highlight_use_rarity := true
-## Do day vien khi highlight (pixel MAN HINH). -1 = giu nguyen cua rarity.
+## Độ dày viền khi highlight (pixel màn hình). -1 = giữ độ dày của rarity.
 @export_range(-1, 8) var highlight_thickness := -1
-## Cuong do vien khi highlight (nhan voi boost hien tai).
+## Cường độ viền khi highlight (nhân với boost hiện tại).
 @export var highlight_boost := 1.8
-## Moi pixel sprite bang bao nhieu pixel man hinh (unit scale 2 -> 2).
-## Chi dung de quy doi `highlight_thickness` (pixel man hinh -> pixel sprite);
-## con thickness/glow_size trong PRESETS da tinh bang PIXEL SPRITE.
+## Một pixel sprite bằng bao nhiêu pixel màn hình (unit tỉ lệ 2).
+## Chỉ dùng quy đổi `highlight_thickness`; thickness/glow_size trong PRESETS đã tính bằng pixel sprite.
 @export var pixel_scale := 2.0
-## Vung region cua sprite vien mo rong toi da bao nhieu pixel sprite.
+## Vùng region của sprite viền mở rộng tối đa bao nhiêu pixel sprite.
 @export_range(1, 16) var max_pad := 8
+## Ngẫu nhiên pha hiệu ứng viền khi áp dụng.
 @export var randomize_phase := true
 
-## thickness / glow_size tinh theo PIXEL SPRITE. Mau vien sang hon mau rarity trong UnitStats
-## (mau do toi, hop lam nen the). Muon doi mau thi sua o day.
+## thickness / glow_size tính theo pixel sprite. Màu viền sáng hơn màu rarity trong UnitStats. Muốn đổi màu thì sửa ở đây.
 const PRESETS := {
 	UnitStats.Rarity.COMMON: {
 		"color_a": Color("b7e8c9"), "color_b": Color("b7e8c9"),
@@ -101,6 +83,7 @@ var _saved_color_a := Color.WHITE
 var _saved_color_b := Color.WHITE
 var _saved_thickness := 0
 
+## Tự tìm Skin/Outline nếu chưa gán và áp viền ban đầu nếu cần.
 func _ready() -> void:
 	if skin == null:
 		skin = get_node_or_null("../Visuals/Skin") as Sprite2D
@@ -115,31 +98,30 @@ func _ready() -> void:
 	else:
 		set_process(false)
 
-## Vien chay theo frame animation cua Skin -> dong bo lai khi dang hien.
+## Viền chạy theo frame animation của Skin -> đồng bộ lại khi đang hiện.
 func _process(_delta: float) -> void:
 	if outline != null and outline.visible:
 		_sync()
 
+## Áp viền theo độ hiếm của stats (setter tự áp dụng, luôn hiện kể cả khi show_on_ready tắt).
 func apply_stats(stats: UnitStats) -> void:
 	rarity = stats.rarity  # setter tu ap dung (luon hien, bat ke show_on_ready)
 
+## Đặt độ hiếm và áp lại viền nếu đang hiện.
 func set_rarity(value: UnitStats.Rarity) -> void:
 	rarity = value
 	if is_node_ready() and (show_on_ready or _material != null):
 		_apply()
 
-## Bat vien highlight (hover/chon/keo) — chuan ep03.
-## Mac dinh GIU mau rarity, chi tang boost (sang manh theo mau von co).
-## Muon doi sang mau khac (vd trang cho o trong) thi tat highlight_use_rarity.
-## Tu tao material neu chua co (khi show_on_ready = false).
+## Bật viền highlight (hover/chọn/kéo). Mặc định giữ màu rarity, chỉ tăng boost;
+## muốn đổi sang màu khác (ví dụ trắng cho ô trống) thì tắt highlight_use_rarity. Tự tạo material nếu chưa có.
 func highlight() -> void:
 	if _highlighted:
 		return
 	_ensure_material()
 	if _material == null:
 		return
-	# Chua co vien rarity (show_on_ready = false) -> dung mau rarity truoc
-	# roi moi highlight, de clear_highlight co cai ma tra ve.
+	# Chưa có viền rarity (show_on_ready = false) -> dùng màu rarity trước rồi mới highlight, để clear_highlight có cái mà trả về.
 	if _material.get_shader_parameter("color_a") == null:
 		_apply()
 		if _material.get_shader_parameter("color_a") == null:
@@ -157,8 +139,7 @@ func highlight() -> void:
 	_show()
 	set_boost(highlight_boost)
 
-## Tat highlight, TAT HAN vien (khong tra ve rarity).
-## Muon ve vien rarity thi goi apply_stats() hoac set_rarity().
+## Tắt highlight, tắt hẳn viền (không trả về rarity). Muốn về viền rarity thì gọi apply_stats() hoặc set_rarity().
 func clear_highlight() -> void:
 	if _material == null or not _highlighted:
 		return
@@ -169,7 +150,7 @@ func clear_highlight() -> void:
 	_boost = 1.0
 	_hide()
 
-## Doi cuong do vien, co chuyen muot. 1.0 = binh thuong.
+## Đổi cường độ viền, có chuyển mượt. 1.0 = bình thường.
 func set_boost(value: float, duration := 0.12) -> void:
 	if _material == null:
 		_boost = value
@@ -183,7 +164,7 @@ func set_boost(value: float, duration := 0.12) -> void:
 	_tween = create_tween()
 	_tween.tween_method(func(v: float): _material.set_shader_parameter("boost", v), from, value, duration)
 
-## Chop sang roi ve lai (khi mua, gop, len cap...).
+## Chớp sáng rồi về lại (khi mua, gộp, lên cấp…).
 func flash(peak := 2.5, duration := 0.35) -> void:
 	if _material == null:
 		return
@@ -193,6 +174,7 @@ func flash(peak := 2.5, duration := 0.35) -> void:
 	_tween.tween_method(func(v: float): _material.set_shader_parameter("boost", v), peak, _boost, duration)\
 		.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
 
+## Đảm bảo đã có material vẽ viền; báo lỗi nếu thiếu outline/shader.
 func _ensure_material() -> void:
 	if outline == null or shader == null:
 		push_warning("OutlineHighlighter: thieu `outline` (Sprite2D) hoac `shader`.")
@@ -202,13 +184,13 @@ func _ensure_material() -> void:
 		_material.shader = shader
 		outline.material = _material
 
+## Áp thông số viền hiện tại (màu/độ dày/glow) lên material rồi hiện.
 func _apply() -> void:
 	_ensure_material()
 	if _material == null:
 		return
 	var p: Dictionary = PRESETS[rarity]
-	# thickness/glow_size trong PRESETS tinh bang PIXEL SPRITE (1 pixel sprite =
-	# `pixel_scale` pixel man hinh), giong ban cu -> nhin y nhu truoc.
+	# thickness/glow_size trong PRESETS tính bằng pixel sprite (một pixel sprite = `pixel_scale` pixel màn hình) -> nhìn y như trước.
 	var thickness_px := maxi(1, roundi(float(p["thickness"])))
 	var glow_px := maxf(float(p["glow_size"]), 1.0)
 
@@ -222,7 +204,7 @@ func _apply() -> void:
 	_material.set_shader_parameter("phase", _phase)
 	_show()
 
-## Hien vien + dong bo region/frame cho khop frame hien tai cua Skin.
+## Hiện viền + đồng bộ region/frame cho khớp frame hiện tại của Skin.
 func _show() -> void:
 	if outline == null:
 		return
@@ -230,6 +212,7 @@ func _show() -> void:
 	outline.visible = true
 	set_process(true)
 
+## Ẩn viền.
 func _hide() -> void:
 	if outline != null:
 		outline.material = null
@@ -237,7 +220,7 @@ func _hide() -> void:
 	_material = null
 	set_process(false)
 
-## Mo rong region them `pad` pixel sprite de vien/glow ve duoc ra ngoai sprite.
+## Mở rộng region thêm `pad` pixel sprite để viền/glow vẽ được ra ngoài sprite.
 func _pad_px() -> int:
 	var thickness := 1
 	var glow := 0.0
@@ -250,6 +233,7 @@ func _pad_px() -> int:
 			glow = float(g)
 	return clampi(thickness + ceili(glow) + 1, 1, max_pad)
 
+## Đồng bộ transform/region của sprite viền theo Skin hiện tại.
 func _sync() -> void:
 	if skin == null or outline == null or skin.texture == null:
 		return
@@ -259,14 +243,12 @@ func _sync() -> void:
 	outline.texture = skin.texture
 	outline.flip_h = skin.flip_h
 	outline.flip_v = skin.flip_v
-	# Copy ca transform (vi tri + goc + scale): Skin bi nghieng khi keo/chay
-	# (VelocityBasedRotation) nen vien phai nghieng theo, khong thi lech.
+	# Copy cả transform (vị trí + góc + scale): Skin bị nghiêng khi kéo/chạy (VelocityBasedRotation) nên viền phải nghiêng theo, không thì lệch.
 	outline.transform = skin.transform
 	outline.offset = skin.offset
 	var frame := skin.region_rect if skin.region_enabled else Rect2(Vector2.ZERO, tex_size)
 	var pad := float(_pad_px())
-	# Region cua sprite vien = frame + pad moi ben. Pixel ngoai frame la trong
-	# suot va duoc shader dung lam cho ve vien.
+	# Region của sprite viền = frame + pad mỗi bên. Pixel ngoài frame là trong suốt và được shader dùng làm chỗ vẽ viền.
 	outline.region_enabled = true
 	outline.region_rect = Rect2(frame.position - Vector2(pad, pad), frame.size + Vector2(pad, pad) * 2.0)
 	if _material != null:

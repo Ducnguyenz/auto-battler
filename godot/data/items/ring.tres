@@ -16,8 +16,8 @@ value = SubResource("Resource_pvn4c")
 
 [resource]
 script = ExtResource("4_04y6b")
-name = "Ring"
+name = "Nhẫn"
 id = &"ring"
-description = "Magic ring."
+description = "Nhẫn phép thuật."
 icon = ExtResource("1_pvn4c")
 modifiers = Array[ExtResource("2_lnhuh")]([SubResource("Resource_lnhuh")])

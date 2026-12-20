@@ -1,30 +1,27 @@
 class_name UnitGrid
 extends Node2D
-## Luoi o don gian: giu "o nao co unit, o nao trong".
-##
-## Gia tri trong `units` la UnitRec (DU LIEU), khong phai node: unit tren ban duoc
-## ve bang MultiMesh (components/unit_field.gd) — xem components/unit_rec.gd.
-## Node that (scenes/unit/unit.tscn) de danh cho giai doan tran dau. Khi record co
-## node that, luoi nghe `tree_exited` de tu nha o neu node bi xoa truc tiep (ep10).
+## Lưới ô đơn giản: giữ "ô nào có unit, ô nào trống".
+## Giá trị trong `units` là UnitRec (dữ liệu), không phải node: unit trên bàn được vẽ bằng MultiMesh (xem unit_rec.gd).
+## Node thật (unit.tscn) để dành cho giai đoạn trận đấu. Khi record có node thật, lưới nghe `tree_exited` để tự nhả ô nếu node bị xoá trực tiếp.
 
 signal unit_grid_changed
 
-## So o theo 2 chieu (vd Vector2i(10, 2) = bench 10 o x 2 hang)
+## Số ô theo hai chiều (ví dụ Vector2i(10, 2) = bench 10 ô × 2 hàng).
 @export var size: Vector2i
 
-## Vector2i (o) -> UnitRec, hoac null neu o trong.
+## Vector2i (ô) -> UnitRec, hoặc null nếu ô trống.
 var units: Dictionary
 
-## S02E15 Bugfix 4: Cac o dang duoc giu cho cho unit dang keo
-## de tranh viec mua tu shop hoac sinh unit moi chiem mat cho cu.
+## Các ô đang được giữ chỗ cho unit đang kéo để tránh việc mua từ shop hoặc sinh unit mới chiếm mất chỗ cũ.
 var _reserved_tiles: Array[Vector2i] = []
 
-## UnitRec -> [node that, Callable] cho cac record dang co `rec.unit`.
+## UnitRec -> [node thật, Callable] cho các record đang có `rec.unit`.
 
-## Chi ton tai khi giai doan tran dau gan node that vao record; binh thuong rong.
+## Chỉ tồn tại khi giai đoạn trận đấu gán node thật vào record; bình thường rỗng.
 var _tree_watches := {}
 
 
+## Khởi tạo mọi ô về trống và nối theo dõi thay đổi lưới.
 func _ready() -> void:
 	units.clear()
 	for i in size.x:
@@ -32,11 +29,11 @@ func _ready() -> void:
 			units[Vector2i(i, j)] = null
 
 
-## Dat 1 record vao o chi dinh (khong kiem tra trong/o hop le)
+## Đặt một record vào ô chỉ định (không kiểm tra trống/ô hợp lệ).
 func add_unit(tile: Vector2i, rec: UnitRec) -> void:
 	if rec != null and rec.tile.x >= 0 and rec.tile != tile \
 		and units.get(rec.tile, null) == rec:
-		# Goi lai ma quen remove_unit: don o cu de khong con 2 o cung giu 1 record.
+		# Gọi lại mã cũ remove_unit: dọn ô cũ để không còn hai ô cùng giữ một record.
 		units[rec.tile] = null
 	units[tile] = rec
 	_reserved_tiles.erase(tile)
@@ -46,12 +43,12 @@ func add_unit(tile: Vector2i, rec: UnitRec) -> void:
 	unit_grid_changed.emit()
 
 
-## Bo 1 record khoi luoi (khi unit da duoc keo ra / bi thu hoi)
+## Bỏ một record khỏi lưới (khi unit đã được kéo ra / bị thu hồi).
 func remove_unit(rec: UnitRec) -> void:
 	if rec == null:
 		return
 	_unwatch_unit(rec)
-	# Duong tat: record nho o cua no -> khoi phai quet ca luoi.
+	# Đường tắt: record nhớ ô của nó -> khỏi phải quét cả lưới.
 	if rec.tile.x >= 0 and units.get(rec.tile, null) == rec:
 		units[rec.tile] = null
 		rec.tile = Vector2i(-1, -1)
@@ -65,8 +62,7 @@ func remove_unit(rec: UnitRec) -> void:
 			break
 
 
-## Goi lai khi `rec.unit` vua duoc gan / go (UnitRec tu goi), hoac sau khi dat
-## record vao luoi. Khong quet toan luoi moi frame: chi noi 1 signal theo o.
+## Gọi lại khi `rec.unit` vừa được gán/gỡ (UnitRec tự gọi), hoặc sau khi đặt record vào lưới. Không quét toàn lưới mỗi frame: chỉ nối một signal theo ô.
 func sync_unit_watch(rec: UnitRec) -> void:
 	_unwatch_unit(rec)
 	if rec == null or rec.unit == null or not is_instance_valid(rec.unit):
@@ -80,7 +76,7 @@ func sync_unit_watch(rec: UnitRec) -> void:
 		rec.unit.tree_exited.connect(cb)
 
 
-## O hien tai cua record (duong tat `rec.tile`, fallback quet khi can).
+## Ô hiện tại của record (đường tắt `rec.tile`, fallback quét khi cần).
 func _tile_of(rec: UnitRec) -> Vector2i:
 	if rec == null:
 		return Vector2i(-1, -1)
@@ -92,6 +88,7 @@ func _tile_of(rec: UnitRec) -> Vector2i:
 	return Vector2i(-1, -1)
 
 
+## Ngắt theo dõi tree_exited của một record.
 func _unwatch_unit(rec: UnitRec) -> void:
 	if rec == null or not _tree_watches.has(rec):
 		return
@@ -103,8 +100,7 @@ func _unwatch_unit(rec: UnitRec) -> void:
 	_tree_watches.erase(rec)
 
 
-## Node that bi xoa truc tiep (khong qua UnitSpawner.despawn) -> nha o ngay,
-## giong ep10. Chi nha khi node thuc su bi xoa, khong nha khi chi reparent.
+## Node thật bị xoá trực tiếp (không qua UnitSpawner.despawn) -> nhả ô ngay. Chỉ nhả khi node thực sự bị xoá, không nhả khi chỉ reparent.
 func _on_unit_tree_exited(rec: UnitRec, tile: Vector2i) -> void:
 	if rec == null or units.get(tile, null) != rec:
 		_unwatch_unit(rec)
@@ -122,44 +118,48 @@ func _on_unit_tree_exited(rec: UnitRec, tile: Vector2i) -> void:
 	rec.unit = null
 	unit_grid_changed.emit()
 
-## O nay da co unit chua (hoac dang bi giu cho do dang keo)?
+## Ô này đã có unit chưa (hoặc đang bị giữ chỗ do đang kéo)?
 func is_tile_occupied(tile: Vector2i) -> bool:
 	return units.get(tile, null) != null or _reserved_tiles.has(tile)
 
 
+## Giữ chỗ một ô cho unit đang kéo.
 func reserve_tile(tile: Vector2i) -> void:
 	if not _reserved_tiles.has(tile):
 		_reserved_tiles.append(tile)
 
 
+## Nhả chỗ đã giữ của một ô.
 func unreserve_tile(tile: Vector2i) -> void:
 	_reserved_tiles.erase(tile)
 
 
+## Ô đang được giữ chỗ cho unit đang kéo không.
 func is_tile_reserved(tile: Vector2i) -> bool:
 	return _reserved_tiles.has(tile)
 
 
+## Nhả toàn bộ chỗ đã giữ.
 func clear_reservations() -> void:
 	_reserved_tiles.clear()
 
 
-## Unit dang nam o o nay (null neu trong).
+## Unit đang nằm ở ô này (null nếu trống).
 func get_unit_at(tile: Vector2i) -> UnitRec:
 	return units.get(tile, null) as UnitRec
 
-## Luoi da day chua?
+## Lưới đã đầy chưa?
 func is_grid_full() -> bool:
 	return units.keys().all(is_tile_occupied)
 
-## O trong dau tien
+## Ô trống đầu tiên.
 func get_first_empty_tile() -> Vector2i:
 	for tile: Vector2i in units:
 		if not is_tile_occupied(tile):
 			return tile
 	return Vector2i(-1, -1)
 
-## Toan bo unit dang nam trong luoi
+## Toàn bộ unit đang nằm trong lưới.
 func get_all_units() -> Array[UnitRec]:
 	var out: Array[UnitRec] = []
 	for u in units.values():

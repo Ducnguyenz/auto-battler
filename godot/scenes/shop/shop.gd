@@ -1,40 +1,28 @@
 class_name Shop
 extends Control
-## SHOP — cot ben phai man hinh, kieu ep8: VANG + 5 the + cum nut phang.
-##
-## UI nam trong `shop.tscn` (GoldPanel, GoldLabel, GoldIcon, Cards/Card0..4,
-## Reroll, XpButton, XpBar, Lock) -> chinh vi tri / size / font / text truc
-## tiep trong Inspector. Script chi lo du lieu: roll, mua, khoa shop,
-## cap nhat vang/XP/level.
-## CardView / PixelButton / XpBar tu dung node con ben trong (label/icon/nen);
-## phan khung, vi tri, size va cac property @export chinh duoc trong scene.
-##
-## 5 the la 5 CardView DUNG LAI (set_unit), khong instantiate/queue_free moi lan
-## roll -> roll khong sinh rac, khong giat.
-##
-## LUU Y tier 4: 5 the chi la so o hien thi, KHONG phai gioi han so ban.
-## Muon ghep 1 unit tier 4 can 27 ban cung loai trong be tuong; chinh
-## `UnitStats.pool_count` (mac dinh 30) chu khong phai tang so CardView.
-##
-## Be tuong la ShopPool (data/shop/shop_pool.gd): mua -> mat 1 ban, ban unit
-## -> tra lai 1 ban (SellPlace.unit_sold -> return_unit), het do hiem -> lay dai.
-##
-## Khoa shop: khoa = KHONG tu doi tuong khi sang vong moi (on_round_start).
-## Doi thuong (tra vang) van bam duoc — giong TFT.
-##
-## TIEN: moi so tien deu la "so roi icon xu" (chip vang, gia reroll, gia +XP, gia the).
+## Shop — cột bên phải màn hình: vàng + 5 thẻ + cụm nút phẳng.
+## UI nằm trong shop.tscn (GoldPanel, GoldLabel, GoldIcon, Cards/Card0..4, Reroll, XpButton, XpBar, Lock); vị trí/size/font/text chỉnh trực tiếp trong Inspector. Script chỉ lo dữ liệu: làm mới, mua, khoá shop, cập nhật vàng/XP/level.
+## 5 thẻ là 5 CardView dùng lại (set_unit), không instantiate/queue_free mỗi lần làm mới -> không sinh rác, không giật.
+## Lưu ý tier 4: 5 thẻ chỉ là số ô hiển thị, không phải giới hạn số bản. Muốn ghép một unit tier 4 cần 27 bản cùng loại trong bể tướng; chỉnh `UnitStats.pool_count` (mặc định 30) chứ không tăng số CardView.
+## Bể tướng là ShopPool: mua -> mất một bản, bán unit -> trả lại một bản, hết độ hiếm -> lấy đại.
+## Khoá shop: khoá = không tự đổi thẻ khi sang vòng mới (on_round_start). Đổi thưởng (trả vàng) vẫn bấm được — giống TFT.
+## Tiền: mỗi số tiền đều là "số rồi icon xu" (chip vàng, giá làm mới, giá +XP, giá thẻ).
 
 signal unit_bought(stats: UnitStats)
 signal locked_changed(is_locked: bool)
 signal rolled
 
-# --- Icon khoa (icon +XP / gia tien nam trong PixelButton cua scene).
+# --- Icon khoá (icon +XP / giá tiền nằm trong PixelButton của scene).
 const PADLOCK := preload("res://assets/ui/padlock.png")
 const PADLOCK_OPEN := preload("res://assets/ui/padlock_open.png")
 
+## Ví vàng/XP/level của người chơi.
 @export var player_stats: PlayerStats
+## Bể tướng để rút thẻ mỗi lần làm mới.
 @export var unit_pool: ShopPool
+## Nơi sinh unit khi mua. Để trống = tự tìm trong scene.
 @export var spawner: UnitSpawner
+## Trạng thái ván đấu; dùng để tự làm mới thẻ đầu vòng mới.
 @export var game_state: GameState:
 	set(value):
 		if game_state == value:
@@ -47,23 +35,25 @@ const PADLOCK_OPEN := preload("res://assets/ui/padlock_open.png")
 			if not game_state.changed.is_connected(_on_game_state_changed):
 				game_state.changed.connect(_on_game_state_changed)
 
-@export_group("Gia")
-## Vang de doi 5 tuong.
+@export_group("Costs")
+## Vàng để làm mới 5 tướng.
 @export var reroll_cost := 2
-## Vang de mua XP.
+## Vàng để mua XP.
 @export var xp_cost := 4
-## So XP nhan duoc.
+## Số XP nhận được mỗi lần mua.
 @export var xp_amount := 4
 
-@export_group("Am thanh")
-## Mua tuong: tam dung coin_drop.
+@export_group("Sounds")
+## Âm thanh khi mua tướng.
 @export var buy_sound: AudioStream = AudioCues.BUY
+## Âm thanh khi làm mới thẻ.
 @export var reroll_sound: AudioStream = AudioCues.REROLL
-## Mua XP: am ngan de giu nut lap khong bi don tieng.
+## Âm mua XP: âm ngắn để giữ nút lặp không bị dồn tiếng.
 @export var xp_sound: AudioStream = AudioCues.XP
+## Âm lên cấp.
 @export var level_up_sound: AudioStream = AudioCues.LEVEL_UP
 
-## Dang khoa shop (giu nguyen the khi sang vong moi).
+## Đang khoá shop (giữ nguyên thẻ khi sang vòng mới).
 var locked := false
 var cards: Array[CardView] = []
 var _last_phase: GameState.Phase = GameState.Phase.PREPARATION
@@ -77,13 +67,14 @@ var _last_phase: GameState.Phase = GameState.Phase.PREPARATION
 
 
 # ---------------------------------------------------------------------------
-# Khoi tao
+# Khởi tạo
 # ---------------------------------------------------------------------------
+## Nối tín hiệu, tự tìm UnitSpawner nếu chưa gán và làm mới 5 thẻ đầu tiên.
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_setup_ui()
 
-	# Keo Shop vao scene la chay: tu tim UnitSpawner neu chua gan.
+	# Kéo Shop vào scene là chạy: tự tìm UnitSpawner nếu chưa gán.
 	if spawner == null:
 		var root := get_tree().current_scene
 		if root != null:
@@ -102,7 +93,7 @@ func _ready() -> void:
 	roll()
 
 
-## Noi tin hieu + chinh style chu cua cac nut nam trong scene.
+## Nối tín hiệu + chỉnh style chữ của các nút nằm trong scene.
 func _setup_ui() -> void:
 	for child in _cards_root.get_children():
 		if child is CardView:
@@ -116,12 +107,11 @@ func _setup_ui() -> void:
 	_xp_btn.pressed.connect(_on_xp_pressed)
 
 	_reroll_btn.subtext = str(reroll_cost)
-	_reroll_btn.tooltip_text = "Reroll 5 champions (%d gold)" % reroll_cost
+	_reroll_btn.tooltip_text = "Làm mới 5 tướng (%d vàng)" % reroll_cost
 	_style_reroll_text()
 
 
-## Chu reroll: vien 1 px, shadow khong lech tren/duoi (offset = 0).
-## Ca chu "reroll" va so vang deu phu dung chieu cao nut.
+## Chữ làm mới: viền 1px, shadow không lệch trên/dưới (offset = 0). Cả chữ "Làm mới" và số vàng đều phủ đúng chiều cao nút.
 func _style_reroll_text() -> void:
 	_reroll_btn._label.add_theme_color_override("font_outline_color", Color.BLACK)
 	_reroll_btn._label.add_theme_constant_override("outline_size", 1)
@@ -137,7 +127,7 @@ func _style_reroll_text() -> void:
 # ---------------------------------------------------------------------------
 # Roll
 # ---------------------------------------------------------------------------
-## Doi toan bo 5 the (tra bai chua mua ve be tuong truoc).
+## Đổi toàn bộ 5 thẻ (trả bài chưa mua về bể tướng trước).
 func roll() -> void:
 	if player_stats == null or unit_pool == null:
 		return
@@ -152,8 +142,7 @@ func roll() -> void:
 	rolled.emit()
 
 
-## Dau vong moi: tu doi tuong mien phi, TRU KHI dang khoa shop.
-## (Giai doan tran dau se goi ham nay luc bat dau vong.)
+## Đầu vòng mới: tự đổi thẻ miễn phí, trừ khi đang khoá shop. (Giai đoạn trận đấu sẽ gọi hàm này lúc bắt đầu vòng.)
 func on_round_start() -> void:
 	if locked:
 		_on_lock_toggled(false)
@@ -161,6 +150,7 @@ func on_round_start() -> void:
 	roll()
 
 
+## Gắn GameState từ spawner/handler nếu chưa được gán sẵn.
 func _setup_game_state() -> void:
 	if game_state == null:
 		if spawner != null and spawner.game_state != null:
@@ -188,6 +178,7 @@ func _setup_game_state() -> void:
 			connect_battle_handler(bh)
 
 
+## Gắn một BattleHandler để nghe kết quả trận và tự làm mới thẻ sau trận.
 func connect_battle_handler(handler: BattleHandler) -> void:
 	if handler == null:
 		return
@@ -197,6 +188,7 @@ func connect_battle_handler(handler: BattleHandler) -> void:
 		handler.battle_resolved.connect(_on_battle_resolved)
 
 
+## Trận kết thúc: sang vòng chuẩn bị thì xử lý đầu vòng (làm mới nếu không khoá).
 func _on_battle_resolved(_result: GameState.BattleResult, _summary: Dictionary) -> void:
 	if _last_phase == GameState.Phase.PREPARATION:
 		return
@@ -204,6 +196,7 @@ func _on_battle_resolved(_result: GameState.BattleResult, _summary: Dictionary) 
 	on_round_start()
 
 
+## GameState đổi phase: vừa kết thúc trận thì xử lý đầu vòng mới.
 func _on_game_state_changed() -> void:
 	if game_state == null:
 		return
@@ -215,19 +208,20 @@ func _on_game_state_changed() -> void:
 		on_round_start()
 
 
-## Tra 1 unit vua ban ve be tuong (noi voi SellPlace.unit_sold).
-## Tham so `_gold` la de khop chu ky tin hieu unit_sold(rec, gold).
+## Trả một unit vừa bán về bể tướng (nối với SellPlace.unit_sold). Tham số `_gold` chỉ để khớp chữ ký tín hiệu unit_sold(rec, gold).
 func return_unit(rec: UnitRec, _gold: int = 0) -> void:
 	if rec == null or unit_pool == null:
 		return
 	unit_pool.add_unit(rec.stats)
 
 
+## Rút một tướng từ bể theo tỉ lệ độ hiếm của level hiện tại.
 func _draw_unit() -> UnitStats:
 	var rarity := player_stats.get_random_rarity_for_level()
 	return unit_pool.take_random(rarity)
 
 
+## Trả các thẻ chưa bán về bể trước khi làm mới.
 func _put_back_unbought() -> void:
 	if unit_pool == null:
 		return
@@ -237,20 +231,21 @@ func _put_back_unbought() -> void:
 
 
 # ---------------------------------------------------------------------------
-# Nut
+# Nút
 # ---------------------------------------------------------------------------
+## Bấm thẻ: mua tướng (sinh unit trước khi trừ vàng để hết chỗ thì không mất tiền oan).
 func _on_card_pressed(card: CardView) -> void:
 	if player_stats == null or card == null or not card.is_available():
 		return
-	# S02E15 Bugfix 4: Dang keo unit thi khong cho phep mua tuong de tranh tranh chap vi tri
+	# Đang kéo unit thì không cho phép mua tướng để tránh tranh chấp vị trí
 	if spawner != null and spawner.mover != null and spawner.mover.is_dragging():
 		return
 	var stats := card.unit_stats
 	if stats == null:
 		return
 
-	# Sinh unit TRUOC khi tru vang: het cho thi khong ban (khong mat tien oan).
-	# Bench day nhung mua du bo 3 -> UnitSpawner gop ngay, giong TFT.
+	# Sinh unit trước khi trừ vàng: hết chỗ thì không bán (không mất tiền oan).
+	# Bench đầy nhưng mua đủ bộ 3 -> UnitSpawner gộp ngay, giống TFT.
 	if spawner != null and spawner.buy_unit(stats) == null:
 		push_warning("Shop: het cho va khong the gop -> khong mua duoc.")
 		return
@@ -261,6 +256,7 @@ func _on_card_pressed(card: CardView) -> void:
 	_refresh()
 
 
+## Bấm làm mới: trừ vàng rồi đổi toàn bộ 5 thẻ.
 func _on_reroll_pressed() -> void:
 	if player_stats == null or player_stats.gold < reroll_cost:
 		return
@@ -269,6 +265,7 @@ func _on_reroll_pressed() -> void:
 	roll()
 
 
+## Bấm mua XP: trừ vàng, cộng XP và phát âm (giữ nút thì lặp).
 func _on_xp_pressed() -> void:
 	if player_stats == null or player_stats.is_max_level() or player_stats.gold < xp_cost:
 		return
@@ -280,20 +277,22 @@ func _on_xp_pressed() -> void:
 		SFXPlayer.play(level_up_sound)
 
 
+## Bật/tắt khoá shop và đổi icon/tooltip khoá tương ứng.
 func _on_lock_toggled(is_on: bool) -> void:
 	locked = is_on
 	_lock_btn.button_pressed = is_on
 	_lock_btn.icon = PADLOCK if is_on else PADLOCK_OPEN
 	if is_on:
-		_lock_btn.tooltip_text = "Locked: keep this shop for the next round (click to unlock)"
+		_lock_btn.tooltip_text = "Đã khóa: giữ cửa hàng này cho vòng tiếp theo (bấm để mở khóa)"
 	else:
-		_lock_btn.tooltip_text = "Lock shop: keep these offers for the next round"
+		_lock_btn.tooltip_text = "Khóa cửa hàng: giữ các lựa chọn này cho vòng tiếp theo"
 	locked_changed.emit(is_on)
 
 
 # ---------------------------------------------------------------------------
-# Hien thi
+# Hiển thị
 # ---------------------------------------------------------------------------
+## Cập nhật vàng, thanh XP, trạng thái nút và các thẻ theo dữ liệu hiện tại.
 func _refresh() -> void:
 	if player_stats == null or _gold_label == null:
 		return

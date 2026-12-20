@@ -1,22 +1,10 @@
 class_name UnitPlacement
 extends Resource
-## 1 dong trong bang xep unit dat tay cua UnitSpawner (`initial_placements`).
-##
-## VI SAO CAN: unit tren ban la DU LIEU (components/unit_rec.gd) + mesh, KHONG
-## phai node — nen khong the "keo 1 prefab Unit vao scene" nhu bai giang goc
-## (o do Unit la Area2D @tool, dat tay trong editor). Thay vao do: khai 1 danh
-## sach UnitPlacement ngay trong Inspector cua UnitSpawner. Van dat tay duoc tung
-## con / tung o, ma khong sinh node nao -> giu nguyen hieu nang.
-##
-## UnitSpawner se ve XEM TRUOC trong editor (khung luoi + dau tung con) nen nhin
-## la biet minh vua xep gi, khong phai chay game moi thay.
-##
-## Vi du trong Inspector cua UnitSpawner:
-##   initial_placements = [
-##     { stats: knight.tres,  area: Arena, tile: (3, 7) },
-##     { stats: archers.tres, area: Arena, tile: (4, 7), flip: true },
-##     { stats: archers.tres, area: Bench, tile: (-1, -1) },   # o trong dau tien
-##   ]
+## Một dòng trong bảng xếp unit đặt tay của UnitSpawner (`initial_placements`).
+## Unit trên bàn là dữ liệu + mesh, không phải node, nên không kéo prefab vào scene được;
+## thay vào đó khai danh sách UnitPlacement ngay trong Inspector của UnitSpawner.
+## Vẫn đặt tay được từng con/từng ô mà không sinh node nào. UnitSpawner vẽ xem trước trong editor nên nhìn là biết đã xếp gì.
+## Ví dụ: { stats: knight.tres, area: Arena, tile: (3, 7) }, { ..., tile: (-1, -1) } = ô trống đầu tiên.
 
 enum Area {
 	AUTO,   ## bench truoc, het cho thi arena (giong UnitSpawner.spawn_unit)
@@ -24,20 +12,20 @@ enum Area {
 	ARENA,  ## chi arena
 }
 
-## Loai unit (data/units/*.tres). Bo trong = UnitSpawner bo qua dong nay.
+## Loại unit (data/units/*.tres). Để trống = UnitSpawner bỏ qua dòng này.
 @export var stats: UnitStats
 
-## Vung muon dat.
+## Vùng muốn đặt.
 @export var area: Area = Area.AUTO
 
-## O muon dat (tinh tu goc luoi cua vung). De (-1, -1) = lay o trong dau tien.
+## Ô muốn đặt (tính từ gốc lưới của vùng). Để (-1, -1) = lấy ô trống đầu tiên.
 @export var tile := Vector2i(-1, -1)
 
-## Lat nguoc hinh.
+## Lật ngược hình.
 @export var flip := false
 
-## Animation luc bat dau ("" = theo UnitSpawner.initial_anim, mac dinh "idle").
+## Animation lúc bắt đầu ("" = theo `UnitSpawner.initial_anim`, mặc định "idle").
 @export var anim := ""
 
-## Tier cua unit luc sinh ra (1..4). Mac dinh = 1.
+## Cấp sao của unit lúc sinh ra (1..4). Mặc định 1.
 @export_range(1, 4) var tier := 1

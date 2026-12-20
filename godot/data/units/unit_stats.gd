@@ -1,29 +1,16 @@
 
 class_name UnitStats
 extends Resource
-## Du lieu TINH cua 1 unit: chi so, he toc he, duong dan sheet.
-##
-## Ep6 (khoa hoc) them bo chi so tran: max_health (theo tier), max_mana,
-## starting_mana, attack_damage (theo tier), ability_power, attack_speed, armor,
-## magic_resist, attack_range.
-##
-## Ep8 them cau hinh dan xa: attack_anim (bow/cast), projectile_style,
-## projectile_texture + goc xoay, projectile_speed, projectile_scale va
-## attack_sound rieng cho tung unit. BattleSim/BattleProjectile doc cac field nay
-## de ban dan; doi hinh dan = doi texture / style, khong phai sua logic.
-##
-## Ban data-only KHONG giu `health` / `mana` o day: HP/mana doi tung frame nam
-## trong BattleUnitData (tran khong sua resource goc). Vi vay cac signal
-## health_reached_zero / mana_bar_filled cua khoa hoc duoc thay bang signal cua
-## BattleUnitData.
+## Dữ liệu tĩnh của một unit: chỉ số, hệ, đường dẫn sheet.
+## HP/mana thay đổi theo frame nằm trong BattleUnitData (trận không sửa resource gốc),
+## nên dữ liệu ở đây chỉ là thông số cấu hình.
 enum Rarity {COMMON, UNCOMMON, RARE, LEGENDARY}
-## Phe cua unit. Truoc tran chi co y nghia voi du lieu; tran dau se dung de
-## phan biet doi hinh va chon muc tieu. File .tres cu mac dinh PLAYER.
+## Phe của unit; trước trận chỉ có ý nghĩa với dữ liệu, trận đấu dùng để phân biệt đội hình và chọn mục tiêu.
 enum Team {PLAYER, ENEMY}
-## Kieu hinh cua vien dan (ep8). AUTO = do theo animation danh:
-##   bow / shoot / arrow          -> ARROW (mui ten)
-##   cast / staff / wand / spell  -> ORB   (cau phep)
-## Dat tay ARROW/ORB khi muon khac animation, hoac gan `projectile_texture`.
+## Kiểu hình của viên đạn. AUTO = đoán theo animation đánh:
+##   bow / shoot / arrow          -> ARROW (mũi tên)
+##   cast / staff / wand / spell  -> ORB   (cầu phép)
+## Đặt tay ARROW/ORB khi muốn khác animation, hoặc gán `projectile_texture`.
 enum ProjectileStyle {AUTO, ARROW, ORB}
 
 const RARITY_COLORS := {
@@ -33,36 +20,35 @@ const RARITY_COLORS := {
 	Rarity.LEGENDARY: Color("ea940b"),
 }
 
-## Tam danh toi da (so o). Tran dau tinh khoang cach bang O (thay Area2D
-## DetectRange cua khoa hoc), nen attack_range chinh la ban kinh theo o.
+## Tầm đánh tối đa (số ô). Trận đấu tính khoảng cách bằng ô, nên attack_range chính là bán kính theo ô.
 const MAX_ATTACK_RANGE := 5
-## Mana nhan moi don danh trung (ep7; khoa hoc: stats.mana += MANA_PER_ATTACK).
-## Ban data-only cong qua BattleUnitData.add_mana() khi animation danh ket thuc.
+## Mana nhận mỗi đòn đánh trúng (cộng qua BattleUnitData.add_mana() khi animation đánh kết thúc).
 const MANA_PER_ATTACK := 10
 
+## Tên hiển thị của unit.
 @export var name: String
 
 @export_category("Data")
-@export var rarity: Rarity 
+## Độ hiếm của unit (quyết định tỉ lệ xuất hiện trong shop).
+@export var rarity: Rarity
+## Phe của unit. Trước trận chỉ có ý nghĩa với dữ liệu.
 @export var team: Team = Team.PLAYER
+## Giá mua trong shop (vàng).
 @export var gold_cost := 1
-## Toc he / he cua unit — hien toi da 2 dong o goc trai the (vd ["Human", "Fighter"]).
-## De trong -> the hien placeholder "Human" / "Elf" de giu cho.
-## Rieng Knight/Archers (file .tres duoc bao ve) duoc Trait.ensure_default_traits()
-## gan mac dinh luc chay: Knight = Human/Fighter, Archers = Human/Ranger.
+## Hệ của unit — hiện tối đa 2 dòng ở góc trái thẻ (ví dụ ["Human", "Fighter"]).
+## Để trống -> hiện placeholder "Human" / "Elf" để giữ chỗ.
+## Riêng Kỵ Sĩ/Cung Thủ được Trait.ensure_default_traits() gán mặc định lúc chạy:
+## Kỵ Sĩ = Human/Fighter, Cung Thủ = Human/Ranger.
 @export var traits: Array[String] = []
 
+## Cấp sao hiện tại của unit (1..4).
 @export_range(1, 4) var tier := 1 : set = _set_tier
 
-## So BAN COPY cua loai nay trong be tuong cua shop (xem data/shop/shop_pool.gd).
-## Mua 1 con = be mat 1 ban; ban con do di = tra lai 1 ban.
-##
-## Cong thuc de ghep tier: 3^(tier-1) ban cung loai.
-##   tier 2 = 3 ban, tier 3 = 9 ban, tier 4 = 27 ban.
-## Dat 30 de du 1 unit tier 4 + 3 ban le.
-## Muon N unit tier 4 cung loai: pool_count >= 27 * N (2 con = 54, 3 con = 81).
-## Neu sau nay mo tier 5: can 3^4 = 81 ban, nho sua ca range ben duoi.
-## ShopPool.generate() se canh bao neu pool_count < 27.
+## Số bản sao của loại này trong bể tướng của shop (xem data/shop/shop_pool.gd).
+## Mua một con = bể mất một bản; bán con đó đi = trả lại một bản.
+## Công thức ghép sao: 3^(tier-1) bản cùng loại (sao 2 = 3, sao 3 = 9, sao 4 = 27).
+## Đặt 30 để đủ một unit sao 4 + 3 bản lẻ. Muốn N unit sao 4: pool_count >= 27 × N.
+## ShopPool.generate() sẽ cảnh báo nếu pool_count < 27.
 @export_range(1, 81) var pool_count := 30
 
 @export_category("Visuals")
@@ -71,97 +57,101 @@ const MANA_PER_ATTACK := 10
 @export_file("*.png") var skin_path := ""
 
 @export_category("Battle")
-## Mau toi da theo tier: phan tu 0 = tier 1, 1 = tier 2, ... Thieu tier thi
-## dung phan tu cuoi (giong get_max_health() cua khoa hoc nhung an toan hon).
+## Máu tối đa theo cấp sao: phần tử 0 = sao 1, 1 = sao 2… Thiếu sao thì dùng phần tử cuối.
 @export var max_health: Array[int] = [100, 120, 145, 175]
-## Mana toi da / mana luc bat dau tran.
+## Mana tối đa trong trận.
 @export var max_mana := 100
+## Mana có sẵn lúc trận bắt đầu.
 @export var starting_mana := 0
-## Sat thuong moi don theo tier (phan tu 0 = tier 1).
+## Sát thương mỗi đòn theo cấp sao (phần tử 0 = sao 1).
 @export var attack_damage: Array[int] = [10, 15, 20, 26]
-## Sat thuong ky nang (chua dung o ep6, de san cho ability).
+## Sức mạnh phép thuật (tham số sát thương kỹ năng).
 @export var ability_power := 0
-## So don / giay. Thoi gian giua 2 don = 1 / attack_speed.
+## Số đòn đánh mỗi giây. Thời gian giữa hai đòn = 1 / attack_speed.
 @export var attack_speed := 1.0
+## Giáp vật lý giảm sát thương nhận vào.
 @export var armor := 0
+## Kháng phép giảm sát thương phép nhận vào.
 @export var magic_resist := 0
-## Tam danh (so o). 1 = canh melee, > 1 = danh xa.
+## Tầm đánh (số ô). 1 = cận chiến, > 1 = đánh xa.
 @export_range(1, MAX_ATTACK_RANGE) var attack_range := 1
-## Ky nang chu dong (ep9). De trong = unit khong co ky nang.
-## Mana day -> BattleSim cho unit vao State.CAST va chay hieu ung trong resource.
+## Kỹ năng chủ động. Để trống = unit không có kỹ năng.
+## Mana đầy -> BattleSim cho unit vào State.CAST và chạy hiệu ứng trong resource.
 @export var ability: BattleAbility
 
-@export_category("Ranged (ep8)")
-## Ten animation danh: alias cua UnitSkin ("attack" kiem, "shoot" cung, "cast"
-## phep). BattleSim dung ten nay de lay so frame + thoi diem trung don.
+@export_category("Ranged")
+## Tên animation đánh: alias của UnitSkin ("attack" kiếm, "shoot" cung, "cast" phép).
+## BattleSim dùng tên này để lấy số frame + thời điểm trúng đòn.
 @export var attack_anim := "attack"
-## Kieu dan mac dinh. AUTO = do theo `attack_anim` (xem ProjectileStyle).
+## Kiểu đạn mặc định. AUTO = đoán theo `attack_anim` (xem ProjectileStyle).
 @export var projectile_style: ProjectileStyle = ProjectileStyle.AUTO
-## Anh vien dan rieng. De trong = dung PROJECTILE_TEXTURES[projectile_style].
-## Gan anh khac (giao bang, dao giam, cau bang...) la doi duoc ngay, khong sua code.
+## Ảnh viên đạn riêng. Để trống = dùng PROJECTILE_TEXTURES[projectile_style].
+## Gán ảnh khác (giáo băng, dao găm, cầu băng…) là đổi được ngay, không sửa code.
 @export var projectile_texture: Texture2D
-## Huong goc cua `projectile_texture` (do) so voi huong bay. Chi dung khi co
-## texture rieng: anh chi sang phai = 0, cheo len phai = -45 (nhu 28.png).
+## Hướng góc của `projectile_texture` (độ) so với hướng bay. Chỉ dùng khi có
+## texture riêng: ảnh chỉ sang phải = 0, chéo lên phải = -45 (như 28.png).
 @export_range(-180.0, 180.0) var projectile_texture_angle := -45.0
-## Xoay `projectile_texture` theo huong bay (mui ten = true, qua cau = false).
+## Xoay `projectile_texture` theo hướng bay (mũi tên = true, quả cầu = false).
 @export var projectile_rotate := true
-## Toc do vien dan (o / giay). 12 o/giay voi o 32 px = 384 px/giay.
+## Tốc độ viên đạn (ô/giây). 12 ô/giây với ô 32px = 384 px/giây.
 @export_range(1.0, 60.0) var projectile_speed := 12.0
-## Phong to them cho vien dan (1.0 = cung ti le pixel voi unit).
+## Phóng to thêm cho viên đạn (1.0 = cùng tỉ lệ pixel với unit).
 @export_range(0.25, 4.0) var projectile_scale := 1.0
-## Am moi don danh (ep8 `auto_attack_sound`). De trong: melee dung
-## AudioCues.SLASH, danh xa im lang (chua co tieng ban rieng).
+## Âm mỗi đòn đánh. Để trống: cận chiến dùng AudioCues.SLASH, đánh xa im lặng.
 @export var attack_sound: AudioStream
 
-## Anh mac dinh cho tung kieu dan. Doi o day la doi toan bo unit cung kieu.
+## Ảnh mặc định cho từng kiểu đạn. Đổi ở đây là đổi toàn bộ unit cùng kiểu.
 const PROJECTILE_TEXTURES := {
 	ProjectileStyle.ARROW: preload(
 		"res://assets/Pixel Swords Assets 16x16/Pixel Swords Assets 16x16/Assets/28.png"),
 	ProjectileStyle.ORB: preload(
 		"res://assets/rpg_8x8/rpg_8x8/individual_8x8/orb_blue.png"),
 }
-## Huong goc cua anh mac dinh (radian). 28.png ve cheo len phai = -45 do.
+## Hướng góc mặc định của ảnh (radian). 28.png vẽ chéo lên phải = -45 độ.
 const PROJECTILE_ANGLES := {
 	ProjectileStyle.ARROW: -PI / 4.0,
 	ProjectileStyle.ORB: 0.0,
 }
 
 
-## Gia tri cua 1 mang theo tier hien tai (tier 4 ma mang chi co 3 phan tu thi
-## dung phan tu cuoi, khong crash).
+## Giá trị của một mảng theo cấp sao hiện tại (sao cao hơn số phần tử thì dùng phần tử cuối, không lỗi).
 func _value_for_tier(values: Array[int]) -> int:
 	if values.is_empty():
 		return 0
 	return values[clampi(tier - 1, 0, values.size() - 1)]
 
 
+## Máu tối đa theo cấp sao hiện tại.
 func get_max_health() -> int:
 	return _value_for_tier(max_health)
 
 
+## Sát thương đòn đánh theo cấp sao hiện tại.
 func get_attack_damage() -> int:
 	return _value_for_tier(attack_damage)
 
 
+## Thời gian giữa hai đòn đánh (giây).
 func get_time_between_attacks() -> float:
 	return 1.0 / maxf(attack_speed, 0.01)
 
 
+## Unit đánh cận chiến không.
 func is_melee() -> bool:
 	return attack_range <= 1
 
 
 # ---------------------------------------------------------------------------
-# Vien dan (ep8) — BattleSim tao BattleProjectile, BattleField ve MultiMesh
+# Viên đạn — BattleSim tạo BattleProjectile, BattleField vẽ MultiMesh
 # ---------------------------------------------------------------------------
-## Kieu dan thuc te: AUTO -> do theo ten animation danh.
+## Kiểu đạn thực tế: AUTO -> đoán theo tên animation đánh.
 func get_projectile_style() -> int:
 	if projectile_style != ProjectileStyle.AUTO:
 		return projectile_style
 	return style_for_anim(attack_anim)
 
 
-## Doan kieu dan tu ten animation (alias hoac ten that trong UnitSkin.ANIMS).
+## Đoán kiểu đạn từ tên animation (alias hoặc tên thật trong UnitSkin.ANIMS).
 static func style_for_anim(anim_name: String) -> int:
 	var n := anim_name.to_lower()
 	if n.contains("bow") or n.contains("arrow") or n.contains("shoot"):
@@ -172,7 +162,7 @@ static func style_for_anim(anim_name: String) -> int:
 	return ProjectileStyle.ARROW
 
 
-## Anh vien dan: texture rieng neu co, khong thi theo kieu dan.
+## Ảnh viên đạn: texture riêng nếu có, không thì theo kiểu đạn.
 func get_projectile_texture() -> Texture2D:
 	if projectile_texture != null:
 		return projectile_texture
@@ -180,41 +170,46 @@ func get_projectile_texture() -> Texture2D:
 		PROJECTILE_TEXTURES[ProjectileStyle.ARROW])
 
 
-## Huong goc cua anh (radian) de BattleProjectile.visual_rotation() tinh xoay.
+## Hướng góc của ảnh (radian) để BattleProjectile.visual_rotation() tính xoay.
 func get_projectile_angle() -> float:
 	if projectile_texture != null:
 		return deg_to_rad(projectile_texture_angle)
 	return float(PROJECTILE_ANGLES.get(get_projectile_style(), 0.0))
 
 
-## Co xoay anh theo huong bay khong (mui ten co, qua cau khong).
+## Có xoay ảnh theo hướng bay không (mũi tên có, quả cầu không).
 func get_projectile_rotates() -> bool:
 	if projectile_texture != null:
 		return projectile_rotate
 	return get_projectile_style() == ProjectileStyle.ARROW
 
 
+## Tốc độ viên đạn theo ô/giây (đã chặn tối thiểu 0.1).
 func get_projectile_speed_tiles() -> float:
 	return maxf(projectile_speed, 0.1)
 
 
-## Ten kieu dan de ghi log ("ARROW" / "ORB").
+## Tên kiểu đạn để ghi log ("ARROW" / "ORB").
 func get_projectile_style_name() -> String:
 	return ProjectileStyle.keys()[get_projectile_style()]
 
 
+## Số bản cùng loại cần để ghép lên cấp sao hiện tại: 3^(sao-1).
 func get_combined_unit_count() -> int:
 	return 3 ** (tier-1)
 
 
+## Giá bán lại của unit theo cấp sao hiện tại.
 func get_gold_value() -> int:
 	return gold_cost * get_combined_unit_count()
 
 
+## Đặt cấp sao và phát tín hiệu thay đổi.
 func _set_tier(value: int) -> void:
 	tier = value
 	emit_changed()
 
 
+## Chuỗi debug chính là tên unit.
 func _to_string() -> String:
 	return name

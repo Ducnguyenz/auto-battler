@@ -1,71 +1,16 @@
 class_name BattleHandler
 extends Node
-## Dieu phoi 1 tran o muc DU LIEU: gom unit ARENA, tao danh sach BattleUnitData,
-## tam go arena khoi luoi va hien BattleField. Bench la vung rieng, van hien va
-## tuong tac binh thuong trong tran. KHONG tao node cho tung unit.
-##
-## Hai san rieng:
-##   - arena      = san TRAI, 8x14, unit cua nguoi choi.
-##   - enemy_area = san PHAI, 8x14, chi de lay vi tri cho enemy test.
-## Enemy KHONG BAO GIO dat vao arena cua nguoi choi. Cac ham get_field_* ben
-## duoi la API chung de lay kich thuoc / rect / vi tri o.
-##
-## Truoc khi vao tran, arena duoc keo day tu bench toi gioi han level (neu con
-## cho). Cac unit da keo se duoc tra lai arena sau tran nhu unit arena binh thuong.
-##
-## Ep4 (data-only):
-##   - BattleGrid ghep 2 san thanh luoi chung 16x14 (player x 0..7, enemy x 8..15).
-##   - BattleNavigation BFS + slot/claim tren luoi chung, occupancy lay tu BattleUnitData.
-##   - BattleSim tick chon target / tim duong / di chuyen, chua tru HP.
-##   - BattleLog la sidecar JSONL, mac dinh TAT, dung de train AI sau nay.
-##
-## Ep5 (data-only):
-##   - Thay FiniteStateMachine / State / UnitAI node bang field `state` tren
-##     BattleUnitData: IDLE / CHASE / STUCK / AUTO_ATTACK. Moi lan doi state ghi
-##     action "state".
-##   - AUTO_ATTACK la placeholder: dem + log action "attack", chua tru HP.
-##
-## Ep6 (data-only):
-##   - UnitStats co bo chi so tran (max_health/mana/attack_damage/attack_speed/
-##     attack_range/...); HP/mana cua unit lay theo tier khi vao tran (thay
-##     reset_health/reset_mana cua khoa hoc).
-##   - DetectRange -> attack_range (so o) trong BattleSim; TargetFinder -> chon
-##     target gan nhat theo BFS / trong tam danh.
-##   - attack_speed -> nhip danh, attack_damage -> action "attack".
-##   - HitBox/HurtBox -> BattleUnitData.take_damage() + BattleSim.apply_damage()
-##     ghi action "hurt"/"death". Don danh CHUA goi apply_damage (ep7 moi noi),
-##     nen HP chua bi tru trong tran.
-##   - Thanh HP/mana tren unit (BattleField) doc truc tiep tu BattleUnitData.
-##
-## Ep7 (danh that, data-only):
-##   - Don danh tru HP that (BattleSim._resolve_attack_hit -> apply_damage).
-##   - HP ve 0 -> dead; _collect_dead_units() go unit khoi tran ngay sau tick
-##     (thay queue_free cua khoa hoc), cap nhat BattleField/BattleSim/BattleLog
-##     va ket thuc tran khi 1 phe het unit song.
-##   - Vet chan melee ve bang MultiMesh (BattleField), khong spawn effect scene.
-##   - Am danh melee: SFXPlayer.play(AudioCues.SLASH) dung luc don bat dau (khop
-##     vet chan). Danh xa chua co tieng rieng (khoa hoc con TODO projectile).
-##
-## Ep8 (dan xa, data-only):
-##   - Danh xa ban BattleProjectile (BattleSim.projectiles), sat thuong + mana chi
-##     tinh khi dan toi noi (thay Projectile + HitBox cua khoa hoc).
-##   - Moi frame truyen dan sang BattleField de ve MultiMesh (1 lop / texture),
-##     khong tao Node2D / Area2D cho vien dan.
-##   - Am moi don: UnitStats.attack_sound neu co; khong thi melee dung SLASH con
-##     danh xa im lang (chua co tieng ban rieng).
-##
-## Ep9 (ky nang chu dong, data-only):
-##   - Mana day -> BattleSim cho unit vao State.CAST, chay BattleAbility cua
-##     UnitStats (thay CastState + UnitAbility scene cua khoa hoc): cung ten,
-##     dan xuyen thau, hoac chem 3 o + day lui.
-##   - Hieu ung van ve bang MultiMesh: dan dung lop ep8, vet chem la lop
-##     BattleAbilityFx (BattleField.set_ability_fx), khong spawn Node2D/Area2D.
-##   - Action "cast" phat UnitStats.ability.sound; "ability"/"ability_hit"/
-##     "knockback" duoc ghi ra battle log.
+## Điều phối một trận ở mức dữ liệu: gom unit arena, tạo danh sách BattleUnitData, tạm gỡ arena khỏi lưới và hiện BattleField.
+## Bench là vùng riêng, vẫn hiện và tương tác bình thường trong trận. Không tạo node cho từng unit.
+## Hai sân riêng: arena = sân trái 8x14 của người chơi; enemy_area = sân phải 8x14 chỉ để lấy vị trí cho enemy test. Enemy không bao giờ đặt vào arena của người chơi.
+## Trước khi vào trận, arena được kéo đầy từ bench tới giới hạn level (nếu còn chỗ); các unit đã kéo sẽ được trả lại arena sau trận như unit arena bình thường.
+## BattleGrid ghép 2 sân thành lưới chung 16x14 (player x 0..7, enemy x 8..15). BattleNavigation BFS + slot/claim trên lưới chung.
+## BattleSim tick chọn target/tìm đường/di chuyển/đánh thật (đòn đánh trừ HP thật, HP về 0 thì chết và bị gỡ khỏi trận ngay sau tick).
+## BattleLog là sidecar JSONL, mặc định tắt, dùng để train AI sau này.
 
 const ZOMBIE := preload("res://data/enemies/zombie.tres")
-## 5 o enemy test, tinh theo luoi LOCAL cua EnemyPlayArea (8x14).
-## Dao trai/phai so voi doi hinh cu de enemy dung o nua san ben phai.
+## 5 ô enemy test, tính theo lưới local của EnemyPlayArea (8x14).
+## Đảo trái/phải so với đội hình cũ để enemy đứng ở nửa sân bên phải.
 const ENEMY_TILES: Array[Vector2i] = [
 	Vector2i(1, 1),
 	Vector2i(0, 2),
@@ -81,7 +26,7 @@ const ENEMY_TILES: Array[Vector2i] = [
 	Vector2i(0, 12),
 ]
 
-## Doi hinh enemy mac dinh: toan bo la Hero va khong co trang bi.
+## Đội hình enemy mặc định: toàn bộ là Hero và không có trang bị.
 const DEFAULT_ENEMY_LOADOUT: Array[Dictionary] = [
 	{
 		"unit": "res://data/units/hero.tres",
@@ -147,25 +92,26 @@ const DEFAULT_ENEMY_LOADOUT: Array[Dictionary] = [
 
 signal player_won
 signal enemy_won
-## Phat khi tran dau ket thuc voi ket qua va tom tat so lieu (dung cho UI ket qua va he thong game).
+## Phát khi trận đấu kết thúc với kết quả và tóm tắt số liệu (dùng cho UI kết quả và hệ thống game).
 signal battle_resolved(result: GameState.BattleResult, summary: Dictionary)
-## So unit cua doi hinh thay doi (vao tran / unit chet / ket thuc tran).
+## Số unit của đội hình thay đổi (vào trận / unit chết / kết thúc trận).
 signal units_changed
 
-## So unit toi da khi khong tim thay PlayerStats (level 9 = 9 unit).
+## Số unit tối đa khi không tìm thấy PlayerStats (level 9 = 9 unit).
 const DEFAULT_MAX_TEAM_SIZE := 9
 
+## Trạng thái ván đấu dùng chung (phase, kết quả trận).
 @export var game_state: GameState
-## San trai cua nguoi choi.
+## Sân bên trái của người chơi.
 @export var arena: PlayArea
-## San phai cua enemy. De trong thi handler thu tim Fields/EnemyPlayArea.
+## Sân bên phải của địch. Để trống thì handler thử tìm `Fields/EnemyPlayArea`.
 @export var enemy_area: PlayArea
-## Bench de tu dong keo unit vao arena truoc tran.
+## Bench để tự động kéo unit vào arena trước trận.
 @export var bench_area: PlayArea
-## Gioi han unit = level hien tai cua nguoi choi.
+## Giới hạn unit = level hiện tại của người chơi.
 @export var player_stats: PlayerStats
-## Am don danh MELEE mac dinh (ep7). Gan AudioCues.SLASH; de trong = khong phat
-## tieng. Tu ep8, unit nao co UnitStats.attack_sound rieng thi dung am do.
+## Âm đòn đánh cận chiến mặc định. Để trống = không phát tiếng.
+## Unit có `UnitStats.attack_sound` riêng thì dùng âm đó thay cho âm mặc định này.
 @export var attack_sound: AudioStream = AudioCues.SLASH
 
 var battle_field: BattleField
@@ -177,10 +123,11 @@ var battle_nav_debug: BattleNavigationDebug
 var player_units: Array[BattleUnitData] = []
 var enemy_units: Array[BattleUnitData] = []
 var _active := false
-## Snapshot record arena da tam go khoi luoi luc vao tran.
+## Snapshot record arena đã tạm gỡ khỏi lưới lúc vào trận.
 var _arena_snapshot: Array[Dictionary] = []
 
 
+## Dựng BattleField/sim/log và nối tín hiệu thay đổi phase.
 func _ready() -> void:
 	if battle_field == null:
 		battle_field = BattleField.new()
@@ -199,23 +146,21 @@ func _ready() -> void:
 	set_debug_ui_visible(_nav_debug_enabled())
 
 
-## So unit cua doi hinh. Luc chuan bi tinh theo arena; trong tran lay tu
-## player_units vi arena da bi tam go khoi luoi (tranh HUD hien 0).
+## Số unit của đội hình. Lúc chuẩn bị tính theo arena; trong trận lấy từ player_units vì arena đã bị tạm gỡ khỏi lưới (tránh HUD hiện 0).
 func player_count() -> int:
 	if _active:
 		return player_units.size()
 	return BattleRoster.count(arena)
 
 
-## Gioi han unit theo level hien tai (level 9 = 9 unit).
+## Giới hạn unit theo level hiện tại (level 9 = 9 unit).
 func max_team_size() -> int:
 	if player_stats != null:
 		return maxi(player_stats.level, 1)
 	return DEFAULT_MAX_TEAM_SIZE
 
 
-## Keo unit tu bench vao arena toi khi du gioi han hoac bench het unit.
-## Tra ve so unit da chuyen. Dung truoc khi copy roster vao tran.
+## Kéo unit từ bench vào arena tới khi đủ giới hạn hoặc bench hết unit. Trả về số unit đã chuyển. Dùng trước khi copy roster vào trận.
 func fill_arena_from_bench() -> int:
 	if arena == null or arena.grid == null:
 		return 0
@@ -233,7 +178,7 @@ func fill_arena_from_bench() -> int:
 		return 0
 
 	var candidates := bench.grid.get_all_units()
-	# Uu tien trai sang phai / tren xuong duoi cho on dinh, de test va AI de doc.
+	# Ưu tiên trái sang phải / trên xuống dưới cho ổn định, để test và AI dễ đọc.
 	candidates.sort_custom(func(a: UnitRec, b: UnitRec) -> bool:
 		if a.tile.y != b.tile.y:
 			return a.tile.y < b.tile.y
@@ -260,22 +205,23 @@ func fill_arena_from_bench() -> int:
 	return moved
 
 
+## Debug navigation có bật qua biến môi trường AUTOBATTLER_NAV_DEBUG không.
 func _nav_debug_enabled() -> bool:
 	var value := OS.get_environment("AUTOBATTLER_NAV_DEBUG").strip_edges().to_lower()
 	return value in ["1", "true", "yes", "on"]
 
 
 # ---------------------------------------------------------------------------
-# API san trai / san phai (toa do LOCAL cua tung san)
+# API sân trái / sân phải (toạ độ local của từng sân)
 # ---------------------------------------------------------------------------
-## PlayArea cua 1 phe. PLAYER = san trai, ENEMY = san phai (null neu thieu).
+## PlayArea của một phe. PLAYER = sân trái, ENEMY = sân phải (null nếu thiếu).
 func get_field_area(team: UnitStats.Team) -> PlayArea:
 	if team == UnitStats.Team.ENEMY:
 		return enemy_area
 	return arena
 
 
-## Kich thuoc luoi theo SO O (vd Vector2i(8, 14)).
+## Kích thước lưới theo số ô (ví dụ Vector2i(8, 14)).
 func get_field_size(team: UnitStats.Team) -> Vector2i:
 	var area := get_field_area(team)
 	if area == null or area.grid == null:
@@ -283,14 +229,13 @@ func get_field_size(team: UnitStats.Team) -> Vector2i:
 	return area.grid.size
 
 
-## Rect the gioi cua san (goc + kich thuoc pixel), dung de kiem tra 1 diem
-## co nam trong san hay khong.
+## Rect thế giới của sân (gốc + kích thước pixel), dùng để kiểm tra một điểm có nằm trong sân hay không.
 func get_field_rect(team: UnitStats.Team) -> Rect2:
 	var area := get_field_area(team)
 	return area.get_area_rect() if area != null else Rect2()
 
 
-## Tam 1 o theo toa do the gioi. Tra Vector2.ZERO neu o ngoai san.
+## Tâm một ô theo toạ độ thế giới. Trả Vector2.ZERO nếu ô ngoài sân.
 func get_field_position(team: UnitStats.Team, tile: Vector2i) -> Vector2:
 	var area := get_field_area(team)
 	if area == null or not area.is_tile_in_bounds(tile):
@@ -298,7 +243,7 @@ func get_field_position(team: UnitStats.Team, tile: Vector2i) -> Vector2:
 	return area.get_global_from_tile(tile)
 
 
-## Doi 1 diem the gioi thanh o cua san. Tra PlayArea.NO_TILE neu ngoai san.
+## Đổi một điểm thế giới thành ô của sân. Trả PlayArea.NO_TILE nếu ngoài sân.
 func get_field_tile(team: UnitStats.Team, world_pos: Vector2) -> Vector2i:
 	var area := get_field_area(team)
 	if area == null:
@@ -308,18 +253,21 @@ func get_field_tile(team: UnitStats.Team, world_pos: Vector2) -> Vector2i:
 
 
 # ---------------------------------------------------------------------------
-# API luoi CHUNG 16x14 (dung cho navigation / train AI)
+# API lưới chung 16x14 (dùng cho navigation/train AI)
 # ---------------------------------------------------------------------------
+## Lưới chung 16x14 của trận (tạo lười từ hai sân nếu chưa có).
 func get_battle_grid() -> BattleGrid:
 	if battle_grid == null and arena != null and enemy_area != null:
 		battle_grid = BattleGrid.from_areas(arena, enemy_area)
 	return battle_grid
 
 
+## Kích thước lưới chung theo số ô.
 func get_battle_size() -> Vector2i:
 	return battle_grid.size if battle_grid != null else Vector2i.ZERO
 
 
+## Rect thế giới của lưới chung.
 func get_battle_rect() -> Rect2:
 	if battle_grid == null or not battle_grid.is_valid():
 		return Rect2()
@@ -327,12 +275,14 @@ func get_battle_rect() -> Rect2:
 		Vector2(battle_grid.size) * battle_grid.cell_size)
 
 
+## Tâm một ô của lưới chung theo toạ độ thế giới.
 func get_battle_position(tile: Vector2i) -> Vector2:
 	if battle_grid == null or not battle_grid.is_in_bounds(tile):
 		return Vector2.ZERO
 	return battle_grid.to_world(tile)
 
 
+## Đổi điểm thế giới thành ô của lưới chung.
 func get_battle_tile(world_pos: Vector2) -> Vector2i:
 	if battle_grid == null:
 		return PlayArea.NO_TILE
@@ -340,22 +290,21 @@ func get_battle_tile(world_pos: Vector2) -> Vector2i:
 	return tile if battle_grid.is_in_bounds(tile) else PlayArea.NO_TILE
 
 
-## O local cua 1 san -> o luoi chung.
+## Ô local của một sân -> ô lưới chung.
 func get_battle_tile_for(team: UnitStats.Team, local_tile: Vector2i) -> Vector2i:
 	if battle_grid == null:
 		return PlayArea.NO_TILE
 	return battle_grid.from_local(team, local_tile)
 
 
-## O luoi chung -> o local cua 1 san.
+## Ô lưới chung -> ô local của một sân.
 func get_field_tile_from_battle(team: UnitStats.Team, battle_tile: Vector2i) -> Vector2i:
 	if battle_grid == null:
 		return PlayArea.NO_TILE
 	return battle_grid.to_local(team, battle_tile)
 
 
-## Vi tri cac unit cua 1 phe. Trong tran lay tu BattleUnitData; luc chuan bi
-## lay tu record dang nam tren san tuong ung.
+## Vị trí các unit của một phe. Trong trận lấy từ BattleUnitData; lúc chuẩn bị lấy từ record đang nằm trên sân tương ứng.
 func get_unit_positions(team: UnitStats.Team) -> Array[Vector2]:
 	var out: Array[Vector2] = []
 	if _active:
@@ -370,9 +319,8 @@ func get_unit_positions(team: UnitStats.Team) -> Array[Vector2]:
 	return out
 
 
-## O cua cac unit cua 1 phe theo toa do LOCAL cua san do.
-## Luu y: unit da di sang san ben kia thi get_field_tile() tra NO_TILE; dung
-## get_battle_unit_tiles() neu can toa do luoi chung.
+## Ô của các unit của một phe theo toạ độ local của sân đó.
+## Lưu ý: unit đã đi sang sân bên kia thì get_field_tile() trả NO_TILE; dùng get_battle_unit_tiles() nếu cần toạ độ lưới chung.
 func get_unit_tiles(team: UnitStats.Team) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
 	if _active:
@@ -386,7 +334,7 @@ func get_unit_tiles(team: UnitStats.Team) -> Array[Vector2i]:
 	return out
 
 
-## O luoi CHUNG cua cac unit cua 1 phe (on dinh ca khi unit da di sang san kia).
+## Ô lưới chung của các unit của một phe (ổn định cả khi unit đã đi sang sân kia).
 func get_battle_unit_tiles(team: UnitStats.Team) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
 	if not _active:
@@ -396,19 +344,20 @@ func get_battle_unit_tiles(team: UnitStats.Team) -> Array[Vector2i]:
 	return out
 
 
+## Vị trí các unit của một phe trên lưới chung (alias của get_unit_positions).
 func get_battle_unit_positions(team: UnitStats.Team) -> Array[Vector2]:
 	return get_unit_positions(team)
 
 
-## Duong dan file log cua tran hien tai / gan nhat ("" neu log dang tat).
+## Đường dẫn file log của trận hiện tại/gần nhất ("" nếu log đang tắt).
 func get_battle_log_path() -> String:
 	return battle_log.path if battle_log != null else ""
 
 
 # ---------------------------------------------------------------------------
-# Vong doi tran
+# Vòng đời trận
 # ---------------------------------------------------------------------------
-## Debug nhanh: B bat/tat debug va an/hien UI, Q loai player, E loai enemy.
+## Debug nhanh: B bật/tắt debug và ẩn/hiện UI, Q loại player, E loại enemy.
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.physical_keycode == KEY_B or event.keycode == KEY_B:
@@ -423,7 +372,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			remove_team(UnitStats.Team.ENEMY)
 
 
-## Bat / tat debug navigation va an / hien toan bo UI (shop, item, trait, HUD).
+## Bật/tắt debug navigation và ẩn/hiện toàn bộ UI (shop, item, trait, HUD).
 func toggle_debug_ui() -> void:
 	if battle_nav_debug != null:
 		battle_nav_debug.toggle()
@@ -434,19 +383,19 @@ func toggle_debug_ui() -> void:
 			hud.visible = not hud.visible
 
 
-## Dat trang thai debug navigation va an / hien UI.
+## Đặt trạng thái debug navigation và ẩn/hiện UI.
 func set_debug_ui_visible(is_debug: bool) -> void:
 	if battle_nav_debug != null:
 		battle_nav_debug.set_debug_visible(is_debug)
 	_apply_debug_ui_state(is_debug)
 
 
-## Kiem tra che do debug navigation + an UI co dang bat khong.
+## Kiểm tra chế độ debug navigation + ẩn UI có đang bật không.
 func is_debug_ui_active() -> bool:
 	return battle_nav_debug != null and battle_nav_debug.visible
 
 
-## Lay CanvasLayer HUD cua arena.
+## Lấy CanvasLayer HUD của arena.
 func get_hud() -> CanvasLayer:
 	if arena != null:
 		var curr: Node = arena
@@ -460,6 +409,7 @@ func get_hud() -> CanvasLayer:
 	return null
 
 
+## Ẩn/hiện toàn bộ UI con của HUD theo trạng thái debug.
 func _apply_debug_ui_state(is_debug: bool) -> void:
 	var hud := get_hud()
 	if hud != null:
@@ -478,6 +428,7 @@ func _apply_debug_ui_state(is_debug: bool) -> void:
 			tooltip_handler.hide_all()
 
 
+## Đặt hiện/ẩn một node UI con của HUD theo tên.
 func _set_ui_node_visible(node_name: String, is_vis: bool) -> void:
 	if not is_inside_tree():
 		return
@@ -489,6 +440,7 @@ func _set_ui_node_visible(node_name: String, is_vis: bool) -> void:
 var _last_phase: GameState.Phase = GameState.Phase.PREPARATION
 
 
+## GameState đổi: chuyển phase thì bắt đầu trận hoặc dọn dẹp kết thúc trận.
 func _on_game_state_changed() -> void:
 	if game_state == null:
 		return
@@ -501,6 +453,7 @@ func _on_game_state_changed() -> void:
 		_clean_up_fight()
 
 
+## Đang trong trận: tick sim, ghi log, phát âm và thu thập unit chết.
 func _process(delta: float) -> void:
 	if not _active or battle_sim == null:
 		return
@@ -508,25 +461,20 @@ func _process(delta: float) -> void:
 	var actions := battle_sim.consume_actions()
 	_play_attack_sfx(actions)
 	var deaths := _collect_dead_units(actions)
-	# Tran vua ket thuc trong _collect_dead_units -> _clean_up_fight da don dep.
+	# Trận vừa kết thúc trong _collect_dead_units -> _clean_up_fight đã dọn dẹp.
 	if not _active:
 		return
 	if battle_field != null:
 		battle_field.set_projectiles(battle_sim.projectiles)
 		battle_field.set_ability_fx(battle_sim.ability_fx)
 		battle_field.sync_positions()
-	# Khi co unit chet, action cua tick nay da duoc ghi (force) trong
-	# _collect_dead_units, khong ghi lai de khoi trung.
+	# Khi có unit chết, action của tick này đã được ghi (force) trong _collect_dead_units, không ghi lại để khỏi trùng.
 	if battle_log != null and deaths == 0:
 		battle_log.record_tick(battle_sim.time, _all_units(), actions)
 
 
-## Am moi don danh (ep8: `auto_attack_sound` cua khoa hoc, gom ca danh xa).
-## Action "attack" mang "unit" + "range": uu tien UnitStats.attack_sound cua
-## unit do, khong co thi melee dung `attack_sound` (slash) con danh xa im lang.
-## Ep9: action "cast" phat UnitStats.ability.sound (UnitAbility.sound cua khoa hoc).
-## Nhieu unit danh cung tick -> nhieu tieng; pool SFXPlayer tu lo (bo qua khi het
-## player ranh, khong cat tieng dang phat).
+## Âm mỗi đòn đánh (gồm cả đánh xa): ưu tiên UnitStats.attack_sound của unit đó, không có thì cận chiến dùng `attack_sound` (slash) còn đánh xa im lặng.
+## Action "cast" phát UnitStats.ability.sound. Nhiều unit đánh cùng tick -> nhiều tiếng; pool SFXPlayer tự lo (bỏ qua khi hết player rảnh, không cắt tiếng đang phát).
 func _play_attack_sfx(actions: Array[Dictionary]) -> void:
 	for action: Dictionary in actions:
 		var kind := String(action.get("type", ""))
@@ -547,7 +495,7 @@ func _play_attack_sfx(actions: Array[Dictionary]) -> void:
 			SFXPlayer.play(sound)
 
 
-## Tim BattleUnitData dang song theo id (de lay am danh rieng cua unit).
+## Tìm BattleUnitData đang sống theo id (để lấy âm đánh riêng của unit).
 func _find_unit(unit_id: int) -> BattleUnitData:
 	if unit_id < 0:
 		return null
@@ -560,8 +508,7 @@ func _find_unit(unit_id: int) -> BattleUnitData:
 	return null
 
 
-## Ep7: go cac unit HP ve 0 khoi tran (thay queue_free cua khoa hoc). Tra ve so
-## unit bi go. Go ngay trong tick de unit chet khong con chiem o / danh tiep.
+## Gỡ các unit HP về 0 khỏi trận (thay queue_free). Trả về số unit bị gỡ. Gỡ ngay trong tick để unit chết không còn chiếm ô/đánh tiếp.
 func _collect_dead_units(actions: Array[Dictionary]) -> int:
 	if not _active:
 		return 0
@@ -574,13 +521,14 @@ func _collect_dead_units(actions: Array[Dictionary]) -> int:
 	if battle_field != null:
 		battle_field.set_units(_all_units())
 	if battle_log != null and battle_sim != null:
-		# force = true: ghi ngay action hurt/death cua tick vua roi.
+		# force = true: ghi ngay action hurt/death của tick vừa rồi.
 		battle_log.record_tick(battle_sim.time, _all_units(), actions, true)
 	units_changed.emit()
 	_check_end()
 	return removed
 
 
+## Gỡ mọi unit đã chết khỏi một danh sách; trả về số đã gỡ.
 static func _remove_dead(list: Array[BattleUnitData]) -> int:
 	var removed := 0
 	for i in range(list.size() - 1, -1, -1):
@@ -591,21 +539,19 @@ static func _remove_dead(list: Array[BattleUnitData]) -> int:
 	return removed
 
 
+## Chuẩn bị trận: kéo unit từ bench đầy arena, copy roster, gắn trang bị/trait rồi vào trận.
 func _prepare_fight() -> void:
-	# Neu arena chua day gioi han thi keo them tu bench. Lam TRUOC khi copy
-	# roster de cac unit nay vao tran va duoc tra lai arena sau tran.
+	# Nếu arena chưa đầy giới hạn thì kéo thêm từ bench. Làm trước khi copy roster để các unit này vào trận và được trả lại arena sau trận.
 	fill_arena_from_bench()
 	var players := BattleRoster.build(arena)
 	if players.is_empty():
-		# Chua co thong bao UI; chi debug theo yeu cau.
+		# Chưa có thông báo UI; chỉ debug theo yêu cầu.
 		print("BattleHandler: khong co unit nao o arena de vao tran.")
 		game_state.current_phase = GameState.Phase.PREPARATION
 		return
 
-	# Copy xong moi tam go arena khoi luoi: field/combiner khong con thay cac
-	# record nay, nen mua / gop unit tren bench khong dinh vao quan dang danh.
-	# Bat _active TRUOC khi detach: HUD se doc player_units thay vi thay arena
-	# vua trong va hien 0.
+	# Copy xong mới tạm gỡ arena khỏi lưới: field/combiner không còn thấy các record này, nên mua/gộp unit trên bench không dính vào quân đang đánh.
+	# Bật _active trước khi detach: HUD sẽ đọc player_units thay vì thấy arena vừa trống và hiện 0.
 	player_units = players
 	_active = true
 	if game_state != null:
@@ -614,7 +560,7 @@ func _prepare_fight() -> void:
 	if enemy_area != null:
 		enemy_units = BattleRoster.build_enemy_team(enemy_area, DEFAULT_ENEMY_LOADOUT)
 	else:
-		# Khong fallback ve san trai: thieu san phai thi khong dat enemy.
+		# Không fallback về sân trái: thiếu sân phải thì không đặt enemy.
 		push_warning("BattleHandler: thieu EnemyPlayArea -> tran khong co enemy.")
 		enemy_units.clear()
 
@@ -634,6 +580,7 @@ func _prepare_fight() -> void:
 	units_changed.emit()
 
 
+## Gán ô lưới chung cho mọi unit trong trận theo vị trí sân của chúng.
 func _assign_battle_tiles() -> void:
 	if battle_grid == null or not battle_grid.is_valid():
 		return
@@ -645,15 +592,14 @@ func _assign_battle_tiles() -> void:
 		data.home_tile = tile
 
 
-## Ep12/13: gan trang bi + trait bonus cho unit player TRUOC khi sim chay.
-## Chi sua BattleUnitData (ban sao trong tran), khong dung UnitStats / UnitRec.
+## Gắn trang bị + trait bonus cho unit player trước khi sim chạy. Chỉ sửa BattleUnitData (bản sao trong trận), không đụng UnitStats/UnitRec.
 func _apply_loadout(players: Array[BattleUnitData]) -> void:
-	# 1) Item truoc: mo rong AD/AP/HP... theo tung mon.
+	# 1) Item trước: mở rộng AD/AP/HP… theo từng món.
 	for data: BattleUnitData in players:
 		if data != null:
 			data.apply_item_loadout()
 
-	# 2) Trait bonus: dem ten KHAC NHAU trong doi hinh, lay moc cao nhat.
+	# 2) Trait bonus: đếm tên khác nhau trong đội hình, lấy mốc cao nhất.
 	var traits := Trait.get_unique_traits_for_battle_units(players)
 	for trait_data: Trait in traits:
 		var unit_count := trait_data.get_unique_unit_count_for_battle_units(players)
@@ -668,19 +614,19 @@ func _apply_loadout(players: Array[BattleUnitData]) -> void:
 			if Trait.get_traits_for_unit(data.stats).has(trait_data):
 				bonus.apply(data)
 
-	# 3) Ap modifier vao HP/mana toi da (luc nay HP dang day).
+	# 3) Áp modifier vào HP/mana tối đa (lúc này HP đang đầy).
 	for data: BattleUnitData in players:
 		if data != null:
 			data.refresh_max_stats()
 			data.apply_starting_mana()
 
 
-## Public cho test / debug: gan item + trait vao danh sach da build.
+## Public cho test/debug: gắn item + trait vào danh sách đã build.
 func apply_loadout(players: Array[BattleUnitData]) -> void:
 	_apply_loadout(players)
 
 
-## BattleUnitData dang song ung voi 1 UnitRec (null neu khong co / chua vao tran).
+## BattleUnitData đang sống ứng với một UnitRec (null nếu không có/chưa vào trận).
 func find_live_unit(rec: UnitRec) -> BattleUnitData:
 	if rec == null:
 		return null
@@ -690,9 +636,8 @@ func find_live_unit(rec: UnitRec) -> BattleUnitData:
 	return null
 
 
-## Doi trang bi cua 1 UnitRec trong luc tran: dong bo `items` sang BattleUnitData
-## tuong ung roi ap lai modifier. Nho vay keo item len unit dang danh van an ngay.
-## Goi sau khi sua xong UnitRec (mac / thao / ghep item).
+## Đổi trang bị của một UnitRec trong lúc trận: đồng bộ `items` sang BattleUnitData tương ứng rồi áp lại modifier.
+## Nhờ vậy kéo item lên unit đang đánh vẫn ăn ngay. Gọi sau khi sửa xong UnitRec (mặc/tháo/ghép item).
 func refresh_unit_items(rec: UnitRec) -> void:
 	var data := find_live_unit(rec)
 	if data == null:
@@ -701,6 +646,7 @@ func refresh_unit_items(rec: UnitRec) -> void:
 	data.apply_item_loadout()
 
 
+## Mở file log trận mới nếu cấu hình bật log.
 func _start_battle_log() -> void:
 	battle_log = BattleLog.new(BattleLog.logging_enabled())
 	if not battle_log.enabled:
@@ -710,6 +656,7 @@ func _start_battle_log() -> void:
 	battle_log.begin(battle_id, battle_grid, _all_units())
 
 
+## Kết thúc trận: đóng log, trả unit về lưới, hiện lại arena và phát kết quả.
 func _clean_up_fight() -> void:
 	if _active and battle_sim != null and battle_log != null and battle_log.is_open():
 		battle_log.end("aborted", battle_sim.time, _all_units())
@@ -726,6 +673,7 @@ func _clean_up_fight() -> void:
 	units_changed.emit()
 
 
+## Toàn bộ unit đang sống của cả hai phe trong trận.
 func _all_units() -> Array[BattleUnitData]:
 	var out: Array[BattleUnitData] = []
 	out.append_array(player_units)
@@ -733,7 +681,7 @@ func _all_units() -> Array[BattleUnitData]:
 	return out
 
 
-## Go toan bo 1 phe khoi tran (debug / sau nay la khi HP ve 0).
+## Gỡ toàn bộ một phe khỏi trận (debug / sau này là khi HP về 0).
 func remove_team(team: UnitStats.Team) -> void:
 	if not _active:
 		return
@@ -753,6 +701,7 @@ func remove_team(team: UnitStats.Team) -> void:
 	_check_end()
 
 
+## Kiểm tra một phe đã hết unit sống chưa để kết thúc trận.
 func _check_end() -> void:
 	if not _active:
 		return
@@ -762,6 +711,7 @@ func _check_end() -> void:
 		_finish(true)
 
 
+## Kết thúc trận: ghi kết quả vào GameState, phát battle_resolved và dọn dẹp.
 func _finish(player_is_winner: bool) -> void:
 	var result := GameState.BattleResult.VICTORY if player_is_winner else GameState.BattleResult.DEFEAT
 	var p_survivors := player_units.size()

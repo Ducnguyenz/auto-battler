@@ -1,34 +1,29 @@
 class_name UnitAnimClock
 extends RefCounted
-## Mot "dong ho" animation DUNG CHUNG cho tat ca skin cung loai + cung animation.
-##
-## Truoc day: moi unit co 1 skin.gd tu chay animation rieng (_t, _idx, _process
-## rieng) nen 2 unit cung loai sinh ra o 2 thoi diem khac nhau se lech frame.
-## Bay gio: moi unit chi con la "man hinh" — dang ki vao dong ho chung roi nhan
-## frame -> moi unit cung loai luon hien CUNG 1 frame tai cung 1 thoi diem, va
-## chi co 1 cho xu li animation (fps, loop, frame) thay vi N cho.
-##
-## Doi tuong nay KHONG tu chay: UnitAnim (autoload) goi tick() moi frame.
-## Trong editor (khong co autoload) skin tu tao 1 dong ho rieng va tu tick.
+## Một "đồng hồ" animation dùng chung cho mọi skin cùng loại + cùng animation.
+## Mỗi unit chỉ là "màn hình" đăng ký vào đồng hồ chung rồi nhận frame -> mọi unit cùng loại luôn hiện cùng một frame tại cùng thời điểm,
+## và chỉ một chỗ xử lý animation (fps, loop, frame).
+## Đối tượng này không tự chạy: autoload UnitAnim gọi tick() mỗi frame. Trong editor (không có autoload) skin tự tạo đồng hồ riêng và tự tick.
 
-## Ten animation (vd "idle").
+## Tên animation (ví dụ "idle").
 var anim := ""
-## Hang trong sheet.
+## Hàng trong sheet.
 var row := 0
-## So frame.
+## Số frame.
 var frames := 1
 var fps := 10.0
 var loop := true
-## Dang chay hay dung (dung = dung yen o frame dang hien).
+## Đang chạy hay dừng (dừng = đứng yên ở frame đang hiện).
 var playing := false
-## Frame dang hien (0..frames-1).
+## Frame đang hiện (0..frames-1).
 var frame := 0
 
 var _t := 0.0
-## Cac Sprite2D dang theo dong ho nay (skin goi show_cell khi frame doi).
+## Các Sprite2D đang theo đồng hồ này (skin gọi show_cell khi frame đổi).
 var _skins: Array = []
 
 
+## Cấu hình đồng hồ cho một animation cụ thể.
 func setup(p_anim: String, p_row: int, p_frames: int, p_loop: bool, p_fps: float) -> void:
 	anim = p_anim
 	row = p_row
@@ -37,8 +32,7 @@ func setup(p_anim: String, p_row: int, p_frames: int, p_loop: bool, p_fps: float
 	fps = maxf(p_fps, 1.0)
 
 
-## Cho 1 skin theo dong ho. Skin vao giua chung (unit sinh sau, unit vua duoc
-## lay ra tu pool) se hien NGAY frame dang chay -> khong lech voi cac unit khac.
+## Cho một skin theo đồng hồ này. Skin vào giữa chừng (unit sinh sau, lấy từ pool) sẽ hiện ngay frame đang chạy -> không lệch với unit khác.
 func register(skin: Sprite2D) -> void:
 	if skin == null:
 		return
@@ -47,10 +41,12 @@ func register(skin: Sprite2D) -> void:
 	skin.call("show_cell", row, frame)
 
 
+## Gỡ một skin khỏi đồng hồ.
 func unregister(skin: Object) -> void:
 	_skins.erase(skin)
 
 
+## Không còn skin hợp lệ nào đang theo đồng hồ không.
 func is_empty() -> bool:
 	for s in _skins:
 		if is_instance_valid(s):
@@ -58,6 +54,7 @@ func is_empty() -> bool:
 	return true
 
 
+## Số skin hợp lệ đang theo đồng hồ.
 func skins_count() -> int:
 	var n := 0
 	for s in _skins:
@@ -66,7 +63,7 @@ func skins_count() -> int:
 	return n
 
 
-## Bat dau lai tu frame 0 (play(..., restart = true)).
+## Bắt đầu lại từ frame 0 (play(..., restart = true)).
 func restart() -> void:
 	frame = 0
 	_t = 0.0
@@ -74,11 +71,12 @@ func restart() -> void:
 	_apply()
 
 
+## Tiến thời gian theo delta; sang frame mới thì áp cho mọi skin.
 func tick(delta: float) -> void:
 	if not playing:
 		return
 	if frames <= 1:
-		# Animation 1 frame: khong lap thi ket thuc luon (giong ban cu).
+		# Animation 1 frame: không lặp thì kết thúc luôn.
 		if not loop:
 			playing = false
 			_finished()
@@ -104,20 +102,22 @@ func tick(delta: float) -> void:
 		_finished()
 
 
-## Ep hien frame hien tai cho tat ca skin dang theo (sau restart / khi can dong bo).
+## Ép hiện frame hiện tại cho mọi skin đang theo (sau restart/khi cần đồng bộ).
 func apply_now() -> void:
 	_apply()
 
 
+## Vẽ frame hiện tại lên mọi skin đang theo.
 func _apply() -> void:
 	for s in _skins:
 		if is_instance_valid(s):
 			s.call("show_cell", row, frame)
 
 
+## Báo từng skin để skin tự phát signal animation_finished của nó.
 func _finished() -> void:
-	# Bao tung skin de skin tu phat signal animation_finished cua no.
-	# Duyet ban sao: listener co the goi play()/unregister ngay trong signal.
+	# Báo từng skin để skin tự phát signal animation_finished của nó.
+	# Duyệt bản sao: listener có thể gọi play()/unregister ngay trong signal.
 	for s in _skins.duplicate():
 		if is_instance_valid(s):
 			s.call("on_anim_finished", anim)

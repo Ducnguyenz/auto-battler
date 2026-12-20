@@ -1,12 +1,16 @@
 class_name ItemRecipe
 extends Resource
-## Cong thuc ghep 2 component thanh 1 item moi.
+## Công thức ghép hai linh kiện thành một item mới.
 
+## Linh kiện thứ nhất của công thức.
 @export var source_item_1: Item
+## Linh kiện thứ hai của công thức.
 @export var source_item_2: Item
+## Item kết quả sau khi ghép.
 @export var result: Item
 
 
+## Hai item có ghép được theo công thức này không.
 func can_be_combined(item1: Item, item2: Item) -> bool:
 	if item1 == null or item2 == null or result == null:
 		return false
@@ -17,6 +21,7 @@ func can_be_combined(item1: Item, item2: Item) -> bool:
 	return same or cross
 
 
+## Linh kiện còn lại của công thức khi đã biết một linh kiện.
 func get_other_source_item(item: Item) -> Item:
 	if item == null:
 		return null

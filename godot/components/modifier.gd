@@ -1,29 +1,23 @@
 class_name Modifier
 extends RefCounted
-## Gom nhieu ModifierValue cho CUNG 1 loai chi so, moi nguon 1 gia tri.
-##
-## Thu tu tinh (giong bai giang): ZERO thang -> cong FLAT -> nhan PERCENT.
-## Vi du attack speed goc 1.0, Elf +10% va Gauntlet +12%:
-##   1.0 * (1 + 0.10 + 0.12) = 1.22 -> interval = 1 / 1.22 = 0.82 giay.
-##
-## Quy uoc dau (quan trong khi viet item / trait moi):
-##   - UNIT_ATTACK_SPEED : percent DUONG = danh NHANH hon (giong TFT).
-##   - UNIT_START_MANA   : mana CO SAN luc bat dau tran (khong phai max mana).
+## Gom nhiều ModifierValue cho cùng một loại chỉ số, mỗi nguồn một giá trị.
+## Thứ tự tính: ZERO thắng -> cộng FLAT -> nhân PERCENT.
+## Ví dụ tốc độ đánh gốc 1.0, Elf +10% và Gauntlet +12%: 1.0 × (1 + 0.10 + 0.12) = 1.22.
+## Quy ước dấu: UNIT_ATTACK_SPEED phần trăm dương = đánh nhanh hơn; UNIT_START_MANA = mana có sẵn lúc vào trận (không phải max mana).
 
 signal changed
 
 enum Type {
 	UNIT_MAXHEALTH,
 	UNIT_MAXMANA,
-	## Toc do danh (he so nhan). Percent duong = danh nhanh hon.
-	## BattleSim doi sang thoi gian giua 2 don: base_interval / (1 + percent).
+	## Tốc độ đánh (hệ số nhân). Phần trăm dương = đánh nhanh hơn. BattleSim đổi sang thời gian giữa hai đòn: base_interval / (1 + percent).
 	UNIT_ATTACK_SPEED,
 	UNIT_AD,
 	UNIT_AP,
 	UNIT_ARMOR,
 	UNIT_MAGICRESIST,
-	## Mana co san khi vao tran (cong vao UnitStats.starting_mana).
-	## Them o CUOI de khong doi so cua cac type cu trong file .tres.
+	## Mana có sẵn khi vào trận (cộng vào UnitStats.starting_mana).
+	## Thêm ở cuối để không đổi số của các type cũ trong file .tres.
 	UNIT_START_MANA,
 }
 
@@ -32,15 +26,17 @@ var type: Type
 var values: Dictionary = {}
 
 
+## Tạo bộ modifier cho một loại chỉ số.
 func _init(new_type: Type = Type.UNIT_AD) -> void:
 	type = new_type
 
 
+## Giá trị của một nguồn; null nếu nguồn chưa có giá trị.
 func get_value(source: String) -> ModifierValue:
 	return values.get(source, null)
 
 
-## Them / thay gia tri cua 1 nguon. Luon copy de khong sua resource .tres.
+## Thêm/thay giá trị của một nguồn. Luôn copy để không sửa resource .tres.
 func add_new_value(value: ModifierValue, new_source := "") -> void:
 	if value == null:
 		return
@@ -51,6 +47,7 @@ func add_new_value(value: ModifierValue, new_source := "") -> void:
 	changed.emit()
 
 
+## Gỡ giá trị của một nguồn.
 func remove_value(source: String) -> void:
 	if not values.has(source):
 		return
@@ -58,6 +55,7 @@ func remove_value(source: String) -> void:
 	changed.emit()
 
 
+## Xoá toàn bộ giá trị của mọi nguồn.
 func clear_values() -> void:
 	if values.is_empty():
 		return
@@ -65,15 +63,17 @@ func clear_values() -> void:
 	changed.emit()
 
 
+## Chưa có giá trị nào không.
 func is_empty() -> bool:
 	return values.is_empty()
 
 
+## Áp dụng toàn bộ giá trị lên chỉ số gốc theo thứ tự ZERO -> FLAT -> PERCENT.
 func get_modified_value(base: float) -> float:
 	if values.is_empty():
 		return base
 
-	# ZERO thang tat ca (vd hieu ung khoa chi so).
+	# ZERO thắng tất cả (ví dụ hiệu ứng khoá chỉ số).
 	for value: ModifierValue in values.values():
 		if value.type == ModifierValue.Type.ZERO:
 			return 0.0
@@ -91,5 +91,6 @@ func get_modified_value(base: float) -> float:
 	return flat * percent
 
 
+## Chuỗi debug gồm loại chỉ số và các giá trị theo nguồn.
 func _to_string() -> String:
 	return "> Modifier %s: %s" % [Type.keys()[type], values]

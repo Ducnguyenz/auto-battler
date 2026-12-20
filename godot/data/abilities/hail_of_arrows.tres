@@ -6,11 +6,11 @@
 
 [resource]
 script = ExtResource("1_script")
-name = "Hail of Arrows"
+name = "Mưa Tên"
 style = 4
 cast_anim = "shoot"
 sound = ExtResource("3_sound")
-description = "Fires 5 arrows in a cone, each dealing {dmg} damage."
+description = "Bắn 5 mũi tên hình quạt, mỗi mũi gây {dmg} sát thương."
 damage_ratio = 1.2
 texture = ExtResource("2_tex")
 texture_angle = -45.0

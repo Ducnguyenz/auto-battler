@@ -1,12 +1,8 @@
 class_name BakedMapWatch
 extends Node
-## Canh giữ: nhac "map da sua nhung chua bake lai".
-##
-## So sánh NỘI DUNG map (chuỗi tile_map_data của các TileMapLayer) chứ không
-## so thời gian sửa file — như vậy mở scene lên Save mà không đụng map thì
-## không báo nhầm.
-##
-## Dấu vết do tools/bake_arena.gd ghi lại sau mỗi lần bake.
+## Canh giữ: nhắc "map đã sửa nhưng chưa bake lại".
+## So sánh nội dung map (chuỗi tile_map_data của các TileMapLayer) chứ không so thời gian sửa file — như vậy mở scene lên Save mà không đụng map thì không báo nhầm.
+## Dấu vết do bake_arena.gd ghi lại sau mỗi lần bake.
 
 const EDIT_SCENE := "res://scenes/arena/arena_edit.tscn"
 const STAMP_FILE := "res://scenes/arena/baked/arena_baked.stamp"
@@ -65,6 +61,7 @@ static func is_outdated(scene_path: String, stamp_path: String) -> bool:
 	return saved != sig
 
 
+## Nếu map đã đổi từ lần bake cuối thì cảnh báo trong editor.
 func _ready() -> void:
 	if is_outdated(EDIT_SCENE, STAMP_FILE):
 		push_warning(

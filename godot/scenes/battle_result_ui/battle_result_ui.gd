@@ -1,16 +1,12 @@
 class_name BattleResultUI
 extends Control
-## Banner hien thi ket qua thang/thua sau tran dau (chuan TFT).
-##
-## Dac tinh kien truc:
-##   - Co the gan truc tiep vao HUD hoac tu dong bootstrap boi HUDBootstrap.
-##   - Lang nghe tin hieu `battle_resolved` tu BattleHandler hoac duoc goi truc tiep qua API:
-##     `show_result(result, summary)`, `show_victory()`, `show_defeat()`.
-##   - Hieu ung xuat hien pop-in + fade mượt ma bang Tween, khong chiem chuot (mouse_filter = IGNORE).
-##   - San sang mo rong cho he thong chuoi thang/thua, thuong vang, va tru mau nguoi choi.
+## Banner hiển thị kết quả thắng/thua sau trận đấu.
+## Có thể gắn trực tiếp vào HUD hoặc tự động bootstrap bởi HUDBootstrap.
+## Nghe tín hiệu `battle_resolved` từ BattleHandler hoặc được gọi trực tiếp qua API: `show_result(result, summary)`, `show_victory()`, `show_defeat()`.
+## Hiệu ứng xuất hiện pop-in + fade mượt bằng Tween, không chiếm chuột (mouse_filter = IGNORE).
 
-const FONT_BOLD := preload("res://assets/fonts/abaddon_bold.ttf")
-const FONT_REGULAR := preload("res://assets/fonts/m5x7.ttf")
+const FONT_BOLD := preload("res://assets/fonts/VT323-Regular.ttf")
+const FONT_REGULAR := preload("res://assets/fonts/VT323-Regular.ttf")
 
 const ICON_VICTORY := preload("res://assets/rpg_8x8/rpg_8x8/individual_8x8/64bd__golden_star_badge.png")
 const ICON_DEFEAT := preload("res://assets/rpg_8x8/rpg_8x8/individual_8x8/64bg__skull_banner.png")
@@ -18,6 +14,7 @@ const ICON_DEFEAT := preload("res://assets/rpg_8x8/rpg_8x8/individual_8x8/64bg__
 const SOUND_VICTORY := preload("res://assets/sound/levelup.mp3")
 const SOUND_DEFEAT := preload("res://assets/sound/slash.mp3")
 
+## Handler trận đấu để nghe tín hiệu kết quả. Để trống thì tự tìm trong scene.
 @export var battle_handler: BattleHandler:
 	set(value):
 		if battle_handler == value:
@@ -29,8 +26,9 @@ const SOUND_DEFEAT := preload("res://assets/sound/slash.mp3")
 			if not battle_handler.battle_resolved.is_connected(_on_battle_resolved):
 				battle_handler.battle_resolved.connect(_on_battle_resolved)
 
-## Thoi gian giu banner truoc khi tu mo dan bien mat (giay).
+## Thời gian giữ banner trước khi tự mờ dần biến mất (giây).
 @export var display_duration := 2.4
+## Tự ẩn banner sau `display_duration` giây.
 @export var auto_hide := true
 
 var is_showing := false
@@ -47,6 +45,7 @@ var _sfx_player: AudioStreamPlayer
 var _tween: Tween
 
 
+## Dựng giao diện, ẩn banner và tự tìm BattleHandler nếu chưa gán.
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_build_ui()
@@ -57,7 +56,7 @@ func _ready() -> void:
 		if not battle_handler.battle_resolved.is_connected(_on_battle_resolved):
 			battle_handler.battle_resolved.connect(_on_battle_resolved)
 	else:
-		# Tu tim BattleHandler trong scene tree neu chua duoc gan
+		# Tự tìm BattleHandler trong scene tree nếu chưa được gán
 		var root := get_tree().current_scene
 		if root != null:
 			var handler := root.find_child("BattleHandler", true, false) as BattleHandler
@@ -65,11 +64,12 @@ func _ready() -> void:
 				battle_handler = handler
 
 
+## Dựng panel banner gồm icon, tiêu đề và phụ đề một lần duy nhất.
 func _build_ui() -> void:
 	if _panel != null:
 		return
 
-	# Dinh vi banner o phan tren trung tam man hinh (X: center, Y: 130..220)
+	# Định vị banner ở phần trên trung tâm màn hình (X: giữa, Y: 130..220)
 	anchor_left = 0.5
 	anchor_right = 0.5
 	offset_left = -160.0
@@ -144,11 +144,12 @@ func _build_ui() -> void:
 	add_child(_sfx_player)
 
 
+## Nhận kết quả trận từ BattleHandler rồi hiện banner tương ứng.
 func _on_battle_resolved(result: GameState.BattleResult, summary: Dictionary) -> void:
 	show_result(result, summary)
 
 
-## Hien thi banner ket qua tran dau theo du lieu summary.
+## Hiển thị banner kết quả trận đấu theo dữ liệu summary.
 func show_result(result: GameState.BattleResult, summary: Dictionary = {}) -> void:
 	_build_ui()
 	last_shown_result = result
@@ -158,11 +159,11 @@ func show_result(result: GameState.BattleResult, summary: Dictionary = {}) -> vo
 		GameState.BattleResult.VICTORY:
 			var survivors: int = summary.get("player_survivors", 0)
 			var streak: int = summary.get("streak", 1)
-			var sub := "%d units survived" % survivors
+			var sub := "%d tướng còn sống sót" % survivors
 			if streak > 1:
-				sub += " • %d Win Streak!" % streak
+				sub += " • Chuỗi thắng %d!" % streak
 			_apply_style(
-				"VICTORY",
+				"CHIẾN THẮNG",
 				sub,
 				Color("#ffd24a"),
 				Color("#fff2a8"),
@@ -174,11 +175,11 @@ func show_result(result: GameState.BattleResult, summary: Dictionary = {}) -> vo
 		GameState.BattleResult.DEFEAT:
 			var enemy_survivors: int = summary.get("enemy_survivors", 0)
 			var streak: int = absi(summary.get("streak", -1))
-			var sub := "Defeated by %d enemy units" % enemy_survivors
+			var sub := "Thua trước %d tướng địch" % enemy_survivors
 			if streak > 1:
-				sub += " • %d Loss Streak" % streak
+				sub += " • Chuỗi thua %d" % streak
 			_apply_style(
-				"DEFEAT",
+				"THẤT BẠI",
 				sub,
 				Color("#ff4d4d"),
 				Color("#f5b0b0"),
@@ -189,8 +190,8 @@ func show_result(result: GameState.BattleResult, summary: Dictionary = {}) -> vo
 
 		_:
 			_apply_style(
-				"DRAW",
-				"No survivors remaining",
+				"HÒA",
+				"Không còn tướng nào sống sót",
 				Color("#c0c0d0"),
 				Color("#e0e0e0"),
 				Color(0.08, 0.08, 0.10, 0.92),
@@ -201,14 +202,14 @@ func show_result(result: GameState.BattleResult, summary: Dictionary = {}) -> vo
 	_play_banner_animation()
 
 
-## Public helper: bat banner chien thang voi noi dung tuy bien.
-func show_victory(custom_title := "VICTORY", custom_sub := "") -> void:
+## Public helper: bật banner chiến thắng với nội dung tuỳ biến.
+func show_victory(custom_title := "CHIẾN THẮNG", custom_sub := "") -> void:
 	_build_ui()
 	last_shown_result = GameState.BattleResult.VICTORY
 	is_showing = true
 	_apply_style(
 		custom_title,
-		custom_sub if custom_sub != "" else "Battle completed successfully!",
+		custom_sub if custom_sub != "" else "Chiến đấu hoàn thành!",
 		Color("#ffd24a"),
 		Color("#fff2a8"),
 		Color(0.08, 0.08, 0.12, 0.92),
@@ -218,14 +219,14 @@ func show_victory(custom_title := "VICTORY", custom_sub := "") -> void:
 	_play_banner_animation()
 
 
-## Public helper: bat banner that bai voi noi dung tuy bien.
-func show_defeat(custom_title := "DEFEAT", custom_sub := "") -> void:
+## Public helper: bật banner thất bại với nội dung tuỳ biến.
+func show_defeat(custom_title := "THẤT BẠI", custom_sub := "") -> void:
 	_build_ui()
 	last_shown_result = GameState.BattleResult.DEFEAT
 	is_showing = true
 	_apply_style(
 		custom_title,
-		custom_sub if custom_sub != "" else "Your team was wiped out!",
+		custom_sub if custom_sub != "" else "Đội hình của bạn đã bị tiêu diệt!",
 		Color("#ff4d4d"),
 		Color("#f5b0b0"),
 		Color(0.12, 0.05, 0.05, 0.92),
@@ -235,6 +236,7 @@ func show_defeat(custom_title := "DEFEAT", custom_sub := "") -> void:
 	_play_banner_animation()
 
 
+## Ẩn banner ngay và huỷ hiệu ứng đang chạy.
 func hide_banner() -> void:
 	if _tween != null and _tween.is_valid():
 		_tween.kill()
@@ -243,6 +245,7 @@ func hide_banner() -> void:
 	modulate.a = 0.0
 
 
+## Áp tiêu đề, phụ đề, màu viền/nền, icon và âm thanh cho banner.
 func _apply_style(p_title: String, p_subtitle: String, border_col: Color,
 		title_col: Color, bg_col: Color, icon: Texture2D, sound: AudioStream) -> void:
 	current_title = p_title
@@ -260,6 +263,7 @@ func _apply_style(p_title: String, p_subtitle: String, border_col: Color,
 		_sfx_player.play()
 
 
+## Phát hiệu ứng hiện banner (pop-in + giữ + fade ra) rồi tự ẩn.
 func _play_banner_animation() -> void:
 	if _tween != null and _tween.is_valid():
 		_tween.kill()

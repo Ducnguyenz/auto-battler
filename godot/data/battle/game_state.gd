@@ -1,16 +1,15 @@
 class_name GameState
 extends Resource
-## Trang thai tong cua van: chuan bi (mua / xep quan) hoac dang danh.
+## Trạng thái tổng của ván: chuẩn bị hoặc đang đánh.
 ##
-## Dung chung 1 resource cho UnitMover / UnitSpawner (va battle sau nay) de
-## tat ca doc cung 1 phase. Khong phai node, khong chay moi frame.
+## Dùng chung một resource cho UnitMover/UnitSpawner để mọi hệ thống đọc cùng một phase. Không phải node, không chạy mỗi frame.
 
 enum Phase {
 	PREPARATION,
 	BATTLE,
 }
 
-## Ket qua cua 1 tran dau (chuan TFT).
+## Kết quả một trận đấu.
 enum BattleResult {
 	NONE,
 	VICTORY,
@@ -18,6 +17,7 @@ enum BattleResult {
 	DRAW,
 }
 
+## Phase hiện tại của ván (chuẩn bị hoặc đang đánh).
 @export var current_phase: Phase = Phase.PREPARATION:
 	set(value):
 		if current_phase == value:
@@ -25,7 +25,7 @@ enum BattleResult {
 		current_phase = value
 		changed.emit()
 
-## Ket qua tran dau gan nhat. UI ket qua, he thong kinh te, va quest doc tu day.
+## Kết quả trận đấu gần nhất. UI kết quả, kinh tế và quest đọc từ đây.
 @export var last_battle_result: BattleResult = BattleResult.NONE:
 	set(value):
 		if last_battle_result == value:
@@ -33,8 +33,8 @@ enum BattleResult {
 		last_battle_result = value
 		changed.emit()
 
-## Tong so tran da dien ra trong van choi.
+## Tổng số trận đã diễn ra trong ván chơi.
 @export var battle_count := 0
 
-## Chuoi thang / thua hien tai (> 0: thang lien tiep, < 0: thua lien tiep, 0: chua co).
+## Chuỗi thắng/thua hiện tại (> 0 thắng liên tiếp, < 0 thua liên tiếp, 0 chưa có).
 @export var streak := 0

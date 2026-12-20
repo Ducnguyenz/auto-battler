@@ -1,10 +1,7 @@
 class_name ItemIconAtlas
 extends RefCounted
-## Ghep icon 8x8 cua MOI item trong ItemDB thanh 1 texture ngang.
-##
-## MultiMesh chi dung duoc 1 texture, nen ghep atlas giong UnitMeshAtlas:
-## item thu `i` nam o cot `i`, shader item_icon.gdshader tu chon cot bang
-## INSTANCE_CUSTOM.x. Icon nao thieu thi de trong (van giu index).
+## Ghép icon 8x8 của mọi item trong ItemDB thành một texture ngang (một draw call cho cả sân).
+## Item thứ `i` nằm ở cột `i`; shader tự chọn cột bằng INSTANCE_CUSTOM.x. Icon thiếu thì để trống (vẫn giữ index).
 
 const ICON_PX := 8
 
@@ -12,10 +9,12 @@ var _tex: ImageTexture
 var _count := 0
 
 
+## Ghép atlas icon từ kho dữ liệu item.
 func _init(item_db: ItemDB) -> void:
 	_build(item_db)
 
 
+## Dựng texture atlas từ danh sách item.
 func _build(item_db: ItemDB) -> void:
 	var items: Array[Item] = item_db.items if item_db != null else []
 	_count = maxi(items.size(), 1)
@@ -37,9 +36,11 @@ func _build(item_db: ItemDB) -> void:
 	_tex = ImageTexture.create_from_image(img)
 
 
+## Texture atlas đã ghép.
 func texture() -> ImageTexture:
 	return _tex
 
 
+## Số cột icon trong atlas.
 func count() -> int:
 	return _count

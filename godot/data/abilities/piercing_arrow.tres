@@ -6,11 +6,11 @@
 
 [resource]
 script = ExtResource("1_script")
-name = "Piercing Arrow"
+name = "Mũi Tên Xuyên Thủng"
 style = 0
 cast_anim = "shoot"
 sound = ExtResource("3_sound")
-description = "Fires a piercing arrow dealing {dmg} damage to all enemies in its path."
+description = "Bắn mũi tên xuyên qua mọi địch trên đường bay, gây {dmg} sát thương."
 damage_ratio = 1.6
 texture = ExtResource("2_tex")
 texture_angle = -45.0

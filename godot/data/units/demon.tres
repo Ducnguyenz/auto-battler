@@ -5,7 +5,7 @@
 
 [resource]
 script = ExtResource("1_uh664")
-name = "Demon"
+name = "Ác Quỷ"
 rarity = 3
 gold_cost = 6
 traits = Array[String](["Viking", "Wizard"])

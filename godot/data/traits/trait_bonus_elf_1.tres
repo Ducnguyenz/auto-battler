@@ -17,5 +17,5 @@ value = SubResource("Resource_b7pus")
 [resource]
 script = ExtResource("1_mj40l")
 source = "trait_bonus_elf_1"
-description = "10% faster attacks."
+description = "Đánh nhanh hơn 10%."
 stat_modifiers = Array[ExtResource("2_u4e2n")]([SubResource("Resource_7xtdj")])

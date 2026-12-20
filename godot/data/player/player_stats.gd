@@ -1,21 +1,13 @@
 class_name PlayerStats
 extends Resource
-## Tai nguyen cua nguoi choi: VANG / KINH NGHIEM / CAP.
-##
-## Vang: shop tieu, SellPlace cong (cung 1 file .tres nen dung chung).
-## XP + cap: mua XP trong shop -> level tang -> bang ti le rarity trong shop doi
-## (ROLL_RARITIES / ROLL_CHANCES, giong bai giang ep8).
-##
-## Khac bai giang:
-##   - XP_REQUIREMENTS danh theo CAP HIEN TAI (level N can bao nhieu de len N+1)
-##     -> doc de hon, khong phai +1 roi clamp nhu ban goc.
-##   - add_xp() gom XP va len cap trong 1 lan, chi phat 1 tin hieu `changed`
-##     (ban goc sua truc tiep bien `xp` nen HUD nhay/lap nhieu lan).
-##   - Chia ti le rarity bang randf() (khong tao RandomNumberGenerator moi lan goi).
+## Tài nguyên của người chơi: vàng / kinh nghiệm / cấp.
+## Vàng: shop tiêu, SellPlace cộng (cùng một file .tres nên dùng chung).
+## XP + cấp: mua XP trong shop -> tăng level -> bảng tỉ lệ rarity trong shop đổi theo.
+## `add_xp()` gộp việc cộng XP và lên cấp trong một lần, chỉ phát một tín hiệu `changed`.
 
 const MAX_LEVEL := 10
 
-## XP can de len cap tiep theo. Key = cap hien tai (10 = cap cuoi, khong can).
+## XP cần để lên cấp tiếp theo. Key = cấp hiện tại (10 = cấp cuối, không cần).
 const XP_REQUIREMENTS := {
 	1: 2,
 	2: 2,
@@ -28,7 +20,7 @@ const XP_REQUIREMENTS := {
 	9: 76,
 }
 
-## Cac do hiem co the ra o tung cap (thu tu khop voi ROLL_CHANCES).
+## Các độ hiếm có thể ra ở từng cấp (thứ tự khớp với ROLL_CHANCES).
 const ROLL_RARITIES := {
 	1: [UnitStats.Rarity.COMMON],
 	2: [UnitStats.Rarity.COMMON],
@@ -46,7 +38,7 @@ const ROLL_RARITIES := {
 		UnitStats.Rarity.LEGENDARY],
 }
 
-## Trong so cua tung do hiem theo cap (cang cao cang de ra do hiem).
+## Trọng số của từng độ hiếm theo cấp (cấp cao càng dễ ra độ hiếm cao).
 const ROLL_CHANCES := {
 	1: [1.0],
 	2: [1.0],
@@ -60,25 +52,27 @@ const ROLL_CHANCES := {
 	10: [1.0, 2.0, 4.5, 2.5],
 }
 
+## Vàng hiện có của người chơi.
 @export_range(0, 999) var gold := 0 : set = _set_gold
+## XP hiện tại trong cấp.
 @export_range(0, 999) var xp := 0 : set = _set_xp
-## Luu y: phai co gia tri khoi tao, setter KHONG chay khi nap file .tres thieu
-## thuoc tinh (file cu chua co `level` -> level = 0 -> thanh XP hien "MAX").
+## Lưu ý: phải có giá trị khởi tạo, setter KHÔNG chạy khi nạp file .tres thiếu
+## thuộc tính (file cũ chưa có `level` -> level = 0 -> thanh XP hiện "MAX").
 @export_range(1, MAX_LEVEL) var level := 1 : set = _set_level
 
-## true = khong phat `changed` (dung khi ghi nhieu thuoc tinh trong 1 lan).
+## true = không phát `changed` (dùng khi ghi nhiều thuộc tính trong một lần).
 var _quiet := false
 
 
 # ---------------------------------------------------------------------------
-# XP / cap
+# XP / cấp
 # ---------------------------------------------------------------------------
-## XP can de len cap tiep theo. Cap 10 = 0.
+## XP cần để lên cấp tiếp theo. Cấp 10 = 0.
 func get_xp_requirement() -> int:
 	return XP_REQUIREMENTS.get(level, 0)
 
 
-## 0..1 — de ve thanh XP. Cap cao nhat = 1.
+## 0..1 — để vẽ thanh XP. Cấp cao nhất = 1.
 func get_xp_ratio() -> float:
 	var need := get_xp_requirement()
 	if need <= 0:
@@ -86,12 +80,12 @@ func get_xp_ratio() -> float:
 	return clampf(float(xp) / float(need), 0.0, 1.0)
 
 
+## Đã đạt cấp tối đa chưa.
 func is_max_level() -> bool:
 	return level >= MAX_LEVEL
 
 
-## Cong XP va len cap (co the len nhieu cap cung luc).
-## Tra ve so cap da len (0 = chua len). Chi phat 1 tin hieu `changed`.
+## Cộng XP và lên cấp (có thể lên nhiều cấp cùng lúc), trả về số cấp đã lên. Chỉ phát một tín hiệu `changed`.
 func add_xp(amount: int) -> int:
 	if amount <= 0 or is_max_level():
 		return 0
@@ -116,7 +110,7 @@ func add_xp(amount: int) -> int:
 	return gained
 
 
-## Boc ngau nhien 1 do hiem theo bang ti le cua cap hien tai.
+## Bốc ngẫu nhiên một độ hiếm theo bảng tỉ lệ của cấp hiện tại.
 func get_random_rarity_for_level() -> UnitStats.Rarity:
 	var rarities: Array = ROLL_RARITIES.get(level, ROLL_RARITIES[1])
 	var chances: Array = ROLL_CHANCES.get(level, ROLL_CHANCES[1])
@@ -138,20 +132,24 @@ func get_random_rarity_for_level() -> UnitStats.Rarity:
 # ---------------------------------------------------------------------------
 # Setter
 # ---------------------------------------------------------------------------
+## Đặt vàng (không âm) rồi phát `changed`.
 func _set_gold(value: int) -> void:
 	gold = maxi(value, 0)
 	_emit()
 
 
+## Đặt XP (không âm) rồi phát `changed`.
 func _set_xp(value: int) -> void:
 	xp = maxi(value, 0)
 	_emit()
 
 
+## Đặt cấp trong khoảng 1..MAX_LEVEL rồi phát `changed`.
 func _set_level(value: int) -> void:
 	level = clampi(value, 1, MAX_LEVEL)
 	_emit()
 
+## Phát `changed` trừ khi đang ở chế độ im lặng.
 func _emit() -> void:
 	if _quiet:
 		return

@@ -1,25 +1,19 @@
 class_name BattleGrid
 extends RefCounted
-## Luoi CHUNG cua 1 tran, gom san trai (player) va san phai (enemy) noi tiep.
-##
-## Toa do o (tile) trong BattleUnitData / BattleNavigation luon la toa do cua
-## luoi chung nay, KHONG phai toa do local cua tung PlayArea:
-##   player local (0..7, 0..13) -> battle tile (0..7, 0..13)
-##   enemy  local (0..7, 0..13) -> battle tile (8..15, 0..13)
-##
-## Nho vay BFS chi can 1 luoi 16x14, khong phai ghep 2 luoi rieng. Khi can tra ve
-## API cua tung san thi doi local <-> battle qua to_local() / from_local().
-##
-## Class nay chi tinh toan, khong tao node, khong giu UnitRec.
+## Lưới chung của một trận, gồm sân trái (player) và sân phải (enemy) nối tiếp.
+## Toạ độ ô trong BattleUnitData/BattleNavigation luôn là toạ độ của lưới chung này
+## (ô local của player (0..7, 0..13) -> ô trận (0..7, 0..13); ô local của enemy -> (8..15, 0..13)).
+## Nhờ vậy BFS chỉ cần một lưới 16x14. Đổi local <-> battle qua `to_local()`/`from_local()`.
+## Class này chỉ tính toán, không tạo node, không giữ UnitRec.
 
 var size := Vector2i.ZERO
-## Kich thuoc 1 san (thuong 8x14). Dung de tach nua trai / nua phai.
+## Kích thước một sân (thường 8x14). Dùng để tách nửa trái / nửa phải.
 var field_size := Vector2i.ZERO
 var cell_size := Vector2(32.0, 32.0)
 var origin := Vector2.ZERO
 
 
-## Tao luoi chung tu 2 PlayArea. San phai phai nam ngay ben phai san trai.
+## Tạo lưới chung từ hai PlayArea. Sân phải phải nằm ngay bên phải sân trái.
 static func from_areas(player: PlayArea, enemy: PlayArea = null) -> BattleGrid:
 	var out := BattleGrid.new()
 	if player == null or player.grid == null:
@@ -43,7 +37,7 @@ static func from_areas(player: PlayArea, enemy: PlayArea = null) -> BattleGrid:
 	return out
 
 
-## Dung khi test hoac khi khong co scene: tao luoi voi kich thuoc cho truoc.
+## Dùng khi test hoặc khi không có scene: tạo lưới với kích thước cho trước.
 static func make(p_origin: Vector2, p_cell: Vector2i,
 		p_field_size: Vector2i, p_enemy_width: int = 8) -> BattleGrid:
 	var out := BattleGrid.new()
@@ -54,41 +48,43 @@ static func make(p_origin: Vector2, p_cell: Vector2i,
 	return out
 
 
+## Lưới có kích thước và cỡ ô hợp lệ không.
 func is_valid() -> bool:
 	return size.x > 0 and size.y > 0 and cell_size.x > 0.0 and cell_size.y > 0.0
 
 
+## Ô có nằm trong lưới không.
 func is_in_bounds(tile: Vector2i) -> bool:
 	return tile.x >= 0 and tile.y >= 0 and tile.x < size.x and tile.y < size.y
 
 
-## Tam o (world pixel). Dung chung cho ca 2 san vi 2 san noi tiep nhau.
+## Tâm ô (world pixel). Dùng chung cho cả hai sân vì hai sân nối tiếp nhau.
 func to_world(tile: Vector2i) -> Vector2:
 	return origin + (Vector2(tile) + Vector2(0.5, 0.5)) * cell_size
 
 
-## World pixel -> o cua luoi chung.
+## World pixel -> ô của lưới chung.
 func to_tile(world_pos: Vector2) -> Vector2i:
 	return Vector2i(
 		floori((world_pos.x - origin.x) / cell_size.x),
 		floori((world_pos.y - origin.y) / cell_size.y))
 
 
-## O local cua 1 san -> o cua luoi chung.
+## Ô local của một sân -> ô của lưới chung.
 func from_local(team: UnitStats.Team, local_tile: Vector2i) -> Vector2i:
 	if team == UnitStats.Team.ENEMY:
 		return local_tile + Vector2i(field_size.x, 0)
 	return local_tile
 
 
-## O cua luoi chung -> o local cua 1 san (co the ra ngoai san neu unit da di sang).
+## Ô của lưới chung -> ô local của một sân (có thể ra ngoài sân nếu unit đã đi sang).
 func to_local(team: UnitStats.Team, tile: Vector2i) -> Vector2i:
 	if team == UnitStats.Team.ENEMY:
 		return tile - Vector2i(field_size.x, 0)
 	return tile
 
 
-## O nay co nam trong nua san cua phe do khong.
+## Ô này có nằm trong nửa sân của phe đó không.
 func is_team_tile(team: UnitStats.Team, tile: Vector2i) -> bool:
 	if not is_in_bounds(tile):
 		return false
@@ -97,6 +93,6 @@ func is_team_tile(team: UnitStats.Team, tile: Vector2i) -> bool:
 	return tile.x < field_size.x
 
 
-## Phe so huu nua san chua o (dung cho debug / log).
+## Phe sở hữu nửa sân chứa ô (dùng cho debug/log).
 func team_of_tile(tile: Vector2i) -> UnitStats.Team:
 	return UnitStats.Team.ENEMY if tile.x >= field_size.x else UnitStats.Team.PLAYER

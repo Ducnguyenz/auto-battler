@@ -1,9 +1,9 @@
 class_name UnitPoolEntry
 extends Resource
-## 1 dong trong danh sach `prewarm` cua UnitPool: loai unit + so luong tao san.
-## Xem components/unit_pool.gd.
+## Một dòng trong danh sách `prewarm` của UnitPool: loại unit + số lượng tạo sẵn.
+## Xem unit_pool.gd.
 
-## Loai unit (file .tres trong data/units/).
+## Loại unit (file .tres trong data/units/).
 @export var stats: UnitStats
-## So unit tao san loai nay luc dau tran.
+## Số unit tạo sẵn loại này lúc đầu trận.
 @export_range(0, 64) var count := 1

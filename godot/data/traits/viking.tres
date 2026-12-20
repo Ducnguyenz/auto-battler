@@ -19,7 +19,7 @@ value = SubResource("Resource_8okt4")
 [sub_resource type="Resource" id="Resource_c68mo"]
 script = ExtResource("3_s074d")
 source = "trait_bonus_viking_1"
-description = "At HP <= 75%: 40% faster attacks."
+description = "Khi máu còn ≤ 75%: đánh nhanh hơn 40%."
 stat_modifiers = Array[ExtResource("4_cor1v")]([SubResource("Resource_ebcl6")])
 hp_threshold = 0.75
 tint = Color(1, 0.72, 0.55, 1)
@@ -46,7 +46,7 @@ value = SubResource("Resource_b2bo0")
 [sub_resource type="Resource" id="Resource_qcdvl"]
 script = ExtResource("3_s074d")
 source = "trait_bonus_viking_2"
-description = "At HP <= 75%: 70% faster attacks, +20 armor."
+description = "Khi máu còn ≤ 75%: đánh nhanh hơn 70%, +20 Giáp."
 stat_modifiers = Array[ExtResource("4_cor1v")]([SubResource("Resource_cpeod"), SubResource("Resource_0o2a2")])
 hp_threshold = 0.75
 tint = Color(1, 0.55, 0.42, 1)
@@ -55,7 +55,7 @@ tint = Color(1, 0.55, 0.42, 1)
 script = ExtResource("1_trait")
 name = "Viking"
 icon = ExtResource("2_coin")
-description = "Northern warrior, tough and powerful."
+description = "Chiến binh phương Bắc, cứng cỏi và mạnh mẽ."
 levels = 2
 unit_requirements = Array[int]([2, 3])
 trait_bonuses = Array[ExtResource("3_s074d")]([SubResource("Resource_c68mo"), SubResource("Resource_qcdvl")])

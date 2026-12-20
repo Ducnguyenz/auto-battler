@@ -1,9 +1,6 @@
 extends Node
-## Gan UI mo rong (trait panel + team size + nut bat dau tran) vao HUD luc chay.
-##
-## Ly do khong sua arena.tscn: file scene dang duoc bao ve. Autoload nay lang
-## nghe SceneTree, khi thay CanvasLayer ten "HUD" thi tu tim ArenaUnitGrid va
-## them cac Control vao. Nho vay khong can sua scene nao.
+## Gắn UI mở rộng (panel hệ + team size + nút bắt đầu trận) vào HUD lúc chạy.
+## Không sửa arena.tscn (file scene đang được bảo vệ): autoload này lắng nghe SceneTree, khi thấy CanvasLayer tên "HUD" thì tự tìm ArenaUnitGrid và thêm các Control vào.
 
 const TRAITS_SCENE := preload("res://scenes/traits/traits.tscn")
 const TEAM_SIZE_SCENE := preload("res://scenes/team_size_ui/team_size_ui.tscn")
@@ -20,18 +17,19 @@ const TOOLTIP_TRIGGER_NODE := "TooltipTrigger"
 const BATTLE_RESULT_NODE := "BattleResultUI"
 
 
+## Nghe node mới thêm vào và thử gắn vào scene hiện tại.
 func _ready() -> void:
 	get_tree().node_added.connect(_on_node_added)
 	get_tree().process_frame.connect(_try_attach_current_scene)
 
 
+## Thấy HUD mới vào cây thì gắn UI vào đó (trì hoãn một frame cho HUD sẵn sàng).
 func _on_node_added(node: Node) -> void:
 	if node is CanvasLayer and node.name == "HUD":
 		_attach_to_hud.call_deferred(node)
 
 
-## Truong hop scene chinh da duoc them vao truoc khi autoload kip nghe
-## `node_added` (hay gap khi bam F5 thang vao arena.tscn).
+## Trường hợp scene chính đã được thêm trước khi autoload kịp nghe `node_added` (hay gặp khi bấm F5 thẳng vào arena.tscn).
 func _try_attach_current_scene() -> void:
 	var scene := get_tree().current_scene
 	if scene == null:
@@ -43,7 +41,7 @@ func _try_attach_current_scene() -> void:
 		get_tree().process_frame.disconnect(_try_attach_current_scene)
 
 
-## Tra ve true khi HUD da co du cac UI (hoac vua duoc them).
+## Trả về true khi HUD đã có đủ các UI (hoặc vừa được thêm).
 func _attach_to_hud(hud: CanvasLayer) -> bool:
 	if not is_instance_valid(hud):
 		return false
@@ -78,7 +76,7 @@ func _attach_to_hud(hud: CanvasLayer) -> bool:
 	return true
 
 
-## Handler duoc UnitSpawner tao luc ready; co the chua co trong scene test.
+## Handler được UnitSpawner tạo lúc ready; có thể chưa có trong scene test.
 func _get_battle_handler(arena: Node) -> BattleHandler:
 	if arena == null:
 		return null
@@ -90,7 +88,7 @@ func _get_battle_handler(arena: Node) -> BattleHandler:
 	return spawner.get_node_or_null("BattleHandler") as BattleHandler
 
 
-## Uu tien stats cua Shop de TeamSizeUI luon khop voi vang/level dang dung.
+## Ưu tiên stats của Shop để TeamSizeUI luôn khớp với vàng/level đang dùng.
 func _get_player_stats(hud: CanvasLayer) -> PlayerStats:
 	var shop := hud.get_node_or_null("Shop") as Shop
 	if shop != null and shop.player_stats != null:
@@ -98,6 +96,7 @@ func _get_player_stats(hud: CanvasLayer) -> PlayerStats:
 	return PLAYER_STATS
 
 
+## Thêm UI đếm số unit/trên giới hạn level vào HUD.
 func _add_team_size(hud: CanvasLayer, grid: UnitGrid, stats: PlayerStats,
 		handler: BattleHandler) -> void:
 	var team_size := TEAM_SIZE_SCENE.instantiate() as TeamSizeUI
@@ -115,6 +114,7 @@ func _add_team_size(hud: CanvasLayer, grid: UnitGrid, stats: PlayerStats,
 	team_size.grow_horizontal = Control.GROW_DIRECTION_BOTH
 
 
+## Thêm panel hệ vào HUD.
 func _add_traits(hud: CanvasLayer, grid: UnitGrid) -> void:
 	var traits := TRAITS_SCENE.instantiate() as Traits
 	traits.name = TRAITS_NODE
@@ -122,6 +122,7 @@ func _add_traits(hud: CanvasLayer, grid: UnitGrid) -> void:
 	hud.add_child(traits)
 
 
+## Thêm nút bắt đầu trận vào HUD và gắn handler/stats liên quan.
 func _add_start_battle(hud: CanvasLayer, arena: Node, grid: UnitGrid,
 		stats: PlayerStats) -> void:
 	var spawner := arena.get_node_or_null("Units/UnitSpawner") as UnitSpawner
@@ -144,10 +145,8 @@ func _add_start_battle(hud: CanvasLayer, arena: Node, grid: UnitGrid,
 	button.grow_horizontal = Control.GROW_DIRECTION_BOTH
 
 
-## Ep12-13: icon trang bi (MultiMesh, duoi Units) + UI item kieu shop o cot trai.
-##
-## Icon phai nam trong cay world (Units) de bam theo unit; UI nam trong HUD.
-## Khong sua arena.tscn: ca hai deu duoc gan luc chay, giong Traits/TeamSize.
+## Icon trang bị (MultiMesh, dưới Units) + UI item kiểu shop ở cột trái.
+## Icon phải nằm trong cây world (Units) để bám theo unit; UI nằm trong HUD. Không sửa arena.tscn: cả hai đều được gắn lúc chạy, giống Traits/TeamSize.
 func _add_item_shop(hud: CanvasLayer, arena: Node, stats: PlayerStats,
 		handler: BattleHandler) -> void:
 	var units := arena.get_node_or_null("Units")
@@ -172,7 +171,7 @@ func _add_item_shop(hud: CanvasLayer, arena: Node, stats: PlayerStats,
 	ui.sell_area = arena.get_node_or_null(
 		"SellPlace/SellPlayArea") as PlayArea
 
-	# Cap san vao inventory: 4 Belt va 6 Hastened Foot
+	# Cấp sẵn vào inventory: 4 Thắt Lưng và 6 Giày Tốc Độ
 	var belt_res: Item = load("res://data/items/belt.tres")
 	var foot_res: Item = load("res://data/items/hastened_foot.tres")
 	for i in 4:
@@ -182,13 +181,13 @@ func _add_item_shop(hud: CanvasLayer, arena: Node, stats: PlayerStats,
 
 	hud.add_child(ui)
 
-	# Ban unit co trang bi -> item quay ve tui (Shop.return_unit chi lo phan unit).
+	# Bán unit có trang bị -> item quay về túi (Shop.return_unit chỉ lo phần unit).
 	var sell_place := arena.get_node_or_null("SellPlace") as SellPlace
 	ui.sell_place = sell_place
 	if sell_place != null and not sell_place.unit_sold.is_connected(ui.on_unit_sold):
 		sell_place.unit_sold.connect(ui.on_unit_sold)
 
-	# Gop unit co trang bi -> thao toan bo item ve tui de khong bi mat trang bi.
+	# Gộp unit có trang bị -> tháo toàn bộ item về túi để không bị mất trang bị.
 	var spawner := arena.find_child("UnitSpawner", true, false) as UnitSpawner
 	if spawner != null:
 		var combiner := spawner.get_combiner() if spawner.has_method("get_combiner") else spawner.get_node_or_null("UnitCombiner") as UnitCombiner
@@ -198,7 +197,7 @@ func _add_item_shop(hud: CanvasLayer, arena: Node, stats: PlayerStats,
 				combiner.combined.connect(ui.on_unit_combined)
 
 
-## Cac san cho phep mac item: arena + bench (khong cho enemy).
+## Các sân cho phép mặc item: arena + bench (không cho enemy).
 func _prep_areas(arena: Node) -> Array[PlayArea]:
 	var out: Array[PlayArea] = []
 	for path: String in ["Fields/ArenaPlayArea", "Fields/BenchPlayArea"]:
@@ -208,9 +207,7 @@ func _prep_areas(arena: Node) -> Array[PlayArea]:
 	return out
 
 
-## Ep14: tooltip unit theo HOVER. Khoa hoc gan handler cho tung unit; du an
-## khong co node unit nen 1 node duy nhat hoi UnitField/ItemField/BattleHandler
-## moi frame (xem custom_nodes/unit_tooltip_trigger.gd).
+## Tooltip unit theo hover: dự án không có node unit nên một node duy nhất hỏi UnitField/ItemField/BattleHandler mỗi frame (xem unit_tooltip_trigger.gd).
 func _add_tooltip_trigger(hud: CanvasLayer, arena: Node,
 		handler: BattleHandler) -> void:
 	var trigger := UnitTooltipTrigger.new()
@@ -222,6 +219,7 @@ func _add_tooltip_trigger(hud: CanvasLayer, arena: Node,
 	hud.add_child(trigger)
 
 
+## Thêm banner kết quả trận vào HUD và gắn handler.
 func _add_battle_result(hud: CanvasLayer, handler: BattleHandler) -> void:
 	var result_ui: Control = BATTLE_RESULT_SCENE.instantiate() as Control
 	result_ui.name = BATTLE_RESULT_NODE
@@ -229,6 +227,7 @@ func _add_battle_result(hud: CanvasLayer, handler: BattleHandler) -> void:
 	hud.add_child(result_ui)
 
 
+## Lấy GameState từ UnitSpawner của arena; null nếu chưa có.
 func _get_game_state(arena: Node) -> GameState:
 	var spawner := arena.get_node_or_null("Units/UnitSpawner") as UnitSpawner
 	return spawner.game_state if spawner != null else null

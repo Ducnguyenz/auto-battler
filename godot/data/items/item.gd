@@ -1,59 +1,49 @@
 class_name Item
 extends Resource
-## 1 vat pham (trang bi) — DU LIEU, khong phai node.
-##
-## Giong bai giang S02E13: item co the la component (mua o shop) hoac item
-## ghep (2 component). Moi unit mac toi da 3 item. Item khong tu sua UnitStats:
-## khi vao tran BattleHandler copy item sang BattleUnitData roi moi add modifier
-## theo source rieng, nho vay ban unit / doi item khong lam ban resource goc.
-##
-## `icon` lay tu assets/rpg_8x8/rpg_8x8/individual_8x8/ (anh 8x8 pixel).
-##
-## 3 muc do "manh" cua 1 item, tu don gian den linh hoat:
-##   1. modifiers   — chi so cong vao unit (moi item deu co the).
-##   2. shield_health — lop giap/mau trang (field don gian, khong can script).
-##   3. apply_bonus_effect() — hieu ung dac biet, override o script con
-##      (dagger_item.gd, ring_ring_item.gd) => them item moi khong sua BattleSim.
+## Một vật phẩm (trang bị) — dữ liệu, không phải node.
+## Item có thể là linh kiện (mua ở shop) hoặc item ghép (2 linh kiện). Mỗi unit mặc tối đa 3 item.
+## Item không tự sửa UnitStats: khi vào trận BattleHandler copy item sang BattleUnitData rồi mới cộng modifier theo source riêng.
+## Ba mức hiệu ứng: `modifiers` (chỉ số cộng thêm), `shield_health` (lá chắn), `apply_bonus_effect()` (hiệu ứng riêng qua script con).
 
+## Tên hiển thị của trang bị.
 @export var name := ""
+## Mã định danh duy nhất (dùng để ghép công thức / tra cứu trong ItemDB).
 @export var id: StringName
+## Mô tả hiển thị trong tooltip.
 @export_multiline var description := ""
-## true = mua duoc o shop va dung de ghep. false = ket qua ghep.
+## true = mua được ở shop và dùng để ghép. false = kết quả ghép.
 @export var component := true
-## Anh 8x8 pixel trong individual_8x8.
+## Ảnh 8x8 pixel trong thư mục individual_8x8.
 @export var icon: Texture2D
+## Giá mua ở shop (vàng).
 @export var gold_cost := 3
+## Giá bán lại khi bán cho shop.
 @export var sell_value := 1
 
-@export_category("Chi so")
-## Cac dong chi so item cong vao unit khi vao tran.
+@export_category("Stats")
+## Các dòng chỉ số item cộng vào unit khi vào trận.
 @export var modifiers: Array[StatModifier] = []
 
-@export_category("Hieu ung khi vao tran")
-## > 0: cap 1 lop "giap/mau trang" (shield). Sat thuong an vao lop nay TRUOC
-## khi tru HP; lop chi ton tai trong tran va reset moi tran.
-## Shield la hieu ung DON GIAN nen de san o day cho moi item.
+@export_category("Battle Start Effect")
+## > 0: cấp một lớp lá chắn. Sát thương ăn vào lớp này trước khi trừ HP;
+## lớp chỉ tồn tại trong trận và reset mỗi trận.
 @export var shield_health := 0.0
 
 
-## VIRTUAL — hieu ung RIENG cua item, ngoai modifier + shield.
-##
-## Giong item bonus script cua bai giang S02E13 (`ringring.gd extends Item`):
-## item co hieu ung dac biet thi tao 1 script con `extends Item` va override ham
-## nay, roi tro file .tres cua item sang script do. Item thuong khong lam gi.
-##
-## Goi 1 lan cho MOI item dang mac khi vao tran (BattleSim.trigger_battle_start_items),
-## SAU khi modifier / trait da ap xong. Muon them hieu ung moi: them 1 file
-## nho (xem dagger_item.gd, ring_ring_item.gd), khong phai sua BattleSim.
+## VIRTUAL — hiệu ứng riêng của item, ngoài modifier + shield.
+## Được gọi một lần cho mỗi item đang mặc khi vào trận, sau khi modifier/trait đã áp xong.
+## Item thường không làm gì. Muốn thêm hiệu ứng mới: tạo script con override hàm này
+## (xem dagger_item.gd, ring_ring_item.gd), không phải sửa BattleSim.
 func apply_bonus_effect(_data: BattleUnitData, _sim: BattleSim) -> void:
 	pass
 
 
-## VIRTUAL — 1 dong mo ta bonus cho tooltip. "" = item khong co bonus.
+## VIRTUAL — một dòng mô tả bonus cho tooltip. "" = item không có bonus.
 func get_bonus_text() -> String:
 	return ""
 
 
+## Cộng toàn bộ modifier của item vào unit trong trận theo `source`.
 func apply_modifiers(battle_unit: BattleUnitData, source: String) -> void:
 	if battle_unit == null:
 		return
@@ -66,19 +56,19 @@ func apply_modifiers(battle_unit: BattleUnitData, source: String) -> void:
 		battle_unit.add_shield(shield_health)
 
 
+## Gỡ toàn bộ modifier của item khỏi unit trong trận theo `source`.
 func remove_modifiers(battle_unit: BattleUnitData, source: String) -> void:
 	if battle_unit == null:
 		return
 	battle_unit.modifiers.remove_source(source)
 
 
+## Toàn bộ chỉ số cộng thêm gộp một dòng (cho tooltip cũ/log).
 func get_modifier_text() -> String:
 	return ", ".join(get_stat_lines())
 
 
-## Tung dong chi so, moi dong 1 modifier — tooltip chi tiet (S02E14) ve tung
-## dong rieng cho de doc, con `get_modifier_text()` giu dang 1 dong cho tooltip
-## cu / log.
+## Từng dòng chỉ số, mỗi dòng một modifier — tooltip chi tiết vẽ từng dòng riêng cho dễ đọc.
 func get_stat_lines() -> PackedStringArray:
 	var out := PackedStringArray()
 	for stat_modifier: StatModifier in modifiers:
@@ -88,7 +78,7 @@ func get_stat_lines() -> PackedStringArray:
 	return out
 
 
-## Tung dong hieu ung (shield / bonus script). Rong = item chi cong chi so.
+## Từng dòng hiệu ứng (lá chắn / bonus script). Rỗng = item chỉ cộng chỉ số.
 func get_effect_lines() -> PackedStringArray:
 	var out := PackedStringArray()
 	if shield_health > 0.0:
@@ -99,12 +89,14 @@ func get_effect_lines() -> PackedStringArray:
 	return out
 
 
+## Dòng mô tả lá chắn của item; rỗng nếu item không có lá chắn.
 func get_shield_text() -> String:
 	if shield_health <= 0.0:
 		return ""
-	return "Shield: %d (absorbs damage before HP)." % roundi(shield_health)
+	return "Lá chắn: %d (chặn sát thương trước máu)." % roundi(shield_health)
 
 
+## Toàn bộ tooltip dạng văn bản thuần: tên, mô tả, chỉ số và hiệu ứng.
 func get_tooltip() -> String:
 	var lines := PackedStringArray([name])
 	if description != "":
@@ -114,27 +106,29 @@ func get_tooltip() -> String:
 	return "\n".join(lines)
 
 
+## Tên hiển thị của loại chỉ số.
 func _stat_name(type: Modifier.Type) -> String:
 	match type:
 		Modifier.Type.UNIT_MAXHEALTH:
-			return "HP"
+			return "Máu Tối Đa"
 		Modifier.Type.UNIT_MAXMANA:
-			return "Mana"
+			return "Mana Tối Đa"
 		Modifier.Type.UNIT_ATTACK_SPEED:
-			return "Attack Speed"
+			return "Tốc Độ Đánh"
 		Modifier.Type.UNIT_START_MANA:
-			return "Starting Mana"
+			return "Mana Khởi Đầu"
 		Modifier.Type.UNIT_AD:
-			return "AD"
+			return "Sát Thương Vật Lý"
 		Modifier.Type.UNIT_AP:
-			return "AP"
+			return "Sức Mạnh Phép Thuật"
 		Modifier.Type.UNIT_ARMOR:
-			return "Armor"
+			return "Giáp"
 		Modifier.Type.UNIT_MAGICRESIST:
-			return "Magic Resist"
+			return "Kháng Phép"
 		_:
 			return "?"
 
 
+## Chuỗi debug gồm id của item.
 func _to_string() -> String:
 	return "Item(%s)" % id

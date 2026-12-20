@@ -20,6 +20,7 @@ const KEEP_GRID: Array[String] = ["GameArena", "ai", "Decor"]
 # Layer chỉ để đánh dấu lúc edit, không vẽ vào ảnh (để trống nếu không có).
 const SKIP_LAYERS: Array[String] = []
 
+## Chạy bake toàn bộ arena (điểm vào khi Run trong Script Editor).
 func _run() -> void:
 	var baker := ArenaBaker.new()
 	var msg: String = baker.bake(

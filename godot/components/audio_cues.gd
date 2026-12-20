@@ -1,15 +1,9 @@
 class_name AudioCues
 extends RefCounted
-## Bang am thanh dung chung. Thay file o day la moi noi dung cue do doi theo.
-##
-## Mapping tam thoi theo bo sound hien co trong assets/sound:
-##   buy / sell  -> coin_drop
-##   reroll      -> reroll
-##   unit place  -> touch_ground
-##   xp buy      -> touch_ground (am ngan, hop voi nut giu de lap)
-##   level up    -> levelup
-##   combine     -> levelup (tam thoi, thay bang combine rieng khi co)
-##   attack melee -> slash (ep7, khop voi vet chan MultiMesh)
+## Bảng âm thanh dùng chung. Thay file ở đây là mọi nơi dùng cue đó đổi theo.
+## Ánh xạ tạm theo bộ sound hiện có trong assets/sound: buy/sell -> coin_drop,
+## reroll -> reroll, đặt unit -> touch_ground, mua XP -> touch_ground (âm ngắn, hợp nút giữ-lặp),
+## lên cấp -> levelup, gộp -> levelup (tạm), đánh cận chiến -> slash.
 
 const BUY := preload("res://assets/sound/coin_drop.mp3")
 const SELL := preload("res://assets/sound/coin_drop.mp3")

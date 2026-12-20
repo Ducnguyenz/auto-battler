@@ -9,9 +9,9 @@
 
 [resource]
 script = ExtResource("1_trait")
-name = "Wizard"
+name = "Pháp Sư"
 icon = ExtResource("2_coin")
-description = "Masters of arcane arts gain bonus Ability Power."
+description = "Bậc thầy huyền thuật nhận thêm Sức Mạnh Phép Thuật."
 levels = 3
 unit_requirements = Array[int]([2, 4, 6])
 trait_bonuses = Array[ExtResource("3_intlr")]([ExtResource("4_8xrmf"), ExtResource("5_1aoku"), ExtResource("6_5wi5j")])

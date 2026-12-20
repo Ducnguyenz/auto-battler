@@ -4,7 +4,7 @@
 
 [resource]
 script = ExtResource("1_uh664")
-name = "Zombie"
+name = "Xác Sống"
 rarity = 0
 gold_cost = 1
 pool_count = 5

@@ -16,9 +16,9 @@ value = SubResource("Resource_g88rp")
 
 [resource]
 script = ExtResource("4_jkhue")
-name = "Crown Scepter"
+name = "Quyền Trượng"
 id = &"crown_scepter"
-description = "Scepter of magic."
+description = "Quyền trượng phép thuật."
 component = false
 icon = ExtResource("1_g88rp")
 sell_value = 3

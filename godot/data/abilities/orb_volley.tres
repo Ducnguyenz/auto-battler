@@ -6,11 +6,11 @@
 
 [resource]
 script = ExtResource("1_script")
-name = "Orb Volley"
+name = "Loạt Cầu Ma Thuật"
 style = 1
 cast_anim = "cast"
 sound = ExtResource("3_sound")
-description = "Summons 3 orbiting magic orbs, each dealing {dmg} magic damage."
+description = "Triệu hồi 3 cầu phép xoay quanh, mỗi cầu gây {dmg} sát thương phép."
 damage_ratio = 1.2
 texture = ExtResource("2_tex")
 texture_angle = 0.0

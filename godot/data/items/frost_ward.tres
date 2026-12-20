@@ -16,9 +16,9 @@ value = SubResource("Resource_say5j")
 
 [resource]
 script = ExtResource("4_l7v44")
-name = "Frost Ward"
+name = "Lá Chắn Băng"
 id = &"frost_ward"
-description = "Frost barrier."
+description = "Lá chắn băng giá."
 component = false
 icon = ExtResource("1_say5j")
 sell_value = 3

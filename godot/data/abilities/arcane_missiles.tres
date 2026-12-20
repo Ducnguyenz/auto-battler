@@ -6,11 +6,11 @@
 
 [resource]
 script = ExtResource("1_script")
-name = "Arcane Missiles"
+name = "Loạt Đạn Huyền Thuật"
 style = 1
 cast_anim = "cast"
 sound = ExtResource("3_sound")
-description = "Fires a volley of 4 arcane missiles, each dealing {dmg} magic damage."
+description = "Bắn một loạt 4 đạn huyền thuật, mỗi đạn gây {dmg} sát thương phép."
 damage_ratio = 1.0
 texture = ExtResource("2_tex")
 texture_angle = 0.0

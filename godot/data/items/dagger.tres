@@ -25,9 +25,9 @@ value = SubResource("Resource_wd851")
 
 [resource]
 script = ExtResource("4_jg3ic")
-name = "Dagger"
+name = "Dao Găm"
 id = &"dagger"
-description = "Throws a dagger at battle start."
+description = "Ném dao găm khi trận đấu bắt đầu."
 component = false
 icon = ExtResource("1_jg3ic")
 sell_value = 3

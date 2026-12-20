@@ -1,19 +1,13 @@
 class_name Trait
 extends Resource
-## Mot toc he / he (trait) cua unit — tuong duong data/traits cua bai giang ep12.
-##
-## Du an nay dang dung `UnitStats.traits: Array[String]` (ten toc he) thay vi
-## `Array[Trait]` nhu bai giang. Vi vay class nay vua la resource du lieu, vua
-## co ham phan giai ten -> Trait de cac UI cu van doc duoc du lieu cu.
-##
-## Cac file data/units/knight.tres va archers.tres dang duoc bao ve, khong sua
-## truc tiep. `ensure_default_traits()` se gan mac dinh theo ten unit luc chay
-## (Knight = Human/Fighter, Archers = Human/Ranger). Khi nguoi dung them traits
-## vao file .tres thi ham nay se ton trong du lieu da co.
+## Một hệ (trait) của unit.
+## Dự án dùng `UnitStats.traits: Array[String]` (tên hệ) nên class này vừa là resource dữ liệu,
+## vừa có hàm phân giải tên -> Trait để các UI cũ vẫn đọc được dữ liệu cũ.
+## Trait mặc định cho unit cũ do `ensure_default_traits()` gán lúc chạy theo tên unit.
 
 const HIGHLIGHT_COLOR := "fafa82"
 
-## Ten trait -> file resource. Them trait moi thi them 1 dong o day.
+## Tên trait -> file resource. Thêm trait mới thì thêm một dòng ở đây.
 const TRAIT_PATHS := {
 	"Human": "res://data/traits/human.tres",
 	"Fighter": "res://data/traits/fighter.tres",
@@ -24,27 +18,29 @@ const TRAIT_PATHS := {
 	"Viking": "res://data/traits/viking.tres",
 }
 
-## Fallback cho cac unit cu chua co traits trong .tres (file duoc bao ve).
+## Mặc định cho unit chưa có traits trong .tres.
 const DEFAULT_UNIT_TRAITS := {
-	"Knight": ["Human", "Fighter"],
-	"Archers": ["Human", "Ranger"],
+	"Kỵ Sĩ": ["Human", "Fighter"],
+	"Cung Thủ": ["Human", "Ranger"],
 }
 
+## Tên hệ hiển thị trong UI/tooltip.
 @export var name: String
-## Icon trait. Hien tai dung coin.png lam placeholder, thay bang anh that sau.
+## Icon của hệ. Hiện tại dùng coin.png làm placeholder.
 @export var icon: Texture2D
+## Mô tả hệ hiển thị trong tooltip.
 @export_multiline var description := ""
-## So moc kich hoat (vi du Human: 2/4/6 unit khac ten).
+## Số mốc kích hoạt (ví dụ Human: 2/4/6 unit khác tên).
 @export_range(1, 5) var levels := 1
+## Số unit khác tên cần cho từng mốc, khớp thứ tự với `trait_bonuses`.
 @export var unit_requirements: Array[int] = []
-## Moi phan tu = 1 moc (khop unit_requirements). De trong = trait chi de hien,
-## chua co hieu ung. Xem data/traits/bonuses/.
+## Mỗi phần tử ứng với một mốc. Để trống = hệ chỉ để hiển thị, chưa có hiệu ứng.
 @export var trait_bonuses: Array[TraitBonus] = []
 
 static var _trait_cache: Dictionary = {}
 
 
-## Tra Trait theo ten, co cache de khong load resource lap lai.
+## Tra Trait theo tên, có cache để không load resource lặp lại.
 static func get_by_name(trait_name: String) -> Trait:
 	if _trait_cache.has(trait_name):
 		return _trait_cache[trait_name]
@@ -56,7 +52,7 @@ static func get_by_name(trait_name: String) -> Trait:
 	return data
 
 
-## Gan traits mac dinh cho unit cu. Chi lam khi mang traits dang rong.
+## Gán trait mặc định cho unit cũ. Chỉ chạy khi mảng traits đang rỗng.
 static func ensure_default_traits(stats) -> void:
 	if stats == null or stats.traits == null or not stats.traits.is_empty():
 		return
@@ -65,8 +61,7 @@ static func ensure_default_traits(stats) -> void:
 		stats.traits.assign(defaults)
 
 
-## Danh sach Trait cua 1 UnitStats. Uu tien traits ghi trong .tres, sau do
-## moi den fallback theo ten unit.
+## Danh sách Trait của một UnitStats: ưu tiên traits trong .tres, sau đó mới đến mặc định theo tên unit.
 static func get_traits_for_unit(stats) -> Array[Trait]:
 	var out: Array[Trait] = []
 	if stats == null:
@@ -83,7 +78,7 @@ static func get_traits_for_unit(stats) -> Array[Trait]:
 	return out
 
 
-## Ten trait cua 1 unit, dung cho card shop.
+## Tên trait của một unit, dùng cho thẻ shop.
 static func get_trait_names_for_unit(stats) -> PackedStringArray:
 	var out := PackedStringArray()
 	for data: Trait in get_traits_for_unit(stats):
@@ -91,7 +86,7 @@ static func get_trait_names_for_unit(stats) -> PackedStringArray:
 	return out
 
 
-## Tap trait duy nhat co tren cac unit trong mang.
+## Tập trait duy nhất có trên các unit trong mảng.
 static func get_unique_traits_for_units(units: Array[UnitRec]) -> Array[Trait]:
 	var out: Array[Trait] = []
 	for rec: UnitRec in units:
@@ -103,7 +98,7 @@ static func get_unique_traits_for_units(units: Array[UnitRec]) -> Array[Trait]:
 	return out
 
 
-## Dem so unit KHAC TEN dang co trait nay (giong bai giang ep12).
+## Đếm số unit khác tên đang có trait này.
 func get_unique_unit_count(units: Array[UnitRec]) -> int:
 	var seen := {}
 	for rec: UnitRec in units:
@@ -115,7 +110,7 @@ func get_unique_unit_count(units: Array[UnitRec]) -> int:
 	return seen.size()
 
 
-## Tap trait duy nhat cua cac unit TRONG TRAN (BattleUnitData).
+## Tập trait duy nhất của các unit trong trận (BattleUnitData).
 static func get_unique_traits_for_battle_units(
 		units: Array[BattleUnitData]) -> Array[Trait]:
 	var out: Array[Trait] = []
@@ -128,7 +123,7 @@ static func get_unique_traits_for_battle_units(
 	return out
 
 
-## Dem unit KHAC TEN dang co trait nay trong danh sach BattleUnitData.
+## Đếm unit khác tên đang có trait này trong danh sách BattleUnitData.
 func get_unique_unit_count_for_battle_units(
 		units: Array[BattleUnitData]) -> int:
 	var seen := {}
@@ -141,13 +136,14 @@ func get_unique_unit_count_for_battle_units(
 	return seen.size()
 
 
+## Hệ đã đạt mốc kích hoạt đầu tiên chưa.
 func is_active(unit_count: int) -> bool:
 	if unit_requirements.is_empty():
 		return false
 	return unit_count >= unit_requirements[0]
 
 
-## Bonus cua moc CAO NHAT da dat duoc. Null = chua du moc / trait chua co bonus.
+## Thưởng của mốc cao nhất đã đạt. Null = chưa đủ mốc / trait chưa có thưởng.
 func get_active_bonus(unit_count: int) -> TraitBonus:
 	if trait_bonuses.is_empty() or unit_requirements.is_empty():
 		return null
@@ -160,7 +156,7 @@ func get_active_bonus(unit_count: int) -> TraitBonus:
 	return trait_bonuses[reached]
 
 
-## Render "2/4/6", to mau moc da dat duoc bang BBCode.
+## Render "2/4/6", tô màu mốc đã đạt bằng BBCode.
 func get_levels_bbcode(unit_count: int) -> String:
 	if unit_requirements.is_empty():
 		return ""

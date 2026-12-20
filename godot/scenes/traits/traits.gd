@@ -1,8 +1,8 @@
 class_name Traits
 extends Control
-## Panel toc he goc trai tren: tu cap nhat khi luoi arena thay doi.
-## Ban ep12 dung Array[Unit]; du an nay dung Array[UnitRec] (xem Trait).
+## Panel hệ góc trái trên: tự cập nhật khi lưới arena thay đổi.
 
+## Lưới arena để quét các hệ đang có trên bàn.
 @export var arena_grid: UnitGrid
 
 @onready var trait_container: VBoxContainer = %TraitContainer
@@ -13,6 +13,7 @@ var active_traits: Array[Trait] = []
 var traits_to_update: Array = []
 
 
+## Nối tín hiệu thay đổi lưới arena và cập nhật lần đầu.
 func _ready() -> void:
 	if arena_grid == null:
 		push_warning("Traits: chua gan arena_grid.")
@@ -24,6 +25,7 @@ func _ready() -> void:
 	_update_traits()
 
 
+## Đồng bộ các dòng hệ với tập hệ đang có trên bàn (tạo mới/cập nhật/xoá thừa).
 func _update_traits() -> void:
 	if arena_grid == null:
 		return
@@ -43,6 +45,7 @@ func _update_traits() -> void:
 	_move_active_traits_to_top()
 
 
+## Tạo một dòng hệ mới trong panel.
 func _create_trait_ui(trait_data: Trait, units: Array[UnitRec]) -> void:
 	var trait_ui := trait_ui_spawner.spawn_scene(trait_container) as TraitUI
 	if trait_ui == null:
@@ -55,6 +58,7 @@ func _create_trait_ui(trait_data: Trait, units: Array[UnitRec]) -> void:
 		active_traits.append(trait_data)
 
 
+## Cập nhật số lượng/mốc cho một dòng hệ đã có.
 func _update_trait_ui(trait_data: Trait, units: Array[UnitRec]) -> void:
 	var trait_ui: TraitUI = current_traits[trait_data]
 	trait_ui.update(units)
@@ -62,6 +66,7 @@ func _update_trait_ui(trait_data: Trait, units: Array[UnitRec]) -> void:
 		active_traits.append(trait_data)
 
 
+## Đưa các hệ đang đạt mốc lên đầu panel.
 func _move_active_traits_to_top() -> void:
 	var sorted_traits: Array = []
 	for trait_data: Trait in active_traits:
@@ -74,6 +79,7 @@ func _move_active_traits_to_top() -> void:
 		trait_container.move_child(sorted_traits[i], i)
 
 
+## Xoá các dòng hệ không còn unit nào giữ.
 func _delete_orphan_traits() -> void:
 	for trait_data in traits_to_update:
 		if not current_traits.has(trait_data):

@@ -1,114 +1,59 @@
 class_name BattleSim
 extends RefCounted
-## Tick tran o muc DU LIEU: chon target, chon slot dung danh, di chuyen, doi anim.
+## Tick trận ở mức dữ liệu: chọn target, chọn slot đứng đánh, di chuyển, đổi anim.
+## Không tạo node cho unit. Mọi thứ nằm trong BattleUnitData; BattleField chỉ đọc lại pos/anim để vẽ MultiMesh.
+## Trạng thái AI (`state` trên BattleUnitData): IDLE (chưa có target/đang chờ thử lại), CHASE (đang đi tới slot quanh target), STUCK (bước tiếp bị chắn), AUTO_ATTACK (đang đứng trong tầm đánh). Mỗi lần đổi state đều ghi action "state" vào log.
+## Chỉ số trận lấy từ UnitStats (max_health/mana/attack_damage/attack_speed/attack_range): tầm đánh tính theo ô, target chọn theo chi phí đường đi BFS; địch gần nhất trong tầm thì đánh ngay không cần đi.
 ##
-## KHONG tao node cho unit. Moi thu nam trong BattleUnitData; BattleField chi
-## doc lai pos/anim de ve MultiMesh.
+## Đòn đánh cận chiến hẹn giờ trúng qua `attack_hit_left` (hitbox bắt giữa animation) rồi mới trừ HP qua apply_damage(); HP về 0 thì chết và ghi action "death". Mana cộng sau mỗi đòn trúng (MANA_PER_ATTACK).
+## Vết chém melee mô tả bằng `attack_fx_*` trên BattleUnitData để BattleField vẽ bằng MultiMesh, không spawn scene/Area2D.
 ##
-## Ep5 (data-only): thay FiniteStateMachine + State node cua khoa hoc bang field
-## `state` tren BattleUnitData voi 4 trang thai IDLE / CHASE / STUCK /
-## AUTO_ATTACK. Chuyen trang thai do sim quyet dinh, moi lan doi deu ghi action
-## "state" vao log. AUTO_ATTACK o ep5 moi la placeholder; ep7 danh that (tru HP).
+## Đòn đánh xa bắn ngay một viên đạn (BattleProjectile) từ `_spawn_projectile()`, sát thương + mana chỉ tính khi đạn tới điểm nhắm; đạn không va chạm vật lý nên chỉ trúng target đã nhắm, target chết trước khi đạn tới nơi thì trượt.
+## Animation đánh (`attack_anim`) và âm thanh mỗi đòn lấy từ UnitStats nên khớp với loại đạn.
 ##
-## Ep6 (data-only): bo chi so tran cua UnitStats (max_health / max_mana /
-## starting_mana / attack_damage / attack_speed / attack_range) duoc dua vao sim:
-##   - DetectRange (Area2D ban kinh = attack_range) -> attack_range_of(): tam
-##     danh tinh theo O, BattleNavigation dung no de chon slot dung danh.
-##   - TargetFinder (chon target gan nhat trong group doi phuong) -> plan BFS
-##     chon target gan nhat theo chi phi duong di; _enemy_in_range() chon target
-##     gan nhat trong tam danh.
-##   - attack_speed -> attack_interval_of(): thoi gian giua 2 don.
-##   - attack_damage -> di kem action "attack" (HitBox.damage cua khoa hoc).
-##   - HitBox/HurtBox: apply_damage() la dau nhan sat thuong (BattleUnitData.
-##     take_damage), ghi action "hurt"/"death". Ep6 CHUA noi don danh vao
-##     apply_damage (ep7 moi noi), nen HP chua bi tru khi danh.
-##
-## Ep7 (danh that, data-only): noi HitBox vao don danh.
-##   - Don danh gio TRU HP: _hold() hen gio `attack_hit_left` (HitBox bat giua
-##     animation), het gio thi _resolve_attack_hit() -> apply_damage().
-##   - HP ve 0 -> dead + action "death"; BattleHandler go unit khoi tran.
-##   - Mana cong sau moi don (MANA_PER_ATTACK, thay stats.mana += ...).
-##   - Vet chan melee (attack_smear_effect.tscn cua khoa hoc) duoc mo ta bang
-##     attack_fx_* tren BattleUnitData de BattleField ve bang MultiMesh, khong
-##     spawn scene / Area2D nao.
-##   - Danh xa: khoa hoc ep7 con TODO projectile; ep8 moi co dan bay.
-##
-## Ep8 (dan xa, data-only):
-##   - Don danh xa KHONG hen moc trung nhu melee: ban ngay 1 vien dan
-##     (BattleProjectile) tu `_spawn_projectile()`, sat thuong chi tinh khi dan
-##     toi diem nham (`_resolve_projectile` -> apply_damage + add_mana).
-##   - Projectile cua khoa hoc la Node2D + HitBox + VisibleOnScreenNotifier2D;
-##     ban data-only giu nguyen du lieu (from/to/dir/speed/damage/texture) va de
-##     BattleField ve bang MultiMesh. Khong co va cham: dan chi trung target da
-##     nham, target chet truoc khi dan toi noi thi truot.
-##   - attack_anim lay tu UnitStats (vd "shoot" cho cung, "cast" cho phep) nen
-##     animation khop voi loai dan; sound moi don cung lay tu UnitStats.
-##
-## Ep9 (ky nang chu dong, data-only):
-##   - Khoa hoc: UnitStats.ability (PackedScene UnitAbility) + UnitAI lang nghe
-##     mana_bar_filled -> CastState. Ban data-only thay bang UnitStats.ability
-##     (BattleAbility) + State.CAST trong sim: mana day -> dung yen, play
-##     animation cast, het `cast_hit_left` thi _execute_ability().
-##   - 3 kieu ky nang (BattleAbility.Style):
-##       PIERCING_ARROW : 1 dan bay xuyen qua moi enemy tren duong, moi unit chi
-##                        trung 1 lan (dan khong dung o target dau tien).
-##       ORB_VOLLEY     : trieu hoi N vien bi xoay quanh nguoi ban roi ban ra
-##                        (BattleProjectile.set_orbit), moi bi nham 1 enemy.
-##       CLEAVE         : chem N o thang truoc mat, sat thuong + day lui 1 o.
-##   - Hinh anh ky nang van la du lieu: projectile dung chung lop MultiMesh cua
-##     ep8; vet chem la BattleAbilityFx (1 lop MultiMesh / texture, shader
-##     battle_ability_fx.gdshader), khong spawn Node2D / Area2D.
-##   - Action moi: "cast" (bat dau), "ability" (phat hieu ung), "ability_hit"
-##     (1 enemy trung don), "knockback" (bi day lui).
+## Kỹ năng chủ động: mana đầy -> State.CAST trong sim, dùng animation cast rồi hết `cast_hit_left` thì _execute_ability(), với 3 kiểu PIERCING_ARROW (đạn xuyên mọi địch trên đường, mỗi unit một lần), ORB_VOLLEY (triệu hồi N cầu xoay quanh người bắn rồi bắn ra, mỗi cầu nhắm một địch), CLEAVE (chém N ô thẳng trước mặt, sát thương + đẩy lùi 1 ô).
+## Hình ảnh kỹ năng vẫn là dữ liệu: đạn dùng chung lớp MultiMesh; vết chém là BattleAbilityFx (1 lớp MultiMesh/texture), không spawn Node2D/Area2D.
+## Action mới: "cast" (bắt đầu), "ability" (phát hiệu ứng), "ability_hit" (một địch trúng đòn), "knockback" (bị đẩy lùi).
 
-## Cac action (move / target / arrive / state / attack / shoot / projectile_hit /
-## projectile_miss / cast / ability / ability_hit / knockback / hurt / death)
-## duoc gom vao pending_actions de BattleLog ghi ra JSONL. Khi log tat, mang nay
-## van duoc day nhung khong ghi file.
-##
-## CHONG DI LOAN (di tien-lui, doi huong lien tuc):
-##   - Moi unit "cam" 1 plan: (target, slot, path). Chi tim lai khi plan hong
-##     (slot bi nguoi khac chiem, target di xa, bi chan lau), khong tim moi tick.
-##   - Slot duoc CLAIM: 2 unit khong cung chay toi 1 o; het slot -> doi target.
-##   - Target STICKY (xem BattleNavigation.STICKY_COST).
-##   - Khong quay lai o vua roi, tru khi khong con duong nao khac.
-##   - Bi chan thi DOI 0.25s roi moi tim duong vong, khong lach qua lach lai.
-##   - Thu tu cap nhat unit xoay vong moi tick -> khong phe/hang nao luon duoc di truoc.
+## Các action (move/target/arrive/state/attack/shoot/projectile_hit/projectile_miss/cast/ability/ability_hit/knockback/hurt/death) được gom vào pending_actions để BattleLog ghi ra JSONL. Khi log tắt mảng này vẫn được đẩy nhưng không ghi file.
+## Chống đi loạn (đi tiến-lùi, đổi hướng liên tục):
+##   - Mỗi unit "cầm" 1 plan: (target, slot, path). Chỉ tìm lại khi plan hỏng (slot bị người khác chiếm, target đi xa, bị chặn lâu), không tìm mỗi tick.
+##   - Slot được CLAIM: 2 unit không cùng chạy tới 1 ô; hết slot -> đổi target.
+##   - Target dính (sticky, xem BattleNavigation.STICKY_COST).
+##   - Không quay lại ô vừa rồi, trừ khi không còn đường nào khác.
+##   - Bị chặn thì đợi 0.25s rồi mới tìm đường vòng, không lách qua lách lại.
+##   - Thứ tự cập nhật unit xoay vòng mỗi tick -> không phe/hàng nào luôn được đi trước.
 
 const MOVE_TILES_PER_SEC := 3.0
-## Bi unit khac chan lien tuc bao lau thi moi tim duong vong.
+## Bị unit khác chặn liên tục bao lâu thì mới tìm đường vòng.
 const BLOCKED_REPLAN_SECONDS := 0.25
-## Khong co duong toi ai: bao lau thu lai.
+## Không có đường tới ai: bao lâu thử lại.
 const NO_PATH_RETRY_SECONDS := 0.4
-## Tam danh mac dinh (so o) khi unit khong co stats. Unit binh thuong lay tu
-## UnitStats.attack_range (xem attack_range_of()).
+## Tầm đánh mặc định (số ô) khi unit không có stats. Unit bình thường lấy từ UnitStats.attack_range (xem attack_range_of()).
 const ATTACK_RANGE := 1
-## Nhip danh mac dinh (giay) khi unit khong co stats. Unit binh thuong lay tu
-## UnitStats.attack_speed (xem attack_interval_of()).
+## Nhịp đánh mặc định (giây) khi unit không có stats. Unit bình thường lấy từ UnitStats.attack_speed (xem attack_interval_of()).
 const ATTACK_INTERVAL := 0.8
-## Ten animation danh (ten goi tat; UnitSkin.ALIASES doi ra anim that cua sheet).
+## Tên animation đánh (tên gọi tắt; UnitSkin.ALIASES đổi ra anim thật của sheet).
 const ATTACK_ANIM := "attack"
-## Don danh trung o moc nao cua animation (0..1). Khoa hoc bat HitBox khoang
-## nua animation smear; o day animation danh cua sheet dai 0.6s -> trung ~0.3s.
+## Đòn đánh trúng ở mốc nào của animation (0..1). Ở đây animation đánh của sheet dài 0.6s -> trúng ~0.3s.
 const ATTACK_HIT_RATIO := 0.5
-## Chan duoi / tran cho moc trung (giay), tranh delay = 0 hoac dai bat thuong.
+## Chặn dưới/trần cho mốc trúng (giây), tránh delay = 0 hoặc dài bất thường.
 const ATTACK_HIT_MIN := 0.05
 const ATTACK_HIT_MAX := 0.4
-## Do dai vet chan melee (giay) khi ve bang MultiMesh.
+## Độ dài vết chém melee (giây) khi vẽ bằng MultiMesh.
 const ATTACK_FX_SECONDS := 0.22
-## Vi tri ban dan so voi chan unit (pixel man hinh), giong AttackMarker cua khoa
-## hoc (ngang nguc). Day them 1 doan ve phia truoc de dan khong bat dau trong nguoi.
+## Vị trí bắn đạn so với chân unit (pixel màn hình), ngang ngực. Đẩy thêm một đoạn về phía trước để đạn không bắt đầu trong người.
 const PROJECTILE_SPAWN_OFFSET := Vector2(0, -20)
 const PROJECTILE_SPAWN_FORWARD := 10.0
-## Ep9: ky nang kich hoat hieu ung o moc nao cua animation cast (0..1).
+## Kỹ năng kích hoạt hiệu ứng ở mốc nào của animation cast (0..1).
 const CAST_HIT_RATIO := 0.45
-## Chan duoi / tran cho thoi gian cast (giay) de tick khong bi 0.
+## Chặn dưới/trần cho thời gian cast (giây) để tick không bị 0.
 const CAST_MIN := 0.25
 const CAST_MAX := 1.2
 
-## false = di 4 huong; true = di 8 huong (khong cat goc).
+## false = đi 4 hướng; true = đi 8 hướng (không cắt góc).
 const MOVE_DIAGONAL := true
-## false = chi danh o ke (tren/duoi/trai/phai), cheo KHONG danh; true = ca 8 o.
+## false = chỉ đánh ô kề (trên/dưới/trái/phải), chéo không đánh; true = cả 8 ô.
 const ATTACK_DIAGONAL := true
 
 var grid: BattleGrid
@@ -116,36 +61,35 @@ var nav := BattleNavigation.new()
 var units: Array[BattleUnitData] = []
 var running := false
 var time := 0.0
-## Cac action phat sinh tu lan consume_actions() truoc.
+## Các action phát sinh từ lần consume_actions() trước.
 var pending_actions: Array[Dictionary] = []
 
-## Ep8: vien dan dang bay (data-only). BattleField ve MultiMesh, BattleHandler
-## truyen mang nay sang field moi frame. Dan da trung / truot bi go ngay.
+## Viên đạn đang bay (data-only). BattleField vẽ MultiMesh, BattleHandler truyền mảng này sang field mỗi frame. Đạn đã trúng/trượt bị gỡ ngay.
 var projectiles: Array[BattleProjectile] = []
 var _projectile_seq := 0
 
-## Ep9: hieu ung hinh anh cua ky nang (vet chem...). Cung data-only: sim tick,
-## BattleField ve MultiMesh, het thoi gian thi go.
+## Hiệu ứng hình ảnh của kỹ năng (vết chém...). Cùng data-only: sim tick, BattleField vẽ MultiMesh, hết thời gian thì gỡ.
 var ability_fx: Array[BattleAbilityFx] = []
 var _fx_seq := 0
 
-## o -> unit dang chiem (gom o hien tai + o dang di toi). Dung lai moi tick.
+## ô -> unit đang chiếm (gồm ô hiện tại + ô đang đi tới). Dựng lại mỗi tick.
 var _occ: Dictionary = {}
-## slot dung danh -> unit dang chay toi / dung o do.
+## slot đứng đánh -> unit đang chạy tới / đứng ở đó.
 var _claims: Dictionary = {}
-## unit -> slot dich hien tai.
+## unit -> slot đích hiện tại.
 var _goal: Dictionary = {}
-## unit -> o vua roi (de khong quay dau).
+## unit -> ô vừa rời (để không quay đầu).
 var _last_tile: Dictionary = {}
-## unit -> thoi diem bat dau bi chan.
+## unit -> thời điểm bắt đầu bị chặn.
 var _blocked_since: Dictionary = {}
-## unit -> khong tim lai truoc thoi diem nay (khi khong co duong).
+## unit -> không tìm lại trước thời điểm này (khi không có đường).
 var _retry_at: Dictionary = {}
-## Tap unit hop le (tra cuu nhanh thay cho units.has()).
+## Tập unit hợp lệ (tra cứu nhanh thay cho units.has()).
 var _alive: Dictionary = {}
 var _rr := 0
 
 
+## Gắn lưới và danh sách unit cho trận; dựng điều hướng và chiếm chỗ ban đầu.
 func setup(p_grid: BattleGrid, p_units: Array[BattleUnitData]) -> void:
 	grid = p_grid
 	nav.setup(grid, MOVE_DIAGONAL, ATTACK_DIAGONAL)
@@ -194,8 +138,7 @@ func setup(p_grid: BattleGrid, p_units: Array[BattleUnitData]) -> void:
 	running = true
 
 
-## Cap nhat danh sach khi 1 phe bi xoa / khi tran ket thuc. Khong snap lai vi
-## unit dang o giua 2 o.
+## Cập nhật danh sách khi một phe bị xoá/khi trận kết thúc. Không snap lại vì unit đang ở giữa hai ô.
 func set_units(p_units: Array[BattleUnitData]) -> void:
 	units.clear()
 	units.append_array(p_units)
@@ -218,6 +161,7 @@ func set_units(p_units: Array[BattleUnitData]) -> void:
 	running = true
 
 
+## Dừng trận: xoá mọi kế hoạch di chuyển và hiệu ứng bay.
 func stop() -> void:
 	running = false
 	for data: BattleUnitData in units:
@@ -227,9 +171,8 @@ func stop() -> void:
 			data.attack_anim_left = 0.0
 
 
-## Ep7: go cac unit da chet khoi danh sach sau khi BattleHandler xu ly.
-## Khong dung set_units(): unit con song giu nguyen target / path / don danh dang
-## do, chi unit chet bi bo va slot cua no duoc nha.
+## Gỡ các unit đã chết khỏi danh sách sau khi BattleHandler xử lý.
+## Không dùng set_units(): unit còn sống giữ nguyên target/path/đòn đánh đang dở, chỉ unit chết bị bỏ và slot của nó được nhả.
 func prune_dead() -> void:
 	for i in range(units.size() - 1, -1, -1):
 		if units[i] == null or units[i].is_dead():
@@ -237,13 +180,14 @@ func prune_dead() -> void:
 	_rebuild_alive()
 
 
+## Tiến một tick trận: cooldown/animation, di chuyển, đạn, hiệu ứng kỹ năng, rồi quyết định cho unit đứng yên.
 func tick(delta: float) -> void:
 	if not running or grid == null or not grid.is_valid():
 		return
 	time += delta
 
-	# 0) Dong ho trang thai + cooldown danh + animation danh + moc trung don +
-	#    vet chan. Unit da chet dung yen cho BattleHandler go ra.
+	# 0) Đồng hồ trạng thái + cooldown đánh + animation đánh + mốc trúng đòn +
+	#    vết chém. Unit đã chết đứng yên chờ BattleHandler gỡ ra.
 	for data: BattleUnitData in units:
 		if data == null or data.is_dead():
 			continue
@@ -265,28 +209,28 @@ func tick(delta: float) -> void:
 		if data.cast_left > 0.0:
 			_tick_cast(data, delta)
 
-	# 1) Tien cac unit dang di. Chi doi tile khi toi noi.
+	# 1) Tiến các unit đang đi. Chỉ đổi tile khi tới nơi.
 	for data: BattleUnitData in units:
 		if data == null or not data.moving or data.is_dead():
 			continue
 		if data.tick_move(delta):
 			_last_tile[data] = data.move_from_tile
-			# path[0] la o vua roi -> bo, path[0] moi = o hien tai.
+			# path[0] là ô vừa rời -> bỏ, path[0] mới = ô hiện tại.
 			if not data.path.is_empty() and data.path[0] == data.move_from_tile:
 				data.path.remove_at(0)
 			data.anim = "idle"
 			_add_action("arrive", data, data.move_from_tile, data.move_tile)
 
-	# 1b) Vien dan (ep8): bay toi diem nham, toi noi thi tru HP target. Lam sau
-	#     buoc di chuyen de vi tri unit trong tick nay da cap nhat.
+	# 1b) Viên đạn: bay tới điểm nhắm, tới nơi thì trừ HP target. Làm sau
+	#     bước di chuyển để vị trí unit trong tick này đã cập nhật.
 	_tick_projectiles(delta)
-	# 1c) Hieu ung ky nang (ep9): vet chem quet + mo dan, het thoi gian thi go.
+	# 1c) Hiệu ứng kỹ năng: vết chém quét + mờ dần, hết thời gian thì gỡ.
 	_tick_ability_fx(delta)
 
-	# 2) Chiem cho lai tu dau tick (unit vua toi noi da doi o).
+	# 2) Chiếm chỗ lại từ đầu tick (unit vừa tới nơi đã đổi ô).
 	_rebuild_occupancy()
 
-	# 3) Unit dung yen: giu / theo plan / tim plan moi. Xoay vong thu tu cho cong bang.
+	# 3) Unit đứng yên: giữ/theo plan/tìm plan mới. Xoay vòng thứ tự cho công bằng.
 	var n := units.size()
 	if n == 0:
 		return
@@ -298,6 +242,7 @@ func tick(delta: float) -> void:
 		_update_idle_unit(data)
 
 
+## Lấy các action tích lũy từ tick trước (move/attack/hurt...) để BattleHandler ghi log/phát âm.
 func consume_actions() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	out.append_array(pending_actions)
@@ -305,12 +250,9 @@ func consume_actions() -> Array[Dictionary]:
 	return out
 
 
-## Ep7: dau nhan sat thuong (HitBox -> HurtBox, data-only). Tru HP target qua
-## BattleUnitData.take_damage() va ghi action "hurt" / "death" ra log.
-##
-## `magic = true` (ky nang / item phep): giam theo magic_resist; con lai giam
-## theo armor. Cong thuc 100 / (100 + chi so) de +8 giap khong mien nhiem 100%.
-## Sau khi giam, take_damage() an vao lop giap (shield) truoc roi moi tru HP.
+## Đầu nhận sát thương. Trừ HP target qua BattleUnitData.take_damage() và ghi action "hurt"/"death" ra log.
+## `magic = true` (kỹ năng/item phép): giảm theo magic_resist; còn lại giảm theo armor. Công thức 100 / (100 + chỉ số) để +8 giáp không miễn nhiễm 100%.
+## Sau khi giảm, take_damage() ăn vào lớp giáp (shield) trước rồi mới trừ HP.
 func apply_damage(source: BattleUnitData, target: BattleUnitData,
 		amount: float, magic := false) -> float:
 	if target == null or not _alive.has(target) or target.is_dead():
@@ -346,9 +288,7 @@ func apply_damage(source: BattleUnitData, target: BattleUnitData,
 	return dealt
 
 
-## Ep13: goi hieu ung "vao tran" cua tung item dang mac. Item thuong khong lam
-## gi; item co bonus thi override Item.apply_bonus_effect() (xem dagger_item.gd,
-## ring_ring_item.gd) — them item moi khong phai sua ham nay.
+## Gọi hiệu ứng "vào trận" của từng item đang mặc. Item thường không làm gì; item có bonus thì override Item.apply_bonus_effect() (xem dagger_item.gd, ring_ring_item.gd) — thêm item mới không phải sửa hàm này.
 func trigger_battle_start_items() -> void:
 	if not running or grid == null or not grid.is_valid():
 		return
@@ -361,10 +301,8 @@ func trigger_battle_start_items() -> void:
 			stack.item.apply_bonus_effect(data, self)
 
 
-## Ban 1 vien dan cua ITEM (bonus) vao enemy. Item quyet dinh khi nao ban va
-## ban bao nhieu sat thuong; BattleSim chi lo chon target, tao projectile va ghi
-## log. `pick_random` = chon enemy bat ky (Ring Ring) thay vi enemy gan nhat
-## (Dagger). Chon theo chi so tat dinh, khong dung randi() -> log tai lap duoc.
+## Bắn một viên đạn của item (bonus) vào địch. Item quyết định khi nào bắn và bao nhiêu sát thương; BattleSim chỉ lo chọn target, tạo projectile và ghi log.
+## `pick_random` = chọn địch bất kỳ (Nhẫn Lửa) thay vì địch gần nhất (Dao Găm). Chọn theo chỉ số tất định, không dùng randi() -> log tái lập được.
 func launch_item_projectile(data: BattleUnitData, item: Item, damage: float,
 		texture: Texture2D = null, pick_random := false) -> BattleProjectile:
 	if not running or grid == null or not grid.is_valid():
@@ -400,8 +338,9 @@ func launch_item_projectile(data: BattleUnitData, item: Item, damage: float,
 	return p
 
 # ---------------------------------------------------------------------------
-# Quyet dinh cua 1 unit dang dung yen
+# Quyết định của một unit đang đứng yên
 # ---------------------------------------------------------------------------
+## Quyết định cho một unit đang đứng yên: đánh/kỹ năng tại chỗ, đi tiếp theo plan, hoặc tìm plan mới.
 func _update_idle_unit(data: BattleUnitData) -> void:
 	if data == null or data.is_dead():
 		return
@@ -409,8 +348,8 @@ func _update_idle_unit(data: BattleUnitData) -> void:
 		return
 	var rng := attack_range_of(data)
 
-	# 1) Da trong tam danh cua target hien tai -> dung lai va danh.
-	# Ep9: mana day + co ky nang -> dung ky nang truoc khi danh thuong.
+	# 1) Đã trong tầm đánh của target hiện tại -> đứng lại và đánh.
+	# Mana đầy + có kỹ năng -> dùng kỹ năng trước khi đánh thường.
 	if _is_valid_target(data, data.target) \
 			and nav.in_attack_range(data.tile, data.target.tile, rng):
 		if _try_start_cast(data):
@@ -418,7 +357,7 @@ func _update_idle_unit(data: BattleUnitData) -> void:
 		_hold(data)
 		return
 
-	# 2) Co ke dich nao khac dang o trong tam danh -> danh luon, khong can di.
+	# 2) Có kẻ địch nào khác đang ở trong tầm đánh -> đánh luôn, không cần đi.
 	var adjacent := _enemy_in_range(data, rng)
 	if adjacent != null:
 		_set_target(data, adjacent)
@@ -427,11 +366,11 @@ func _update_idle_unit(data: BattleUnitData) -> void:
 		_hold(data)
 		return
 
-	# 3) Dang co plan hop le -> di tiep.
+	# 3) Đang có plan hợp lệ -> đi tiếp.
 	if _follow_plan(data, rng):
 		return
 
-	# 4) Plan hong / chua co -> tim lai (co gian cach khi khong co duong).
+	# 4) Plan hỏng/chưa có -> tìm lại (có giãn cách khi không có đường).
 	if time < float(_retry_at.get(data, 0.0)):
 		_enter_state(data, BattleUnitData.State.IDLE)
 		data.anim = "idle"
@@ -439,7 +378,7 @@ func _update_idle_unit(data: BattleUnitData) -> void:
 	_replan(data, rng)
 
 
-## Tim (target, slot, path) moi.
+## Tìm (target, slot, path) mới.
 func _replan(data: BattleUnitData, rng: int) -> void:
 	_release(data)
 	nav.rebuild(_occ, data)
@@ -467,7 +406,7 @@ func _replan(data: BattleUnitData, rng: int) -> void:
 		data.anim = "idle"
 
 
-## Di tiep theo path da cam. Tra ve false khi plan khong con dung (can tim lai).
+## Đi tiếp theo path đã cầm. Trả về false khi plan không còn đúng (cần tìm lại).
 func _follow_plan(data: BattleUnitData, rng: int) -> bool:
 	if not _goal.has(data):
 		return false
@@ -475,12 +414,11 @@ func _follow_plan(data: BattleUnitData, rng: int) -> bool:
 	var target := data.target
 	if not _is_valid_target(data, target) or _claims.get(slot) != data:
 		return false
-	# Target da di xa khoi slot -> slot khong con danh duoc target nua.
+	# Target đã đi xa khỏi slot -> slot không còn đánh được target nữa.
 	if not nav.in_attack_range(slot, _anchor_of(target), rng):
 		return false
 	if data.path.size() < 2:
-		# Dang dung ngay tai slot, doi target toi (target co the dang di toi o
-		# do). Khong coi la plan hong de khoi BFS lai moi tick.
+		# Đang đứng ngay tại slot, đợi target tới (target có thể đang đi tới ô đó). Không coi là plan hỏng để khỏi BFS lại mỗi tick.
 		data.anim = "idle"
 		return not data.path.is_empty() and data.path[0] == data.tile
 	if data.path[0] != data.tile:
@@ -503,7 +441,7 @@ func _follow_plan(data: BattleUnitData, rng: int) -> bool:
 	return true
 
 
-## O ke tiep dang co unit khac (hoac di cheo bi ket goc).
+## Ô kế tiếp đang có unit khác (hoặc đi chéo bị kẹt góc).
 func _step_blocked(data: BattleUnitData, next_tile: Vector2i) -> bool:
 	if not grid.is_in_bounds(next_tile):
 		return true
@@ -519,14 +457,14 @@ func _step_blocked(data: BattleUnitData, next_tile: Vector2i) -> bool:
 	return false
 
 
+## Bắt đầu di chuyển tới ô kề (huỷ cast/đòn đang dở nếu phải chạy).
 func _start_move(data: BattleUnitData, next_tile: Vector2i,
 		duration: float = 0.0) -> void:
 	var speed := maxf(data.speed_tiles, 0.1)
-	# Dang dung ky nang ma bi day / phai chay -> huy cast (giong roi khoi tam).
+	# Đang dùng kỹ năng mà bị đẩy/phải chạy -> huỷ cast.
 	_cancel_cast(data)
 	data.attack_anim_left = 0.0
-	# Dang giua animation ma phai chay -> don danh do bi huy (HitBox khong kip
-	# cham), giong viec roi khoi tam danh giua animation cua khoa hoc.
+	# Đang giữa animation mà phải chạy -> đòn đánh đó bị huỷ (hitbox không kịp chạm).
 	data.attack_hit_left = 0.0
 	var seconds := duration if duration > 0.0 else 1.0 / speed
 	data.start_move(next_tile, grid.to_world(next_tile), seconds)
@@ -537,8 +475,7 @@ func _start_move(data: BattleUnitData, next_tile: Vector2i,
 	_add_action("move", data, data.tile, next_tile)
 
 
-## Huong mat: uu tien quay ve phia target de khong quay lung khi phai vong
-## duong; khong co target thi quay theo huong buoc di.
+## Hướng mặt: ưu tiên quay về phía target để không quay lưng khi phải vòng đường; không có target thì quay theo hướng bước đi.
 func _face_move(data: BattleUnitData, next_tile: Vector2i) -> void:
 	if data.target != null and data.target.tile.x != data.tile.x:
 		_face_tile(data, data.target.tile)
@@ -546,23 +483,21 @@ func _face_move(data: BattleUnitData, next_tile: Vector2i) -> void:
 	_face_tile(data, next_tile)
 
 
-## Quay mat ve phia 1 o (flip = true la nhin sang trai). Cung o x thi giu
-## nguyen huong, giong FlipSprite cua khoa hoc (sign(dx) == 0 -> khong doi).
+## Quay mặt về phía một ô (flip = true là nhìn sang trái). Cùng ô x thì giữ nguyên hướng.
 func _face_tile(data: BattleUnitData, tile: Vector2i) -> void:
 	var dx := tile.x - data.tile.x
 	if dx != 0:
 		data.flip = dx < 0
 
 
-## Dung yen o cho hien tai de danh: nha slot da claim, bo path, danh neu het
-## cooldown. Ep7: nhip danh + damage lay tu UnitStats; don danh hen gio trung
-## (attack_hit_left) roi moi tru HP, va quay mat + ve vet chan ve target.
+## Đứng yên ở chỗ hiện tại để đánh: nhả slot đã claim, bỏ path, đánh nếu hết cooldown.
+## Nhịp đánh + damage lấy từ UnitStats; đòn đánh hẹn giờ trúng (attack_hit_left) rồi mới trừ HP, và quay mặt + vẽ vết chém về target.
 func _hold(data: BattleUnitData) -> void:
 	_release(data)
 	_blocked_since.erase(data)
 	_last_tile.erase(data)
 	data.path.clear()
-	# Dang giua don danh thi giu nguyen anim "attack"; con lai thi ve idle.
+	# Đang giữa đòn đánh thì giữ nguyên anim "attack"; còn lại thì về idle.
 	if data.attack_anim_left <= 0.0:
 		data.anim = "idle"
 	_enter_state(data, BattleUnitData.State.AUTO_ATTACK)
@@ -577,8 +512,8 @@ func _hold(data: BattleUnitData) -> void:
 	if target != null:
 		_face_tile(data, _anchor_of(target))
 	if rng > 1:
-		# Ep8: danh xa ban dan ngay dau animation (Attack.attack cua khoa hoc).
-		# Sat thuong tinh khi dan toi noi, khong hen moc trung nhu melee.
+		# Đánh xa bắn đạn ngay đầu animation.
+		# Sát thương tính khi đạn tới nơi, không hẹn mốc trúng như cận chiến.
 		data.attack_hit_left = 0.0
 		_spawn_projectile(data, target)
 	else:
@@ -592,7 +527,7 @@ func _hold(data: BattleUnitData) -> void:
 		})
 
 
-## Moc don danh trung (HitBox bat giua animation cua khoa hoc).
+## Mốc đòn đánh trúng (hitbox bắt giữa animation).
 func attack_hit_delay_of(data: BattleUnitData) -> float:
 	if data == null:
 		return ATTACK_HIT_MIN
@@ -602,8 +537,7 @@ func attack_hit_delay_of(data: BattleUnitData) -> float:
 	return clampf(seconds * ATTACK_HIT_RATIO, ATTACK_HIT_MIN, ATTACK_HIT_MAX)
 
 
-## Don danh trung: tru HP target neu van con trong tam, roi cong mana cho
-## nguoi danh (khoa hoc cong mana khi animation danh ket thuc, ke ca khi truot).
+## Đòn đánh trúng: trừ HP target nếu vẫn còn trong tầm, rồi cộng mana cho người đánh (cộng mana khi animation đánh kết thúc, kể cả khi trượt).
 func _resolve_attack_hit(data: BattleUnitData) -> void:
 	if data == null or data.is_dead():
 		return
@@ -615,8 +549,7 @@ func _resolve_attack_hit(data: BattleUnitData) -> void:
 	data.add_mana(UnitStats.MANA_PER_ATTACK)
 
 
-## Bat vet chan melee ve phia target. Chi melee moi ve: danh xa ban
-## BattleProjectile (xem _spawn_projectile) chu khong co vet chan.
+## Bật vết chém melee về phía target. Chỉ cận chiến mới vẽ: đánh xa bắn BattleProjectile (xem _spawn_projectile) chứ không có vết chém.
 func _start_attack_fx(data: BattleUnitData, target: BattleUnitData) -> void:
 	if data == null or target == null or attack_range_of(data) > 1:
 		return
@@ -628,9 +561,8 @@ func _start_attack_fx(data: BattleUnitData, target: BattleUnitData) -> void:
 	data.attack_fx_left = ATTACK_FX_SECONDS
 
 
-## Ep8: ban 1 vien dan toi VI TRI target LUC BAN (khong homing), giong
-## Projectile.direction = global_position.direction_to(target) cua khoa hoc.
-## Hinh anh / goc xoay / toc do lay tu UnitStats de doi dan chi can doi .tres.
+## Bắn một viên đạn tới vị trí target lúc bắn (không homing).
+## Hình ảnh / góc xoay / tốc độ lấy từ UnitStats để đổi đạn chỉ cần đổi .tres.
 func _spawn_projectile(data: BattleUnitData, target: BattleUnitData) -> BattleProjectile:
 	if data == null or target == null or data.stats == null:
 		return null
@@ -662,9 +594,8 @@ func _spawn_projectile(data: BattleUnitData, target: BattleUnitData) -> BattlePr
 	return p
 
 
-## Bay tat ca vien dan, go vien nao vua toi diem nham (sau khi resolve).
-## Ep9: dan xuyen thau khong dung o target dau tien — moi tick kiem tra cac enemy
-## tren doan bay vua roi, tru HP tung unit 1 lan, chi go khi het tam / du target.
+## Bay tất cả viên đạn, gỡ viên nào vừa tới điểm nhắm (sau khi resolve).
+## Đạn xuyên thấu không dừng ở target đầu tiên — mỗi tick kiểm tra các địch trên đoạn bay vừa rồi, trừ HP từng unit một lần, chỉ gỡ khi hết tầm/đủ target.
 func _tick_projectiles(delta: float) -> void:
 	if projectiles.is_empty():
 		return
@@ -686,9 +617,8 @@ func _tick_projectiles(delta: float) -> void:
 			projectiles.remove_at(i)
 
 
-## Ep9: 1 vien dan xuyen thau bay qua doan [prev_pos, pos], enemy nao nam trong
-## ban kinh `hit_radius` quanh doan do thi trung (moi unit 1 lan). Dung hinh hoc
-## doan thang de dan bay nhanh khong "nhay qua" unit giua 2 frame.
+## Một viên đạn xuyên thấu bay qua đoạn [prev_pos, pos], địch nào nằm trong bán kính `hit_radius` quanh đoạn đó thì trúng (mỗi unit một lần).
+## Dùng hình học đoạn thẳng để đạn bay nhanh không "nhảy qua" unit giữa hai frame.
 func _pierce_hits(p: BattleProjectile) -> void:
 	if p == null or p.source == null:
 		return
@@ -699,8 +629,7 @@ func _pierce_hits(p: BattleProjectile) -> void:
 			return
 		if p.hit_ids.has(other.id) or not _is_valid_target(p.source, other):
 			continue
-		# Vi tri pixel thuc te cua unit (dang di chuyen thi pos da noi suy, khac
-		# voi _anchor_of = o dich) de dan khong "ban vao o dich" cua unit.
+		# Vị trí pixel thực tế của unit (đang di chuyển thì pos đã nội suy, khác với _anchor_of = ô đích) để đạn không "bắn vào ô đích" của unit.
 		var center := other.pos + PROJECTILE_SPAWN_OFFSET
 		var closest := Geometry2D.get_closest_point_to_segment(
 			center, p.prev_pos, p.pos)
@@ -713,10 +642,8 @@ func _pierce_hits(p: BattleProjectile) -> void:
 		_add_projectile_hit(p.source, other, dealt, p)
 
 
-## Dan toi noi: trung target neu con song (HitBox cham HurtBox -> damage), cong
-## mana cho nguoi ban; target chet / mat truoc do thi truot (khong mana), giong
-## hitbox khong bao gio cham cua khoa hoc.
-## Ep9: dan cua ky nang (p.skill) khong cong mana; action la "ability_hit".
+## Đạn tới nơi: trúng target nếu còn sống (trừ HP qua đầu nhận sát thương), cộng mana cho người bắn; target chết/mất trước đó thì trượt (không mana).
+## Đạn của kỹ năng (p.skill) không cộng mana; action là "ability_hit".
 func _resolve_projectile(p: BattleProjectile) -> void:
 	if p == null:
 		return
@@ -740,18 +667,17 @@ func _resolve_projectile(p: BattleProjectile) -> void:
 
 
 # ---------------------------------------------------------------------------
-# Ep9: ky nang chu dong (CastState + UnitAbility cua khoa hoc -> data-only)
+# Kỹ năng chủ động
 # ---------------------------------------------------------------------------
-## Mana day (hoac du mana_cost), co target, dang dung yen -> bat dau cast.
-## Tra ve true khi da vao State.CAST (unit khong danh thuong tick nay).
+## Mana đầy (hoặc đủ mana_cost), có target, đang đứng yên -> bắt đầu cast.
+## Trả về true khi đã vào State.CAST (unit không đánh thường tick này).
 func _try_start_cast(data: BattleUnitData) -> bool:
 	if data == null or data.is_dead() or data.stats == null:
 		return false
 	var ability := data.stats.ability
 	if ability == null or data.moving:
 		return false
-	# Ky nang can muc tieu (huong ban / huong chem), giong ability cua khoa hoc
-	# duoc dung khi unit dang trong combat.
+	# Kỹ năng cần mục tiêu (hướng bắn/hướng chém), chỉ dùng khi unit đang trong combat.
 	if not _is_valid_target(data, data.target):
 		return false
 	if data.mp_max <= 0.0:
@@ -765,8 +691,7 @@ func _try_start_cast(data: BattleUnitData) -> bool:
 	return true
 
 
-## Bat dau dung ky nang: tru mana, play animation cast, hen moc phat hieu ung.
-## Khoa hoc: CastState.enter() dat mana = 0 va goi ability.use() sau 1 nhip.
+## Bắt đầu dùng kỹ năng: trừ mana, play animation cast, hẹn mốc phát hiệu ứng.
 func _begin_cast(data: BattleUnitData, ability: BattleAbility) -> void:
 	_release(data)
 	data.path.clear()
@@ -795,7 +720,7 @@ func _begin_cast(data: BattleUnitData, ability: BattleAbility) -> void:
 		})
 
 
-## Tick 1 unit dang cast: dem lui animation + moc phat hieu ung, het thi ve IDLE.
+## Tick một unit đang cast: đếm lùi animation + mốc phát hiệu ứng, hết thì về IDLE.
 func _tick_cast(data: BattleUnitData, delta: float) -> void:
 	data.cast_left = maxf(0.0, data.cast_left - delta)
 	if not data.cast_fired:
@@ -816,7 +741,7 @@ func _tick_cast(data: BattleUnitData, delta: float) -> void:
 	_enter_state(data, BattleUnitData.State.IDLE)
 
 
-## Huy cast khi phai di chuyen (bi day lui / mat vi tri).
+## Huỷ cast khi phải di chuyển (bị đẩy lùi/mất vị trí).
 func _cancel_cast(data: BattleUnitData) -> void:
 	if data == null:
 		return
@@ -827,7 +752,7 @@ func _cancel_cast(data: BattleUnitData) -> void:
 		_enter_state(data, BattleUnitData.State.IDLE)
 
 
-## Phat hieu ung ky nang theo kieu (goi 1 lan giua animation cast).
+## Phát hiệu ứng kỹ năng theo kiểu (gọi một lần giữa animation cast).
 func _execute_ability(data: BattleUnitData) -> void:
 	if data == null or data.is_dead() or data.stats == null:
 		return
@@ -857,7 +782,7 @@ func _execute_ability(data: BattleUnitData) -> void:
 			_cast_spread_shot(data, ability)
 
 
-## Sat thuong 1 lan trung cua ky nang. AD/AP da qua modifier cua item + trait.
+## Sát thương một lần trúng của kỹ năng. AD/AP đã qua modifier của item + trait.
 func ability_damage_of(data: BattleUnitData) -> float:
 	if data == null or data.stats == null or data.stats.ability == null:
 		return 0.0
@@ -867,12 +792,11 @@ func ability_damage_of(data: BattleUnitData) -> float:
 		float(attack_damage_of(data)), power)
 
 
-## Huong ban theo pixel toi target (hoac huong mat neu khong co target).
+## Hướng bắn theo pixel tới target (hoặc hướng mặt nếu không có target).
 func _aim_dir(data: BattleUnitData, target: BattleUnitData) -> Vector2:
 	var to := data.pos
 	if target != null:
-		# Nham vao vi tri pixel hien tai cua target (khong phai o dich neu no dang
-		# di chuyen), giong Projectile cua khoa hoc chot huong luc ban.
+		# Nhắm vào vị trí pixel hiện tại của target (không phải ô đích nếu nó đang di chuyển).
 		to = target.pos + PROJECTILE_SPAWN_OFFSET
 	var dir := (to - (data.pos + PROJECTILE_SPAWN_OFFSET)).normalized()
 	if dir == Vector2.ZERO:
@@ -880,8 +804,8 @@ func _aim_dir(data: BattleUnitData, target: BattleUnitData) -> Vector2:
 	return dir
 
 
-## Huong theo O toi target (8 huong, gom ca cheo) — dung cho vet chem 3 o
-## thang hang. Phai giu ca 2 truc de target dung cheo nam dung tren duong chem.
+## Hướng theo ô tới target (8 hướng, gồm cả chéo) — dùng cho vết chém 3 ô thẳng hàng.
+## Phải giữ cả hai trục để target đứng chéo nằm đúng trên đường chém.
 func _aim_tile_dir(data: BattleUnitData, target: BattleUnitData) -> Vector2i:
 	if target == null:
 		return Vector2i.LEFT if data.flip else Vector2i.RIGHT
@@ -891,7 +815,7 @@ func _aim_tile_dir(data: BattleUnitData, target: BattleUnitData) -> Vector2i:
 	return Vector2i(signi(delta.x), signi(delta.y))
 
 
-## Tao 1 BattleProjectile cua ky nang (dung chung lop MultiMesh voi dan thuong).
+## Tạo một BattleProjectile của kỹ năng (dùng chung lớp MultiMesh với đạn thường).
 func _make_skill_projectile(data: BattleUnitData, ability: BattleAbility,
 		target: BattleUnitData, from: Vector2, to: Vector2,
 		damage: float) -> BattleProjectile:
@@ -909,7 +833,7 @@ func _make_skill_projectile(data: BattleUnitData, ability: BattleAbility,
 	return p
 
 
-## PIERCING_ARROW: 1 mui ten bay xuyen qua moi enemy tren duong, khong homing.
+## PIERCING_ARROW: một mũi tên bay xuyên qua mọi địch trên đường, không homing.
 func _cast_piercing_arrow(data: BattleUnitData, ability: BattleAbility) -> void:
 	var target := data.target
 	var dir := _aim_dir(data, target)
@@ -931,9 +855,8 @@ func _cast_piercing_arrow(data: BattleUnitData, ability: BattleAbility) -> void:
 		})
 
 
-## ORB_VOLLEY: trieu hoi N vien bi dung yen quanh nguoi ban (chia deu 1 vong),
-## giu `orbit_time` roi lan luot ban thang toi enemy gan nhat. Dan giu huong chot
-## luc bay (khong homing), giong ep8.
+## ORB_VOLLEY: triệu hồi N viên cầu đứng yên quanh người bắn (chia đều một vòng), giữ `orbit_time` rồi lần lượt bắn thẳng tới địch gần nhất.
+## Đạn giữ hướng chốt lúc bay (không homing).
 func _cast_orb_volley(data: BattleUnitData, ability: BattleAbility) -> void:
 	var targets := _nearest_enemies(data, ability.orb_count,
 		ability.range_tiles)
@@ -944,7 +867,7 @@ func _cast_orb_volley(data: BattleUnitData, ability: BattleAbility) -> void:
 	for i in ability.orb_count:
 		var other: BattleUnitData = targets[i % targets.size()]
 		var to := other.pos + PROJECTILE_SPAWN_OFFSET
-		# Chia deu 1 vong quanh nguoi ban, bat dau tu ben phai de khong che dau.
+		# Chia đều một vòng quanh người bắn, bắt đầu từ bên phải để không che đầu.
 		var angle := TAU * float(i) / float(ability.orb_count)
 		var p := _make_skill_projectile(data, ability, other, center, to,
 			damage)
@@ -959,16 +882,15 @@ func _cast_orb_volley(data: BattleUnitData, ability: BattleAbility) -> void:
 		})
 
 
-## CLEAVE: chem N o thang truoc mat. Moi enemy trung don bi tru HP va day lui
-## (khong xuyen tuong / khong de len unit khac).
+## CLEAVE: chém N ô thẳng trước mặt. Mỗi địch trúng đòn bị trừ HP và đẩy lùi (không xuyên tường / không đè lên unit khác).
 func _cast_cleave(data: BattleUnitData, ability: BattleAbility) -> void:
 	var dir := _aim_tile_dir(data, data.target)
 	var damage := ability_damage_of(data)
 	var hit: Array[BattleUnitData] = []
-	# Kiem tra theo vi tri pixel: unit dang di chuyen van bi chem khi con trong
-	# vung quet (khong phu thuoc o dich cua no).
-	# 0.75 o: du de bat unit dang di chuyen giua 2 o (cheo ~0.71 o) nhung van
-	# khong cham sang o ke ben (1 o).
+	# Kiểm tra theo vị trí pixel: unit đang di chuyển vẫn bị chém khi còn trong
+	# vùng quét (không phụ thuộc ô đích của nó).
+	# 0.75 ô: đủ để bắt unit đang di chuyển giữa 2 ô (chéo ~0.71 ô) nhưng vẫn
+	# không chạm sang ô kế bên (1 ô).
 	var reach := maxf(grid.cell_size.x, grid.cell_size.y) * 0.75
 	for step in range(1, ability.cleave_tiles + 1):
 		var center := grid.to_world(data.tile + dir * step)
@@ -994,7 +916,7 @@ func _cast_cleave(data: BattleUnitData, ability: BattleAbility) -> void:
 	})
 
 
-## Day lui 1 unit theo huong `dir` (toi da ability.knockback_tiles o trong).
+## Đẩy lùi một unit theo hướng `dir` (tối đa ability.knockback_tiles ô trống).
 func _knockback(source: BattleUnitData, target: BattleUnitData,
 		dir: Vector2i, ability: BattleAbility) -> void:
 	if target == null or target.is_dead() or ability.knockback_tiles <= 0:
@@ -1022,8 +944,7 @@ func _knockback(source: BattleUnitData, target: BattleUnitData,
 	})
 
 
-## Unit (khac `ignore`) dang dung / dang di toi 1 o. Kiem tra ca o hien tai lan o
-## dich: unit dang roi o van chiem o do toi khi toi noi, nen khong duoc day vao.
+## Unit (khác `ignore`) đang đứng / đang đi tới một ô. Kiểm tra cả ô hiện tại lẫn ô đích: unit đang rời ô vẫn chiếm ô đó tới khi tới nơi, nên không được đẩy vào.
 func _unit_on_tile(tile: Vector2i, ignore: BattleUnitData) -> BattleUnitData:
 	for other: BattleUnitData in units:
 		if other == null or other == ignore or other.is_dead():
@@ -1033,8 +954,7 @@ func _unit_on_tile(tile: Vector2i, ignore: BattleUnitData) -> BattleUnitData:
 	return null
 
 
-## Vet chem: thanh kiem nam trong tay (pivot = can kiem) va quet 1 vong cung
-## huong target, khong bay / khong xoay quanh tam anh.
+## Vết chém: thanh kiếm nằm trong tay (pivot = cán kiếm) và quét một vòng cung hướng target, không bay / không xoay quanh tâm ảnh.
 func _spawn_cleave_fx(data: BattleUnitData, ability: BattleAbility,
 		dir: Vector2i) -> void:
 	if ability.texture == null:
@@ -1051,7 +971,7 @@ func _spawn_cleave_fx(data: BattleUnitData, ability: BattleAbility,
 	ability_fx.append(fx)
 
 
-## AREA_BURST: No dien rong gay sat thuong + day lui cac enemy xung quanh tam.
+## AREA_BURST: nổ diện rộng gây sát thương + đẩy lùi các địch xung quanh tâm.
 func _cast_area_burst(data: BattleUnitData, ability: BattleAbility) -> void:
 	var center := data.pos
 	if ability.burst_on_target and data.target != null and is_instance_valid(data.target):
@@ -1090,7 +1010,7 @@ func _cast_area_burst(data: BattleUnitData, ability: BattleAbility) -> void:
 	})
 
 
-## Tao hieu ung no dien rong (MultiMesh quad tai tam no + cac hat toa ra).
+## Tạo hiệu ứng nổ diện rộng (MultiMesh quad tại tâm nổ + các hạt toả ra).
 func _spawn_area_burst_fx(data: BattleUnitData, ability: BattleAbility, center: Vector2) -> void:
 	if ability.texture == null:
 		return
@@ -1117,7 +1037,7 @@ func _spawn_area_burst_fx(data: BattleUnitData, ability: BattleAbility, center: 
 			ability_fx.append(ring_fx)
 
 
-## SPREAD_SHOT: Ban mot chum dan toa ra theo hinh non (phi tieu, mua ten).
+## SPREAD_SHOT: bắn một chùm đạn toả ra theo hình nón (phi tiêu, mưa tên).
 func _cast_spread_shot(data: BattleUnitData, ability: BattleAbility) -> void:
 	var target := data.target
 	var center_dir := _aim_dir(data, target)
@@ -1149,7 +1069,7 @@ func _cast_spread_shot(data: BattleUnitData, ability: BattleAbility) -> void:
 		})
 
 
-## Dem lui hieu ung ky nang, go cai nao het thoi gian.
+## Đếm lùi hiệu ứng kỹ năng, gỡ cái nào hết thời gian.
 func _tick_ability_fx(delta: float) -> void:
 	if ability_fx.is_empty():
 		return
@@ -1159,7 +1079,7 @@ func _tick_ability_fx(delta: float) -> void:
 			ability_fx.remove_at(i)
 
 
-## Danh sach `count` enemy gan nhat trong `max_tiles` o (on dinh theo id).
+## Danh sách `count` địch gần nhất trong `max_tiles` ô (ổn định theo id).
 func _nearest_enemies(data: BattleUnitData, count: int,
 		max_tiles: int) -> Array[BattleUnitData]:
 	var found: Array[BattleUnitData] = []
@@ -1180,7 +1100,7 @@ func _nearest_enemies(data: BattleUnitData, count: int,
 	return found
 
 
-## Action "ability_hit" cua 1 enemy trung don ky nang (khong phai dan thuong).
+## Action "ability_hit" của một địch trúng đòn kỹ năng (không phải đạn thường).
 func _add_ability_hit(source: BattleUnitData, target: BattleUnitData,
 		dealt: float, style_name: String) -> void:
 	pending_actions.append({
@@ -1193,7 +1113,7 @@ func _add_ability_hit(source: BattleUnitData, target: BattleUnitData,
 	})
 
 
-## Action khi dan (thuong hoac ky nang) trung 1 unit.
+## Action khi đạn (thường hoặc kỹ năng) trúng một unit.
 func _add_projectile_hit(source: BattleUnitData, target: BattleUnitData,
 		dealt: float, p: BattleProjectile) -> void:
 	var action := {
@@ -1209,17 +1129,15 @@ func _add_projectile_hit(source: BattleUnitData, target: BattleUnitData,
 	pending_actions.append(action)
 
 
-## Ten animation danh cua unit (ep8): lay tu UnitStats.attack_anim de cung thay
-## bang "shoot", phep thay bang "cast"...; thieu stats thi dung ATTACK_ANIM.
+## Tên animation đánh của unit: lấy từ UnitStats.attack_anim để cung thay bằng "shoot", phép thay bằng "cast"...; thiếu stats thì dùng ATTACK_ANIM.
 func attack_anim_of(data: BattleUnitData) -> String:
 	if data == null or data.stats == null or data.stats.attack_anim == "":
 		return ATTACK_ANIM
 	return data.stats.attack_anim
 
 
-## Do dai animation danh (giay): so frame cua anim trong sheet / fps mac dinh.
-## Dung de biet khi nao tra unit ve "idle" (nen animation danh la one-shot).
-## Truyen `stats` de lay dung anim rieng cua unit (ep8); bo trong = ATTACK_ANIM.
+## Độ dài animation đánh (giây): số frame của anim trong sheet / fps mặc định.
+## Dùng để biết khi nào trả unit về "idle" (nền animation đánh là one-shot). `stats` để lấy đúng anim riêng của unit; để trống = ATTACK_ANIM.
 static func attack_anim_seconds(stats: UnitStats = null) -> float:
 	var anim_name := ATTACK_ANIM
 	if stats != null and stats.attack_anim != "":
@@ -1233,6 +1151,7 @@ static func attack_anim_seconds(stats: UnitStats = null) -> float:
 # ---------------------------------------------------------------------------
 # Target / claim
 # ---------------------------------------------------------------------------
+## Đặt target hiện tại cho unit (ghi action khi đổi).
 func _set_target(data: BattleUnitData, target: BattleUnitData) -> void:
 	if data.target == target:
 		return
@@ -1241,8 +1160,7 @@ func _set_target(data: BattleUnitData, target: BattleUnitData) -> void:
 		_add_action("target", data, data.tile, target.tile)
 
 
-## Doi trang thai AI (data-only). Moi lan doi ghi 1 action "state" de debug /
-## train tu log, thay cho FiniteStateMachine node cua khoa hoc ep5.
+## Đổi trạng thái AI. Mỗi lần đổi ghi một action "state" để debug/train từ log.
 func _enter_state(data: BattleUnitData, new_state: BattleUnitData.State) -> void:
 	if data == null or data.state == new_state:
 		return
@@ -1259,14 +1177,13 @@ func _enter_state(data: BattleUnitData, new_state: BattleUnitData.State) -> void
 	})
 
 
+## Target còn hợp lệ để đánh không (sống, khác phe, còn trong trận).
 func _is_valid_target(data: BattleUnitData, target: BattleUnitData) -> bool:
 	return target != null and _alive.has(target) and not target.is_dead() \
 		and target.team != data.team
 
 
-## Target gan nhat (theo so o) dang o trong tam danh. Tuong duong
-## TargetFinder._set_target cua khoa hoc (nearest), nhung tinh tren luoi va
-## khong can group/Area2D. Hoa thi lay id nho hon de on dinh.
+## Target gần nhất (theo số ô) đang ở trong tầm đánh. Hoà thì lấy id nhỏ hơn để ổn định.
 func _enemy_in_range(data: BattleUnitData, rng: int) -> BattleUnitData:
 	var best: BattleUnitData = null
 	var best_dist := 0
@@ -1285,7 +1202,7 @@ func _enemy_in_range(data: BattleUnitData, rng: int) -> BattleUnitData:
 	return best
 
 
-## Khoang cach tren luoi theo cung cach BattleNavigation.in_attack_range do.
+## Khoảng cách trên lưới theo cùng cách BattleNavigation.in_attack_range đo.
 func _tile_distance(a: Vector2i, b: Vector2i) -> int:
 	var dx := absi(a.x - b.x)
 	var dy := absi(a.y - b.y)
@@ -1294,13 +1211,13 @@ func _tile_distance(a: Vector2i, b: Vector2i) -> int:
 	return dx + dy
 
 
-## O target dang huong toi: dang di thi la o dich, khong thi la o hien tai.
-## Dung o dich (khong phai o hien tai) de 2 unit doi dau khong duoi vong tron
-## quanh nhau; unit se don vao cho target sap toi.
+## Ô target đang hướng tới: đang đi thì là ô đích, không thì là ô hiện tại.
+## Dùng ô đích (không phải ô hiện tại) để hai unit đối đầu không đuổi vòng tròn quanh nhau; unit sẽ dồn vào chỗ target sắp tới.
 func _anchor_of(unit: BattleUnitData) -> Vector2i:
 	return unit.move_tile if unit.moving else unit.tile
 
 
+## Nhả slot và kế hoạch hiện tại của một unit.
 func _release(data: BattleUnitData) -> void:
 	if _goal.has(data):
 		var slot: Vector2i = _goal[data]
@@ -1310,30 +1227,28 @@ func _release(data: BattleUnitData) -> void:
 
 
 # ---------------------------------------------------------------------------
-# Chi so tran cua 1 unit (DetectRange / attack_speed / HitBox.damage = ep6)
+# Chỉ số trận của một unit
 # ---------------------------------------------------------------------------
-## Tam danh theo so O (DetectRange cua khoa hoc co ban kinh
-## base_range_size * stats.attack_range). Unit khong co stats -> ATTACK_RANGE.
+## Tầm đánh theo số ô. Unit không có stats -> ATTACK_RANGE.
 func attack_range_of(data: BattleUnitData) -> int:
 	if data == null or data.stats == null:
 		return ATTACK_RANGE
 	return clampi(data.stats.attack_range, 1, UnitStats.MAX_ATTACK_RANGE)
 
 
-## Thoi gian giua 2 don (giay) = base_interval / attack_speed, da qua modifier.
-## Item / trait cong attack speed (percent DUONG = danh nhanh hon).
-## Vi du base 1.0 giay, +12% + 10% -> 1 / 1.22 = 0.82 giay.
+## Thời gian giữa hai đòn (giây) = base_interval / attack_speed, đã qua modifier.
+## Item/trait cộng attack speed (phần trăm dương = đánh nhanh hơn). Ví dụ base 1.0 giây, +12% + 10% -> 1 / 1.22 = 0.82 giây.
 func attack_interval_of(data: BattleUnitData) -> float:
 	if data == null or data.stats == null:
 		return ATTACK_INTERVAL
 	var base := data.stats.get_time_between_attacks()
-	# get_modified_value(1.0) = 1 + tong percent (+ flat neu co) -> he so toc do.
+	# get_modified_value(1.0) = 1 + tổng percent (+ flat nếu có) -> hệ số tốc độ.
 	var speed := maxf(data.modifiers.get_modified_value(
 		1.0, Modifier.Type.UNIT_ATTACK_SPEED), 0.1)
 	return maxf(base / speed, 0.05)
 
 
-## Sat thuong 1 don theo tier + AD modifier. 0 khi thieu stats.
+## Sát thương một đòn theo tier + AD modifier. 0 khi thiếu stats.
 func attack_damage_of(data: BattleUnitData) -> int:
 	if data == null or data.stats == null:
 		return 0
@@ -1343,8 +1258,9 @@ func attack_damage_of(data: BattleUnitData) -> int:
 
 
 # ---------------------------------------------------------------------------
-# Trang thai chung
+# Trạng thái chung
 # ---------------------------------------------------------------------------
+## Dựng lại bản đồ chiếm ô từ mọi unit đang sống.
 func _rebuild_occupancy() -> void:
 	_occ.clear()
 	for data: BattleUnitData in units:
@@ -1355,18 +1271,19 @@ func _rebuild_occupancy() -> void:
 			_occ[data.move_tile] = data
 
 
+## Dựng lại tập unit còn sống để tra cứu nhanh.
 func _rebuild_alive() -> void:
 	_alive.clear()
 	for data: BattleUnitData in units:
 		if data != null:
 			_alive[data] = true
-	# Unit da bi go khoi tran (chet / doi phe) khong duoc giu slot nua, neu khong
-	# cac unit khac se khong bao gio chon duoc slot do.
+	# Unit đã bị gỡ khỏi trận (chết/đổi phe) không được giữ slot nữa, nếu không các unit khác sẽ không bao giờ chọn được slot đó.
 	for slot: Vector2i in _claims.keys():
 		if not _alive.has(_claims[slot]):
 			_claims.erase(slot)
 
 
+## Xoá toàn bộ chiếm ô/claim/kế hoạch (khi dừng hoặc dựng lại trận).
 func _clear_plans() -> void:
 	_occ.clear()
 	_claims.clear()
@@ -1378,6 +1295,7 @@ func _clear_plans() -> void:
 	_rr = 0
 
 
+## Thêm một action vào hàng đợi để BattleHandler ghi log/phát âm.
 func _add_action(kind: String, data: BattleUnitData, from_tile: Vector2i,
 		to_tile: Vector2i, extra: Dictionary = {}) -> void:
 	if data == null:

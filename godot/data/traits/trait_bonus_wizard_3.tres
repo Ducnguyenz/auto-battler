@@ -17,5 +17,5 @@ value = SubResource("Resource_of8ia")
 [resource]
 script = ExtResource("1_0p76h")
 source = "trait_bonus_wizard_3"
-description = "+70 Ability Power."
+description = "+70 Sức Mạnh Phép Thuật."
 stat_modifiers = Array[ExtResource("2_mfc8d")]([SubResource("Resource_nwedm")])

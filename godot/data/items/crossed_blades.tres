@@ -15,9 +15,9 @@ value = SubResource("Resource_2760n")
 
 [resource]
 script = ExtResource("4_iqall")
-name = "Crossed Blades"
+name = "Song Đao"
 id = &"crossed_blades"
-description = "Two crossed blades."
+description = "Hai lưỡi đao chéo nhau."
 component = false
 icon = ExtResource("1_2760n")
 sell_value = 3
